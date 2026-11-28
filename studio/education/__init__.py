@@ -1,5 +1,11 @@
 """K-12 educational intelligence, grade profiles, curriculum metadata, and deterministic school math."""
 
+from studio.education.capabilities import (
+    MATH_CAPABILITIES,
+    CapabilityResolution,
+    MathCapability,
+    resolve_topic_capability,
+)
 from studio.education.math_engine import (
     WorkedExample,
     PracticeQuestion,
@@ -7,6 +13,7 @@ from studio.education.math_engine import (
     calculus_secant_to_tangent,
     exact_fraction_add,
     exact_fraction_equivalent,
+    exact_whole_addition,
     generate_practice_question,
     generate_worked_example,
     integer_number_line_op,
@@ -34,6 +41,11 @@ __all__ = [
     "CurriculumReference",
     "GradeProfile",
     "LessonRequest",
+    "MATH_CAPABILITIES",
+    "CapabilityResolution",
+    "MathCapability",
+    "resolve_topic_capability",
+    "exact_whole_addition",
     "LessonSpec",
     "PracticeQuestion",
     "WorkedExample",

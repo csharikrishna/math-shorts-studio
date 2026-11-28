@@ -182,7 +182,35 @@ class HyperFramesBackend(RenderBackend):
         from studio.provenance import build_and_write_manifest
 
         dur = _probe_duration(out_mp4)
+        rep_obj = None
+        rev_md_p = bdir / "REVIEW.md"
         if not video_only:
+            from studio.qa.engine import audit_educational_quality
+
+            sheet_p = bdir / f"{slug}_sheet.png"
+            rep_obj = audit_educational_quality(
+                topic=plan.topic,
+                title=plan.title,
+                plan=plan,
+                format_name=format_name,
+                backend=self.name,
+                video_path=out_mp4,
+                contact_sheet_out=sheet_p,
+                look_name=resolved_look,
+                timeline=audio_timeline,
+                caption_ir=shared_cap_ir,
+                caption_ir_path=cap_ir_file if cap_ir_file.exists() else None,
+                srt_path=bdir / f"{slug}.srt" if (bdir / f"{slug}.srt").exists() else None,
+                renderer_meta_path=bdir / "scene_frame_metadata.json",
+            )
+            rev_lines = [
+                f"# QA Review — {plan.title or plan.topic}",
+                f"- Overall Score: {rep_obj.overall_score}/100 ({rep_obj.production_state})",
+                f"- Approved: {rep_obj.approved}",
+                "",
+                "## Notes",
+            ] + [f"- [{n.severity}] {n.category}: {n.finding}" for n in rep_obj.notes]
+            rev_md_p.write_text("\n".join(rev_lines), encoding="utf-8")
             build_and_write_manifest(
                 slug=slug,
                 topic=plan.topic,
@@ -197,7 +225,14 @@ class HyperFramesBackend(RenderBackend):
                 audio_timeline=audio_timeline,
                 timeline_path=(bdir / "timeline.json") if (bdir / "timeline.json").exists() else None,
                 caption_ir_path=cap_ir_file if cap_ir_file.exists() else None,
+                review_report=rep_obj,
+                review_path=rev_md_p if rev_md_p.exists() else None,
                 renderer_config={"tts_engine": tts_engine, "voice": voice, "rate": rate},
+                telemetry_summary={
+                    "render_time_s": round(dt, 3),
+                    "captured_frames": captured_frames,
+                    "total_frames": total_frames,
+                },
             )
         return BackendRenderResult(
             backend=self.name,

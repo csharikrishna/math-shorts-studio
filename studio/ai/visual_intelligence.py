@@ -348,11 +348,16 @@ def verify_beat_narration_semantics(plan: VideoPlanV3) -> list[str]:
 
     for sc in plan.scenes:
         nar = (sc.narration or "").lower()
+        # 0. Reject raw Python dicts/JSON/programming artifacts leaked into narration or visible steps
+        if _re.search(r"\[\s*\{|\{\s*['\"][a-zA-Z0-9_]+['\"]\s*:", sc.narration or ""):
+            issues.append(f"scene {sc.scene_id}: raw programming dict/JSON structure detected in narration")
         # 1. Check exposed internal identifiers / placeholders in visible labels
         for o in sc.objects:
-            for fld_name, val in (("label", o.label), ("text", o.text), ("x_label", o.x_label), ("y_label", o.y_label)):
+            for fld_name, val in [("label", o.label), ("text", o.text), ("x_label", o.x_label), ("y_label", o.y_label)] + [(f"step_{si}", st_v) for si, st_v in enumerate(getattr(o, "steps_list", None) or [])]:
                 if val and bad_tok_re.search(val):
                     issues.append(f"scene {sc.scene_id}: internal/placeholder {fld_name} {val!r} on '{o.id}'")
+                if val and _re.search(r"\[\s*\{|\{\s*['\"][a-zA-Z0-9_]+['\"]\s*:", val):
+                    issues.append(f"scene {sc.scene_id}: raw dict/JSON leaked in {fld_name} on '{o.id}'")
             for item in (getattr(o, "legend_items", None) or []):
                 if item and bad_tok_re.search(str(item[0])):
                     issues.append(f"scene {sc.scene_id}: internal legend identifier {item[0]!r} on '{o.id}'")

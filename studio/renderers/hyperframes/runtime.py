@@ -544,18 +544,31 @@ def build_runtime_js(payload_json: str) -> str:
         svgTarget.appendChild(g);
       }} else if (el.kind === "counting_group" && el.counting_group) {{
         const g = svgEl("g", {{ opacity: p, "data-hf-elem": el.id, "data-hf-role": "panel" }});
-        const {{ count, group_size, label }} = el.counting_group;
+        const {{ count, group_size, icon, label }} = el.counting_group;
         const cols = Math.min(group_size, Math.max(1, count));
         const rows = Math.max(1, Math.ceil(count / Math.max(1, group_size)));
-        const step = Math.min(88, (bw * 0.8) / Math.max(1, cols), (bh * 0.68) / Math.max(1, rows));
-        const rad = Math.max(10, step * 0.34);
+        const step = Math.min(92, (bw * 0.82) / Math.max(1, cols), (bh * 0.68) / Math.max(1, rows));
+        const rad = Math.max(12, step * 0.36);
         const x0 = bx + (bw - cols * step) * 0.5 + step * 0.5;
         const y0 = by + (bh - rows * step) * 0.52 + step * 0.5;
         for (let i = 0; i < count; i++) {{
           const r = Math.floor(i / group_size), c = i % group_size;
-          g.appendChild(svgEl("circle", {{ cx: x0 + c * step, cy: y0 + r * step, r: rad, fill: el.color, stroke: DATA.look.ground, "stroke-width": 2.4 }}));
+          const ix = x0 + c * step, iy = y0 + r * step;
+          if (icon === "block") {{
+            g.appendChild(svgEl("rect", {{ x: ix - rad, y: iy - rad, width: rad * 2, height: rad * 2, rx: 8, fill: el.color, stroke: DATA.look.ink_primary, "stroke-width": 2.4 }}));
+          }} else if (icon === "star") {{
+            const ptsS = [];
+            for (let si = 0; si < 10; si++) {{
+              const sr = si % 2 === 0 ? rad * 1.15 : rad * 0.5;
+              const sa = -Math.PI / 2 + (Math.PI * si) / 5;
+              ptsS.push(`${{(ix + sr * Math.cos(sa)).toFixed(1)}},${{(iy + sr * Math.sin(sa)).toFixed(1)}}`);
+            }}
+            g.appendChild(svgEl("polygon", {{ points: ptsS.join(" "), fill: el.color, stroke: DATA.look.ink_primary, "stroke-width": 2.0 }}));
+          }} else {{
+            g.appendChild(svgEl("circle", {{ cx: ix, cy: iy, r: rad, fill: el.color, stroke: DATA.look.ground, "stroke-width": 2.4 }}));
+          }}
         }}
-        const lbl = svgEl("text", {{ x: bx + bw * 0.5, y: y0 - step * 0.5 - 16, fill: DATA.look.ink_primary, "font-size": 26, "font-weight": "700", "text-anchor": "middle" }});
+        const lbl = svgEl("text", {{ x: bx + bw * 0.5, y: y0 - step * 0.5 - 18, fill: DATA.look.ink_primary, "font-size": 28, "font-weight": "700", "text-anchor": "middle" }});
         lbl.textContent = label;
         g.appendChild(lbl);
         svgTarget.appendChild(g);
@@ -575,19 +588,35 @@ def build_runtime_js(payload_json: str) -> str:
         svgTarget.appendChild(g);
       }} else if (el.kind === "concept_card" && el.concept_card) {{
         const g = svgEl("g", {{ opacity: p, "data-hf-elem": el.id, "data-hf-role": "panel" }});
-        const cw = Math.min(bw - 24, 1180);
-        const steps = (el.concept_card.steps || []).slice(0, 5);
+        const cw = Math.min(bw - 16, 1320);
+        const rawSteps = (el.concept_card.steps || []).slice(0, 6);
+        const maxChars = Math.max(28, Math.floor((cw - 64) / 14));
+        const lines = [];
+        rawSteps.forEach((stStr, si) => {{
+          const words = `${{si + 1}}. ${{String(stStr)}}`.split(/\\s+/);
+          let cur = "";
+          for (const w of words) {{
+            if (cur && (cur.length + 1 + w.length) > maxChars) {{
+              lines.push(cur);
+              cur = "   " + w;
+            }} else {{
+              cur = cur ? (cur + " " + w) : w;
+            }}
+          }}
+          if (cur) lines.push(cur);
+        }});
+        const visLines = lines.slice(0, 8);
         const rowH = 44;
-        const ch = Math.min(bh - 20, 84 + steps.length * rowH);
+        const ch = Math.min(bh - 16, 100 + visLines.length * rowH);
         const cx0 = bx + (bw - cw) * 0.5;
         const cy0 = by + (bh - ch) * 0.5;
-        g.appendChild(svgEl("rect", {{ x: cx0, y: cy0, width: cw, height: ch, rx: 16, fill: DATA.look.surface, stroke: el.color, "stroke-width": 3 }}));
-        const hTxt = svgEl("text", {{ x: cx0 + 28, y: cy0 + 42, fill: el.color, "font-size": 26, "font-weight": "700" }});
-        hTxt.textContent = (el.concept_card.title || "").slice(0, 72);
+        g.appendChild(svgEl("rect", {{ x: cx0, y: cy0, width: cw, height: ch, rx: 18, fill: DATA.look.surface, stroke: el.color, "stroke-width": 3.2 }}));
+        const hTxt = svgEl("text", {{ x: cx0 + 28, y: cy0 + 46, fill: el.color, "font-size": 28, "font-weight": "700" }});
+        hTxt.textContent = (el.concept_card.title || "").slice(0, Math.max(24, maxChars));
         g.appendChild(hTxt);
-        steps.forEach((stStr, si) => {{
-          const rTxt = svgEl("text", {{ x: cx0 + 32, y: cy0 + 82 + si * rowH, fill: DATA.look.ink_primary, "font-size": 22 }});
-          rTxt.textContent = `${{si + 1}}. ${{String(stStr).slice(0, 82)}}`;
+        visLines.forEach((ln, li) => {{
+          const rTxt = svgEl("text", {{ x: cx0 + 28, y: cy0 + 92 + li * rowH, fill: DATA.look.ink_primary, "font-size": 24, "font-weight": "500" }});
+          rTxt.textContent = ln;
           g.appendChild(rTxt);
         }});
         svgTarget.appendChild(g);

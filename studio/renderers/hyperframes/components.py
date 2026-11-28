@@ -318,7 +318,10 @@ def compile_scene_object_element(
     elif obj.kind == "counting_group":
         cnt = max(0, min(60, int(obj.count if obj.count is not None else 5)))
         gsz = max(1, min(10, int(obj.group_size or 5)))
-        el["counting_group"] = {"count": cnt, "group_size": gsz, "label": obj.label or str(cnt)}
+        icon = "circle"
+        if obj.text and "icon=" in obj.text:
+            icon = obj.text.split("icon=", 1)[1].split()[0].strip().lower()
+        el["counting_group"] = {"count": cnt, "group_size": gsz, "icon": icon, "label": obj.label or str(cnt)}
     elif obj.kind == "equation_balance":
         el["eq_balance"] = {"lhs": obj.lhs_text or obj.text or "x + 2", "rhs": obj.rhs_text or "5", "label": obj.label or "Balance"}
     elif obj.kind == "concept_card":
