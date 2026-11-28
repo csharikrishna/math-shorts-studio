@@ -1,4 +1,27 @@
-# Math Shorts Studio — Project Status (V4.2 Educational Visual Reasoning & K–12 Educational Studio)
+# Math Shorts Studio — Project Status (V4.3 Generalized K–12 Instructional Engine & Stabilization)
+
+## V4.3 Implemented & Verified
+- **Typed Capability Registry & Rejection of Silent Topic Substitution (`studio/education/capabilities.py`, `studio/education/planner.py`, `studio/education/math_engine.py`, `studio/education/profiles.py`)**
+  - Replaced the 5-template classifier (`_infer_math_domain_kind`) with 11 discoverable typed computational capabilities (`addition_concrete`, `place_value`, `multiplication_array`, `equivalent_fractions`, `fraction_addition`, `integer_number_line`, `ratios_percentages`, `linear_equation`, `quadratic_equation`, `right_triangle_trig`, `secant_to_tangent`) resolved via `resolve_topic_capability(topic, grade)`.
+  - Unsupported topics now raise `UnsupportedTopicError` / HTTP `422` explicitly rather than falling back to calculus; Class 1 whole-number addition uses non-negative `exact_whole_addition()`; Class 4 equivalent fractions resolves `equivalent_fractions`; Class 10 trigonometry renders a right-triangle geometric construction and trig ratios.
+  - Added `InstructionalPlan`, distinct problem instances between worked examples and independent practice, canonical equivalence checking (`_canonical_choice_key`) + seeded randomized `correct_index`, prose-only secant convergence summaries (zero raw Python dicts/JSON), and partial CBSE/NCERT seed mapping labels (`partial_seed_mapping`) with `official_doc` links.
+- **Truthful Post-QA Manifests, Async Studio Jobs & Visual Improvements (`studio/renderers/hyperframes/assembly.py`, `studio/education/studio_app.py`, `studio/renderers/hyperframes/runtime.py`, `studio/ai/visual_intelligence.py`)**
+  - Wired `HyperFramesBackend.render()` to run `audit_educational_quality()`, write `REVIEW.md` and contact sheets, and bind `qa_overall_score`, `production_state`, `qa_approved`, `qa_report_sha256`, and `production_certified` into every `.manifest.json`.
+  - Upgraded `--studio` with background job threads (`/api/jobs`, `/api/jobs/<id>`, `/api/jobs/<id>/cancel`, `/api/capabilities`) writing into unique immutable `output/prod_<job_id>/` directories.
+  - Added `counting_group` icons (`block`, `star`, `circle`), word-wrapped `concept_card` SVG text, and 9-beat `standard_lesson` multi-example expansion.
+- **Frozen Checkout (`a9eb0aa`) Rendered Acceptance Set (`output/V4_3_K12_samples_bundle.zip` — `25,127,949` bytes, `30` files, `testzip=None`)**
+  - `v43_c1_addition_light_widescreen_hd.mp4` (`53.40s`, **`100.0/100`**, `publication_approved`, `certified=True`, `dirty=False`)
+  - `v43_c4_heldout_equiv_frac_light_shorts_hd.mp4` (`79.20s`, 9:16 held-out, **`100.0/100`**, `publication_approved`, `certified=True`, `dirty=False`)
+  - `v43_c5_standard_fractions_light_widescreen_hd.mp4` (`210.20s` / `3m 30s` standard lesson, **`100.0/100`**, `publication_approved`, `certified=True`, `dirty=False`)
+  - `v43_c7_heldout_ratios_dark_widescreen_hd.mp4` (`70.20s`, dark theme held-out, **`100.0/100`**, `publication_approved`, `certified=True`, `dirty=False`)
+  - `v43_c10_trig_dark_widescreen_hd.mp4` (`119.50s`, dark theme Class 10 Trig, **`100.0/100`**, `publication_approved`, `certified=True`, `dirty=False`)
+  - `v43_c12_derivatives_dark_widescreen_hd.mp4` (`81.70s`, dark theme Class 12 Calculus, **`94.0/100`**, `publication_approved`, `certified=True`, `dirty=False`)
+  - All 6 manifests passed `inspect_manifest_verification(..., require_certification=True)` with `issues=[]`, `certification_issues=[]`.
+  - **Test Suite:** **111 tests passing** (`tests/test_v43_k12.py` + `test_v42_k12.py` + all prior suites).
+
+---
+
+# Prior Baseline: Math Shorts Studio — Project Status (V4.2 Educational Visual Reasoning & K–12 Educational Studio)
 
 ## V4.2 & K–12 Studio Implemented & Verified
 - **V4.2 Semantic Verification, Layout/Caption Fixes & Remote Sync (`studio/ai/visual_intelligence.py`, `studio/renderers/hyperframes/`, `studio/repair.py`, `studio/qa/engine.py`, `scenes/v3_scene.py`)**
