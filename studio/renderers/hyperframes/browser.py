@@ -164,7 +164,10 @@ def _launch_chrome_cdp(url: str, width: int, height: int, user_data_dir: Path) -
     port_file = user_data_dir / "DevToolsActivePort"
     while time.time() < deadline:
         if port_file.exists():
-            lines = [ln.strip() for ln in port_file.read_text(encoding="utf-8", errors="ignore").splitlines() if ln.strip()]
+            try:
+                lines = [ln.strip() for ln in port_file.read_text(encoding="utf-8", errors="ignore").splitlines() if ln.strip()]
+            except OSError:
+                lines = []
             if len(lines) >= 2:
                 ws_url = f"ws://127.0.0.1:{lines[0]}{lines[1]}"
                 break
