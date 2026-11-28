@@ -19,6 +19,7 @@ def capture_frames_to_ffmpeg(
     audio_timeline: AudioTimeline,
     ff_cmd: list[str],
     tmp_profile: Path,
+    cancel_event: Any | None = None,
 ) -> tuple[int, int, list[str]]:
     """Run deterministic __HF_STEP capture over CDP, piping JPEG frames directly into FFmpeg."""
     fps = prof.fps
@@ -70,6 +71,8 @@ def capture_frames_to_ffmpeg(
 
         f_idx = 0
         while f_idx < total_frames:
+            if cancel_event is not None and cancel_event.is_set():
+                raise RuntimeError("Render cancelled cooperatively by user.")
             while audit_ptr < len(audit_sorted) and audit_sorted[audit_ptr] < f_idx:
                 audit_ptr += 1
             next_audit = audit_sorted[audit_ptr] if audit_ptr < len(audit_sorted) else -1
@@ -106,6 +109,12 @@ def capture_frames_to_ffmpeg(
                 cdp.close()
             except Exception:
                 pass
+        if ff_proc is not None and ff_proc.poll() is None:
+            try:
+                ff_proc.terminate()
+                ff_proc.wait(timeout=3)
+            except Exception:
+                ff_proc.kill()
         if proc is not None:
             proc.terminate()
             try:

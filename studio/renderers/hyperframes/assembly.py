@@ -49,6 +49,7 @@ class HyperFramesBackend(RenderBackend):
         rate: str = "-4%",
         pitch: str = "-2Hz",
         video_only: bool = False,
+        cancel_event: object | None = None,
     ) -> BackendRenderResult:
         t0 = time.perf_counter()
         prof = FORMATS.get(format_name, FORMATS["widescreen_hd"])
@@ -64,7 +65,13 @@ class HyperFramesBackend(RenderBackend):
 
             sp_voices = resolve_speaker_voices(voice_override=voice if voice != "en-US-AndrewNeural" else None)
             beats = [
-                BeatSpec(id=s.scene_id, narration=s.narration, caption=s.purpose, pause_after=0.30, speaker=s.speaker)
+                BeatSpec(
+                    id=s.scene_id,
+                    narration=s.narration,
+                    caption=s.purpose,
+                    pause_after=max(0.30, float(getattr(s, "think_pause_s", 0.30))),
+                    speaker=s.speaker,
+                )
                 for s in plan.scenes
             ]
             audio_timeline = build_voice_timeline(
@@ -171,6 +178,7 @@ class HyperFramesBackend(RenderBackend):
                 audio_timeline=audio_timeline,
                 ff_cmd=ff_cmd,
                 tmp_profile=tmp_profile,
+                cancel_event=cancel_event,
             )
         finally:
             server.shutdown()

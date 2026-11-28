@@ -423,6 +423,8 @@ class SceneV3(BaseModel):
     active_model_params: Annotated[dict[str, float], SkipJsonSchema()] = Field(default_factory=dict)
     objects: list[SceneObject] = Field(default_factory=list)
     events: list[AnimationEvent] = Field(default_factory=list)
+    think_pause_s: float = 0.30
+    countdown_timer: bool = False
 
 
 class VideoPlanV3(BaseModel):

@@ -140,7 +140,7 @@ class TestV42AndK12(unittest.TestCase):
         calc = calculus_secant_to_tangent("x^2", 1.0)
         self.assertAlmostEqual(calc["exact_slope"], 2.0)
 
-        we = generate_worked_example("fraction_addition")
+        we = generate_worked_example("fraction_addition", a_num=1, a_den=2, b_num=1, b_den=3)
         self.assertEqual(we.final_answer, "5/6")
         pq = generate_practice_question("fraction_addition", grade=5, seed=7, worked=we)
         self.assertEqual(len(pq.choices), 4)
@@ -185,7 +185,8 @@ class TestV42AndK12(unittest.TestCase):
             )
             with urllib.request.urlopen(req, timeout=10) as r:
                 data = json.loads(r.read().decode("utf-8"))
-                self.assertEqual(data["instructional_plan"]["worked_example"]["final_answer"], "5/6")
+                self.assertEqual(data["instructional_plan"]["capability_id"], "fraction_addition")
+                self.assertTrue(data["instructional_plan"]["worked_example"]["verified"])
                 self.assertGreaterEqual(len(data["plan"]["scenes"]), 3)
         finally:
             srv.shutdown()

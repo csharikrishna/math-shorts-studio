@@ -403,4 +403,24 @@ def verify_beat_narration_semantics(plan: VideoPlanV3) -> list[str]:
                     f"scene {sc.scene_id}: narration describes a potential energy landscape but uses only a bar_chart instead of a potential curve"
                 )
 
+        # 5. Semantic animation correspondence: secant/subdivision/jump claims require keyframed animation!
+        if any(k in nar for k in ("secant rotates", "secant chord", "slides closer", "approaches the tangent")):
+            has_kf_anim = any(
+                o.kind in ("line", "point", "vector") and getattr(o, "sweep_keyframes", None) and len(o.sweep_keyframes) >= 2
+                for o in sc.objects
+            )
+            if not has_kf_anim:
+                issues.append(
+                    f"scene {sc.scene_id}: narration describes secant-to-tangent convergence animation, but no secant/point sweep_keyframes exist"
+                )
+        if any(k in nar for k in ("as we subdivide", "bars subdivide", "watch both bars subdivide", "watch the fraction")):
+            has_frac_anim = any(
+                o.kind in ("fraction_bar", "fraction_circle") and getattr(o, "sweep_keyframes", None) and len(o.sweep_keyframes) >= 2
+                for o in sc.objects
+            )
+            if not has_frac_anim:
+                issues.append(
+                    f"scene {sc.scene_id}: narration describes fraction subdivision animation, but no fraction_bar/fraction_circle sweep_keyframes exist"
+                )
+
     return issues
