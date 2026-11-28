@@ -1,14 +1,14 @@
 # Math Shorts Studio — K–12 Evaluation Rubric, Curriculum Matrix & Benchmarks
 
-## 1. Curriculum Coverage Matrix (Verified Metadata + Reusable Components)
+## 1. Curriculum Coverage Matrix (20 Executable Capabilities + Reusable Visual Components)
 
-| Grade Band | Classes | Reusable Visual Components | Deterministic Math Engine | Curriculum Metadata |
+| Grade Band | Classes | Reusable Visual Components | Executable Capabilities (`MATH_CAPABILITIES`) | Curriculum Metadata |
 |---|---|---|---|---|
-| **1–2** | 1, 2 | `counting_group`, `number_line`, `array_grid`, `concept_card` | Integer steps, `place_value_decompose`, counting/grouping | CBSE/NCERT Ch. 2–3 + `curriculum_neutral` |
-| **3–5** | 3, 4, 5 | `array_grid`, `fraction_bar`, `fraction_circle`, `number_line`, `concept_card` | `array_multiplication_facts`, `exact_fraction_add` (`Fraction`), `exact_fraction_equivalent` | CBSE/NCERT Ch. 4, 9 + `curriculum_neutral` |
-| **6–8** | 6, 7, 8 | `number_line`, `equation_balance`, `bar_chart`, `axes`, `polygon`, `concept_card` | `integer_number_line_op`, `ratio_and_percentage_steps`, `solve_linear_equation_steps` | CBSE/NCERT Ch. 2, 6, 7 + `curriculum_neutral` |
-| **9–10** | 9, 10 | `axes`, `function_plot`, `polygon`, `table`, `equation`, `concept_card` | `solve_quadratic_steps`, `right_triangle_trig` | CBSE/NCERT Ch. 2, 8 + `curriculum_neutral` |
-| **11–12** | 11, 12 | `axes`, `function_plot`, `parametric_curve`, `vector`, `matrix`, `vector_field`, `mechanical_body` | `calculus_secant_to_tangent`, Cash–Karp RK45 ODE/spectral/recurrence models | CBSE/NCERT Ch. 5, 12 + `curriculum_neutral` |
+| **1–2** | 1, 2 | `counting_group`, `number_line`, `array_grid`, `concept_card` | `addition_concrete`, `subtraction_concrete`, `place_value` | CBSE/NCERT + `curriculum_neutral` |
+| **3–5** | 3, 4, 5 | `array_grid`, `fraction_bar`, `fraction_circle`, `number_line`, `concept_card` | `multiplication_array`, `division_sharing`, `factors_multiples`, `equivalent_fractions`, `fraction_addition`, `decimal_arithmetic` | CBSE/NCERT + `curriculum_neutral` |
+| **6–8** | 6, 7, 8 | `number_line`, `equation_balance`, `bar_chart`, `axes`, `polygon`, `concept_card` | `integer_number_line`, `ratios_percentages`, `area_perimeter`, `exponents_powers`, `linear_equation`, `coordinate_points`, `statistics_mean_median` | CBSE/NCERT + `curriculum_neutral` |
+| **9–10** | 9, 10 | `axes`, `function_plot`, `polygon`, `table`, `equation`, `concept_card` | `quadratic_equation`, `right_triangle_trig` | CBSE/NCERT + `curriculum_neutral` |
+| **11–12** | 11, 12 | `axes`, `function_plot`, `parametric_curve`, `vector`, `matrix`, `vector_field`, `mechanical_body` | `secant_to_tangent`, `definite_integral_area`, plus Cash–Karp RK45 ODE/spectral/recurrence models | CBSE/NCERT + `curriculum_neutral` |
 
 ## 2. Structured Teacher & Learner Evaluation Rubric
 

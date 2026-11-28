@@ -1,4 +1,21 @@
-# Math Shorts Studio — Project Status (V4.3 Generalized K–12 Instructional Engine & Stabilization)
+# Math Shorts Studio — Project Status (V4.4 Intelligent K–12 Teaching & Professional Visual Learning)
+
+## V4.4 Implemented & Verified
+- **Executable Capability Contracts & 20-Capability K–12 Coverage (`studio/education/capabilities.py`, `studio/education/math_engine.py`)**
+  - Upgraded `MATH_CAPABILITIES` into executable contracts (`input_schema`, `supported_animations`, `composable_with`) expanded across 20 school capabilities (`addition_concrete`, `subtraction_concrete`, `place_value`, `multiplication_array`, `division_sharing`, `factors_multiples`, `equivalent_fractions`, `fraction_addition`, `decimal_arithmetic`, `integer_number_line`, `ratios_percentages`, `area_perimeter`, `exponents_powers`, `linear_equation`, `coordinate_points`, `statistics_mean_median`, `quadratic_equation`, `right_triangle_trig`, `secant_to_tangent`, `definite_integral_area`), enforcing grade-band appropriateness (`grade=2` calculus rejected without override).
+  - Implemented seeded, grade-, and difficulty-aware mathematical instance generation (`sample_capability_params()`), replaced all `eval()` calls with safe `sp.N(sp.sympify(...))`, and added `verify_narration_preserves_math()` to verify AI-generated narration preserves bookmarks, answers, and raw-code cleanliness.
+- **True Keyframed Math Animations, Think Countdowns & Confirmed V4.3 Defect Fixes (`studio/education/planner.py`, `studio/renderers/hyperframes/`, `studio/ai/visual_intelligence.py`, `studio/repair.py`)**
+  - Fixed Class 1 `addition_concrete` (`green blocks` matching `icon=block`, progressive counting & hopping `number_line`), Class 4/5 continuous fraction subdivision (`fraction_bar`/`fraction_circle` `sweep_keyframes` + combined sum bar), Class 10 dynamic `right_triangle_trig` dimensions (`Right Triangle (6-8-10)` + right-angle square + angle arc), and Class 12 true parameter-driven `secant_to_tangent` convergence keyframes (`c_secant`, `c_secant_pt`) computed from `(expr, x0, h)`.
+  - Fixed `persist=False` panel carryover bug in `visual_intelligence.py` and `repair.py` so split scenes never collide with retired prior panels and centered practice cards sit cleanly mid-stage; added configurable `think_pause_s` and live `"Pause & Think"` countdowns; added semantic animation checks (`verify_beat_narration_semantics()`) rejecting static secants/fractions claiming convergence or subdivision.
+- **Cooperative Studio Job Cancellation & Frozen Acceptance Suite (`studio/education/studio_app.py`, `output/V4_4_K12_samples_bundle.zip`)**
+  - Added cooperative `cancel_event` termination across `capture_frames_to_ffmpeg()`, bounded `BoundedSemaphore(1)` GPU/RAM worker concurrency, `build/studio_jobs.json` job persistence, `/api/export-exercises`, and Windows `DevToolsActivePort` lock hardening (`4d98cd4`).
+  - **Frozen V4.4 Acceptance Videos (`output/V4_4_K12_samples_bundle.zip` — `27,134,195` bytes, `35` files, `testzip=None`, all `identity_verified=True`, `production_certified=True`, `dirty=False` at `284ac70`/`a32f6bf`):**
+    - `v44_c1_addition_light_widescreen_hd.mp4` (`55.5s`, **`100.0/100`**), `v44_c8_linear_eq_dark_widescreen_hd.mp4` (`94.3s`, **`100.0/100`**), `v44_c12_secant_dark_widescreen_hd.mp4` (`86.9s`, **`94.0/100`**), `v44_c4_heldout_equiv_frac_shorts_shorts_hd.mp4` (`77.7s`, 9:16 held-out, **`100.0/100`**), `v44_c5_standard_fractions_light_widescreen_hd.mp4` (`194.1s` / `3m 14s` standard lesson, **`100.0/100`**), `v44_c7_heldout_area_dark_widescreen_hd.mp4` (`76.7s`, held-out dark, **`100.0/100`**), `v44_c10_heldout_trig_light_widescreen_hd.mp4` (`105.5s`, held-out light, **`100.0/100`**).
+  - **Test Suite:** **115 tests passing** (`tests/test_v44_k12.py` + `test_v43_k12.py` + `test_v42_k12.py` + all prior suites).
+
+---
+
+# Prior Baseline: Math Shorts Studio — Project Status (V4.3 Generalized K–12 Instructional Engine & Stabilization)
 
 ## V4.3 Implemented & Verified
 - **Typed Capability Registry & Rejection of Silent Topic Substitution (`studio/education/capabilities.py`, `studio/education/planner.py`, `studio/education/math_engine.py`, `studio/education/profiles.py`)**
