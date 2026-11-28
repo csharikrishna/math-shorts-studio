@@ -288,8 +288,9 @@ def apply_visual_intelligence_and_fit(plan: VideoPlanV3, *, aspect_label: str = 
             if sc.composition in ("auto", "centered_focus"):
                 sc.composition = "stacked_comparison" if aspect_label == "9:16" else "side_by_side_comparison"  # type: ignore[assignment]
         for o in sc.objects:
-            live_panels_prev[o.id] = o
-            removed_prev.discard(o.id)
+            if getattr(o, "persist", True):
+                live_panels_prev[o.id] = o
+                removed_prev.discard(o.id)
         for ev in sc.events:
             if ev.op == "remove" and ev.target_id:
                 removed_prev.add(ev.target_id)

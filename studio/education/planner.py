@@ -306,6 +306,14 @@ def _build_hook_and_visual_scenes(
             events=[AnimationEvent(t=0.15, op="create", target_id="arr_main"), AnimationEvent(t=1.0, op="scale", target_id="arr_main", bookmark="show_arr", scale_factor=1.08)],
             claims=[claim],
         )
+        s2_claims: list[StructuredClaim] = []
+        if cap_id == "area_perimeter":
+            s2_objs_extra = [
+                SceneObject(id="arr_poly_chk", kind="polygon", persist=False, vertices=[[0.0, 0.0], [float(cols), 0.0], [float(cols), float(rows)], [0.0, float(rows)]], panel_slot="left", color_role="primary", label=f"{cols}x{rows}"),
+            ]
+            s2_claims = [StructuredClaim(kind="area_equality", object_ids=["arr_poly_chk"], container_id="arr_poly_chk", statement=f"Rectangle {cols}x{rows} has area {cols*rows}")]
+        else:
+            s2_objs_extra = []
         s2 = SceneV3(
             scene_id="s2_worked_demo",
             purpose=worked.problem,
@@ -314,9 +322,18 @@ def _build_hook_and_visual_scenes(
             objects=[
                 SceneObject(id="arr_side", kind="array_grid", persist=False, rows=rows, cols=cols, count=rows * cols, panel_slot="left", color_role="secondary", label=lbl_arr),
                 SceneObject(id="arr_card", kind="concept_card", persist=False, panel_slot="right", label=worked.problem, steps_list=worked.steps + [f"Answer: {worked.final_answer}"], color_role="primary"),
-            ],
+            ] + ([] if cap_id != "area_perimeter" else []),
             events=[AnimationEvent(t=0.15, op="create", target_id="arr_side"), AnimationEvent(t=0.75, op="reveal", target_id="arr_card", bookmark="steps")],
+            claims=s2_claims,
         )
+        if cap_id == "area_perimeter":
+            # Keep polygon bound in hidden/axesless coordinates or use safe wording unless poly is on axes; here put arr_poly_chk inside an axes or avoid hidden card-only mismatch
+            s2.objects = [
+                SceneObject(id="arr_ax_chk", kind="axes", persist=False, equal_aspect=True, x_range=[-0.5, float(cols) + 0.8], y_range=[-0.5, float(rows) + 0.8], x_label="Width", y_label="Height", panel_slot="left", color_role="secondary"),
+                SceneObject(id="arr_poly_chk", kind="polygon", persist=False, vertices=[[0.0, 0.0], [float(cols), 0.0], [float(cols), float(rows)], [0.0, float(rows)]], axes_id="arr_ax_chk", color_role="primary", label=lbl_arr),
+                SceneObject(id="arr_card", kind="concept_card", persist=False, panel_slot="right", label=worked.problem, steps_list=worked.steps + [f"Answer: {worked.final_answer}"], color_role="primary"),
+            ]
+            s2.events = [AnimationEvent(t=0.15, op="create", target_id="arr_ax_chk"), AnimationEvent(t=0.4, op="draw", target_id="arr_poly_chk"), AnimationEvent(t=0.75, op="reveal", target_id="arr_card", bookmark="steps")]
         return s1, s2
 
     if cap_id == "equivalent_fractions":
@@ -842,6 +859,22 @@ def generate_k12_lesson_plan(
         )
     )
     ans_letter = chr(65 + question.correct_index)
+    s4_claims: list[StructuredClaim] = []
+    if cap.capability_id == "area_perimeter":
+        qw, qh = float(question.params["width"]), float(question.params["height"])
+        s4_objs = [
+            SceneObject(id="ans_ax_chk", kind="axes", persist=False, equal_aspect=True, x_range=[-0.5, qw + 0.8], y_range=[-0.5, qh + 0.8], panel_slot="left", color_role="secondary"),
+            SceneObject(id="ans_poly_chk", kind="polygon", persist=False, vertices=[[0.0, 0.0], [qw, 0.0], [qw, qh], [0.0, qh]], axes_id="ans_ax_chk", color_role="success", label=f"{qw:g}x{qh:g} = {qw*qh:g}"),
+            SceneObject(id="recap_card", kind="concept_card", persist=False, panel_slot="right", label=f"Solution: Option {ans_letter} ({question.correct_answer})", steps_list=[question.explanation, f"Avoid: {worked.common_mistake}"], color_role="primary"),
+        ]
+        s4_evs = [AnimationEvent(t=0.15, op="create", target_id="ans_ax_chk"), AnimationEvent(t=0.4, op="draw", target_id="ans_poly_chk"), AnimationEvent(t=0.85, op="reveal", target_id="recap_card", bookmark="recap")]
+        s4_claims = [StructuredClaim(kind="area_equality", object_ids=["ans_poly_chk"], container_id="ans_poly_chk", statement=f"Area {qw:g}x{qh:g}={qw*qh:g}")]
+    else:
+        s4_objs = [
+            SceneObject(id="ans_reveal_card", kind="concept_card", persist=False, panel_slot="top" if aspect == "9:16" else "left", label=f"Solution: Option {ans_letter} ({question.correct_answer})", steps_list=[question.explanation], color_role="success"),
+            SceneObject(id="recap_card", kind="concept_card", persist=False, panel_slot="bottom" if aspect == "9:16" else "right", label="Key Takeaway", steps_list=list(cap.learning_objectives)[:2] + [f"Avoid: {worked.common_mistake}"], color_role="primary"),
+        ]
+        s4_evs = [AnimationEvent(t=0.15, op="reveal", target_id="ans_reveal_card"), AnimationEvent(t=0.85, op="reveal", target_id="recap_card", bookmark="recap")]
     scenes.append(
         SceneV3(
             scene_id="s4_answer_recap",
@@ -852,11 +885,9 @@ def generate_k12_lesson_plan(
                 f"Well done practicing {cap.title}!"
             ),
             composition=comp_split,  # type: ignore[arg-type]
-            objects=[
-                SceneObject(id="ans_reveal_card", kind="concept_card", persist=False, panel_slot="top" if aspect == "9:16" else "left", label=f"Solution: Option {ans_letter} ({question.correct_answer})", steps_list=[question.explanation], color_role="success"),
-                SceneObject(id="recap_card", kind="concept_card", persist=False, panel_slot="bottom" if aspect == "9:16" else "right", label="Key Takeaway", steps_list=list(cap.learning_objectives)[:2] + [f"Avoid: {worked.common_mistake}"], color_role="primary"),
-            ],
-            events=[AnimationEvent(t=0.15, op="reveal", target_id="ans_reveal_card"), AnimationEvent(t=0.85, op="reveal", target_id="recap_card", bookmark="recap")],
+            objects=s4_objs,
+            events=s4_evs,
+            claims=s4_claims,
         )
     )
 

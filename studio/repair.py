@@ -308,8 +308,9 @@ def repair_scene_deterministically(
                     notes.append(f"{sc.scene_id}: prepended create for '{ev.target_id}' before '{ev.op}'")
 
         for o in sc.objects:
-            carried_map[o.id] = o
-            removed_ids.discard(o.id)
+            if getattr(o, "persist", True):
+                carried_map[o.id] = o
+                removed_ids.discard(o.id)
         for ev in sc.events:
             if ev.op in ("create", "draw", "reveal", "trace", "sequence", "parallel"):
                 created_ids.add(ev.target_id)
