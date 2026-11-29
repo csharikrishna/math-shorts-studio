@@ -243,6 +243,11 @@ def verify_v3_plan_detailed(plan: VideoPlanV3, require_claims: bool = False) -> 
                     issues.append(f"{where}: anchor_mark {ev.anchor_mark!r} appears out of narration order.")
                 else:
                     last_mark_idx = mark_order[ev.anchor_mark]
+            if ev.end_anchor_mark is not None or ev.expected_end_param is not None:
+                if ev.op not in ("animate_param", "set_param", "iterate_states", "interpolate_values") or not ev.anchor_mark or not ev.end_anchor_mark or ev.expected_end_param is None or not math.isfinite(ev.expected_end_param):
+                    issues.append(f"{where}: incomplete semantic sweep contract for {ev.target_id!r}.")
+                elif ev.anchor_mark not in mark_order or ev.end_anchor_mark not in mark_order or mark_order[ev.anchor_mark] >= mark_order[ev.end_anchor_mark]:
+                    issues.append(f"{where}: semantic sweep bookmarks missing or out of order for {ev.target_id!r}.")
             if ev.op == "remove":
                 state[ev.target_id] = "removed"
 
