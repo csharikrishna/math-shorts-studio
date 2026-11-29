@@ -1,0 +1,142 @@
+"""Frame-addressable teaching contracts for the offline HyperFrames compiler.
+
+Contracts bind a deterministic keyframe to a spoken bookmark. The schedule is
+checked before capture; observed SVG geometry/text is compared during capture.
+This does not establish phoneme-level alignment or correctness of every claim.
+"""
+from __future__ import annotations
+
+import math
+from collections import defaultdict
+from typing import Any
+
+SUPPORTED_KINDS = frozenset({"number_line", "counting_group", "fraction_bar",
+                             "fraction_circle", "equation_balance", "point", "line"})
+
+
+def deadline_window(marks: dict[str, float], start_mark: str, end_mark: str,
+                    scene_start: float, scene_end: float) -> tuple[float, float, float]:
+    if start_mark not in marks or end_mark not in marks:
+        raise ValueError(f"Missing semantic bookmark: {start_mark} -> {end_mark}")
+    start, deadline = float(marks[start_mark]), float(marks[end_mark])
+    if not all(math.isfinite(v) for v in (start, deadline, scene_start, scene_end)):
+        raise ValueError("Non-finite semantic animation timing")
+    if not scene_start <= start < deadline < scene_end or deadline - start < 0.20:
+        raise ValueError(f"Invalid semantic animation window: {start_mark} -> {end_mark}")
+    # Complete slightly before the result is spoken, leaving at least several
+    # frames for the result to be visible. Do not extend into the thinking pause.
+    end = deadline - min(0.12, (deadline - start) / 4)
+    return round(start, 4), round(end, 4), round(deadline, 4)
+
+
+def select_keyframe(frames: list[dict[str, Any]], u: float) -> dict[str, Any]:
+    if not frames or not 0 <= u <= 1 or not math.isfinite(u):
+        raise ValueError("Invalid semantic sweep endpoint")
+    us = [float(k["u"]) for k in frames]
+    if any(not math.isfinite(v) or not 0 <= v <= 1 for v in us) or any(a >= b for a,b in zip(us, us[1:])):
+        raise ValueError("Semantic keyframe positions must be strictly increasing")
+    return min(frames, key=lambda k: abs(float(k["u"]) - u))
+
+
+def checkpoint(*, scene_id: str, element: dict[str, Any], u: float,
+               expected_param: float, deadline: float, mark: str,
+               completed_at: float) -> dict[str, Any]:
+    kind = element["kind"]
+    if kind not in SUPPORTED_KINDS:
+        raise ValueError(f"No observable semantic contract for {kind}")
+    k = select_keyframe(element.get("sweep_frames_px", []), u)
+    if not math.isclose(float(k["param"]), expected_param, abs_tol=1e-4, rel_tol=0):
+        raise ValueError(f"{scene_id}/{element['id']}: keyframe contradicts mathematical endpoint")
+    if not element["show_at"] <= completed_at <= deadline < element["hide_at"]:
+        raise ValueError("Semantic endpoint occurs outside visible lifetime")
+    expected: dict[str, Any]
+    if kind == "number_line":
+        x0, x1 = element["number_line"]["xr"]
+        bx, _, bw, _ = element["box"]
+        if not x0 <= expected_param <= x1 or x1 <= x0:
+            raise ValueError("Number-line endpoint outside axis")
+        expected = {"cx": bx + 28 + (bw - 56) * (expected_param - x0) / (x1 - x0),
+                    "label": k["label"]}
+    elif kind == "counting_group":
+        if not 0 <= expected_param <= element["counting_group"]["count"] or not float(expected_param).is_integer():
+            raise ValueError("Count endpoint outside represented objects")
+        expected = {"active": int(expected_param), "label": k["label"]}
+    elif kind in ("fraction_bar", "fraction_circle"):
+        f = element["frac_bar" if kind == "fraction_bar" else "frac_circle"]
+        if expected_param < 1 or not float(expected_param).is_integer():
+            raise ValueError("Fraction subdivision must be a positive integer")
+        expected = {"parts": f["den"] * int(expected_param),
+                    "filled": f["num"] * int(expected_param), "label": k["label"]}
+    elif kind == "equation_balance":
+        expected = {name: k[name] for name in ("lhs", "rhs", "operation")}
+        if not expected["lhs"] or not expected["rhs"]:
+            raise ValueError("Equation checkpoint lacks both sides")
+    elif kind == "point":
+        expected = {"cx": k["point_px"][0], "cy": k["point_px"][1]}
+    else:
+        expected = dict(zip(("x1", "y1", "x2", "y2"), k["vec_start_px"] + k["vec_end_px"]))
+        if len(expected) != 4:
+            raise ValueError("Line checkpoint lacks endpoints")
+    return {"scene_id": scene_id, "object_id": element["id"], "kind": kind,
+            "mark": mark, "expected_param": expected_param, "deadline_s": deadline,
+            "completed_at_s": completed_at, "expected": expected}
+
+
+def schedule_frames(checkpoints: list[dict[str, Any]], fps: int,
+                    total_frames: int) -> dict[int, list[dict[str, Any]]]:
+    if fps <= 0:
+        raise ValueError("Invalid semantic capture frame rate")
+    result: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    for cp in checkpoints:
+        # Inspect the last actual video frame at/before the spoken result, not
+        # a separate seek after capture which could hide static-skipping defects.
+        frame = math.floor(cp["deadline_s"] * fps + 1e-7)
+        if not 0 <= frame < total_frames or frame / fps < cp["completed_at_s"] - 1e-5:
+            raise ValueError("No captured frame can meet semantic deadline")
+        result[frame].append(cp)
+    return dict(result)
+
+
+def compare_observation(expected: dict[str, Any], observed: Any) -> list[str]:
+    if not isinstance(observed, dict) or observed.get("visible") is not True:
+        return ["Expected mathematical object is absent or not visible"]
+    issues = []
+    for name, value in expected.items():
+        actual = observed.get(name)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            # Pixel coordinates use a small tolerance; discrete counts are exact.
+            tol = 0.5 if name in ("cx", "cy", "x1", "x2", "y1", "y2") else 0.0
+            ok = isinstance(actual, (int, float)) and not isinstance(actual, bool) and math.isclose(actual, value, abs_tol=tol, rel_tol=0)
+        else:
+            ok = actual == value
+        if not ok:
+            issues.append(f"{name}: expected {value!r}, observed {actual!r}")
+    return issues
+
+
+def verify_evidence(checkpoints: list[dict[str, Any]], evidence: dict[str, Any] | None) -> list[str]:
+    """Reconcile every scheduled observation, including missing/duplicate records."""
+    if not checkpoints:
+        return []
+    if not isinstance(evidence, dict):
+        return ["Semantic capture evidence missing"]
+    records = evidence.get("observations")
+    if not isinstance(records, list):
+        return ["Semantic observations missing"]
+    def identity(cp):
+        return (cp["scene_id"], cp["object_id"], cp["mark"])
+    try:
+        expected = {identity(cp): cp for cp in checkpoints}
+        actual = {identity(r): r for r in records}
+    except (TypeError, KeyError):
+        return ["Malformed semantic observations"]
+    if len(expected) != len(checkpoints) or len(actual) != len(records) or expected.keys() != actual.keys():
+        return ["Semantic checkpoint coverage mismatch"]
+    issues = []
+    for key, cp in expected.items():
+        record = actual[key]
+        t = record.get("time_s")
+        if not isinstance(t, (int, float)) or not cp["completed_at_s"] - 1e-5 <= t <= cp["deadline_s"] + 1e-5:
+            issues.append(f"{key}: observation outside deadline window")
+        issues.extend(f"{key}: {msg}" for msg in compare_observation(cp["expected"], record.get("observed")))
+    return issues
