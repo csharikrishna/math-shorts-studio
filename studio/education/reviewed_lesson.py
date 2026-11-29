@@ -13,6 +13,7 @@ from studio.ai.v3_schema import VideoPlanV3
 from studio.ai.validate_v3 import verify_v3_plan_detailed
 from studio.config import FORMATS, THEMES
 from studio.education.capabilities import resolve_topic_capability
+from studio.education.director import module_bridge
 from studio.education.planner import (
     UnsupportedTopicError, _namespace_example_scene, generate_k12_lesson_plan,
 )
@@ -85,7 +86,7 @@ def _check_independent_plan(plan: VideoPlanV3) -> None:
             raise ValueError("Compound module contains an external animation reference.")
 
 
-def compose_modules(plans: list[VideoPlanV3], req: LessonRequest) -> VideoPlanV3:
+def compose_modules(plans: list[VideoPlanV3], req: LessonRequest, *, bridges: list[dict[str, str] | None] | None = None) -> VideoPlanV3:
     if not plans:
         raise ValueError("At least one compiled module is required.")
     if len(plans) == 1:
@@ -93,8 +94,11 @@ def compose_modules(plans: list[VideoPlanV3], req: LessonRequest) -> VideoPlanV3
     scenes = []
     for index, plan in enumerate(plans, start=1):
         _check_independent_plan(plan)
-        for scene in plan.scenes:
-            scenes.append(_namespace_example_scene(scene, f"m{index:02d}__{scene.scene_id}"))
+        for offset, scene in enumerate(plan.scenes):
+            compiled = _namespace_example_scene(scene, f"m{index:02d}__{scene.scene_id}")
+            if offset == 0 and bridges and bridges[index-1]:
+                compiled.narration = bridges[index-1]["narration"] + " " + compiled.narration
+            scenes.append(compiled)
     return VideoPlanV3(
         topic="; ".join(p.topic for p in plans),
         title=f"Class {req.grade}: " + " / ".join(p.topic for p in plans),
@@ -128,7 +132,12 @@ def build_reviewed_draft(req: LessonRequest, *, seed: int = 42,
             "instructional_plan": inst.model_dump(mode="json"),
             "scene_ids": [s.scene_id if len(clean) == 1 else f"m{i+1:02d}__{s.scene_id}" for s in plan.scenes],
         })
-    final = compose_modules(plans, req)
+    bridges: list[dict[str, str] | None] = [None]
+    for prev, current in zip(modules, modules[1:]):
+        bridges.append(module_bridge(prev["instructional_plan"]["capability_id"], current["instructional_plan"]["capability_id"]))
+    for mod, bridge in zip(modules, bridges):
+        mod["transition_from_previous"] = bridge
+    final = compose_modules(plans, req, bridges=bridges)
     report = verify_v3_plan_detailed(final, require_claims=True)
     if report.get("issues") or report.get("failed"):
         raise ValueError("Generated lesson did not pass preflight: " + "; ".join(map(str, report.get("issues", []) + report.get("failed", [])))[:1600])
