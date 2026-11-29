@@ -167,6 +167,7 @@ class SceneObject(BaseModel):
     numerator: Optional[int] = None
     denominator: Optional[int] = None
     subdivisions: Optional[int] = None
+    sweep_mode: Literal["parameter", "fill_count"] = "parameter"
     rows: Optional[int] = None
     cols: Optional[int] = None
     count: Optional[int] = None
