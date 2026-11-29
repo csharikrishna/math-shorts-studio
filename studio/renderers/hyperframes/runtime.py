@@ -888,7 +888,7 @@ def build_runtime_js(payload_json: str) -> str:
     const issues = (s0 === nextAuditIdx) ? window.__HF_AUDIT_LAYOUT() : [];
     let runLen = 1;
     const lim = Math.max(1, maxRun | 0);
-    while (runLen < lim) {{
+    while (s0 !== nextAuditIdx && runLen < lim) {{
       const fi = s0 + runLen;
       if (fi === nextAuditIdx) break;
       if (computeRenderSig(fi / fps) !== prevSig) break;

@@ -78,6 +78,29 @@ class TestBrowserSemantic(unittest.TestCase):
                                         "observed": observed.get(cp["object_id"])} for cp in checks)
                     self.assertEqual(verify_evidence(checkpoints, {
                         "fps": prof.fps, "observations": records}), [])
+
+                    # Also verify static-skipping batch loop never skips a semantic frame
+                    # even when an earlier beat midpoint sits on a static region.
+                    total_frames = int(duration * prof.fps) + 3
+                    sample_cp_frame = next(iter(sorted(frames)))
+                    early_midpoint = max(0, sample_cp_frame - 12)
+                    audit_sorted = sorted(set(frames) | {early_midpoint})
+                    audit_ptr = 0
+                    evaluate("window.__HF_SEEK(0)")
+                    f_idx = 0
+                    visited_semantic = []
+                    while f_idx < total_frames:
+                        while audit_ptr < len(audit_sorted) and audit_sorted[audit_ptr] < f_idx:
+                            audit_ptr += 1
+                        next_audit = audit_sorted[audit_ptr] if audit_ptr < len(audit_sorted) else -1
+                        future_ptr = audit_ptr + (1 if next_audit == f_idx else 0)
+                        next_stop = audit_sorted[future_ptr] if future_ptr < len(audit_sorted) else total_frames
+                        max_run = min(240, total_frames - f_idx, max(1, next_stop - f_idx))
+                        step = evaluate(f"window.__HF_STEP_BATCH({f_idx}, {max_run}, {prof.fps}, {next_audit})")
+                        if f_idx in frames:
+                            visited_semantic.append(f_idx)
+                        f_idx += max(1, min(max_run, int(step.get("runLen", 1) or 1)))
+                    self.assertEqual(visited_semantic, sorted(frames))
                 finally:
                     if cdp is not None:
                         cdp.close()

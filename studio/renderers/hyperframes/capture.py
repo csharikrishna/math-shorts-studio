@@ -90,7 +90,9 @@ def capture_frames_to_ffmpeg(
             while audit_ptr < len(audit_sorted) and audit_sorted[audit_ptr] < f_idx:
                 audit_ptr += 1
             next_audit = audit_sorted[audit_ptr] if audit_ptr < len(audit_sorted) else -1
-            max_run = min(240, total_frames - f_idx)
+            future_ptr = audit_ptr + (1 if next_audit == f_idx else 0)
+            next_stop = audit_sorted[future_ptr] if future_ptr < len(audit_sorted) else total_frames
+            max_run = min(240, total_frames - f_idx, max(1, next_stop - f_idx))
             step = cdp.call(
                 "Runtime.evaluate",
                 {
