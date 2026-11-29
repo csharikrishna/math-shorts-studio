@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import json
 import tempfile
 import time
 from pathlib import Path
@@ -110,7 +111,10 @@ class HyperFramesBackend(RenderBackend):
             caption_style=resolved_cap,
             caption_ir=shared_cap_ir,
             meta_out_path=bdir / "scene_frame_metadata.json",
+            semantic_out_path=bdir / "semantic_schedule.json",
         )
+        semantic_schedule = json.loads((bdir / "semantic_schedule.json").read_text(encoding="utf-8"))["checkpoints"]
+        semantic_evidence_path = bdir / "semantic_evidence.json"
         site_dir = bdir / "site"
         site_dir.mkdir(parents=True, exist_ok=True)
         stage_fonts_to_site(site_dir)
@@ -191,6 +195,8 @@ class HyperFramesBackend(RenderBackend):
                 ff_cmd=ff_cmd,
                 tmp_profile=tmp_profile,
                 cancel_event=cancel_event,
+                semantic_schedule=semantic_schedule,
+                semantic_evidence_path=semantic_evidence_path,
             )
         finally:
             server.shutdown()
@@ -227,6 +233,8 @@ class HyperFramesBackend(RenderBackend):
                 strict_pacing=plan.strategy == "k12_capability_lesson",
                 strict_motion=plan.strategy == "k12_capability_lesson",
                 renderer_layout_issues=layout_issues,
+                semantic_schedule=semantic_schedule,
+                semantic_evidence=json.loads(semantic_evidence_path.read_text(encoding="utf-8")),
             )
             rev_lines = [
                 f"# QA Review — {plan.title or plan.topic}",
@@ -241,9 +249,10 @@ class HyperFramesBackend(RenderBackend):
             evidence_p = bdir / "REVIEW.json"
             atomic_json(evidence_p, rep_obj.model_dump(mode="json"))
             from studio.provenance import sha256_file, sha256_json
-            import json
 
             config = {"tts_engine": tts_engine, "voice": voice, "rate": rate, "qa_evidence_sha256": sha256_file(evidence_p)}
+            config["semantic_schedule_sha256"] = sha256_file(bdir / "semantic_schedule.json")
+            config["semantic_evidence_sha256"] = sha256_file(semantic_evidence_path)
             draft_p = bdir / "reviewed_lesson.json"
             if draft_p.exists():
                 draft = json.loads(draft_p.read_text(encoding="utf-8"))
