@@ -729,12 +729,10 @@ def audit_educational_quality(
     contract_count = sum(1 for scene in getattr(plan, "scenes", [])
                          for event in scene.events if getattr(event, "end_anchor_mark", None))
     if contract_count or semantic_schedule:
-        from studio.renderers.hyperframes.semantic_timeline import verify_evidence
+        from studio.renderers.hyperframes.semantic_timeline import verify_evidence, verify_plan_schedule
         cats["semantic_state_alignment"] = "not_evaluated"
         if video_path is not None and video_path.exists():
-            semantic_issues = []
-            if contract_count != len(semantic_schedule or []):
-                semantic_issues.append("Semantic schedule does not cover all plan contracts.")
+            semantic_issues = verify_plan_schedule(plan, semantic_schedule or [], timeline)
             semantic_issues.extend(verify_evidence(semantic_schedule or [], semantic_evidence))
             cats["semantic_state_alignment"] = "failed" if semantic_issues else "passed"
             metrics.append(f"semantic_state_alignment: contracts={contract_count}, failures={len(semantic_issues)} (DOM capture-frame evidence)")
