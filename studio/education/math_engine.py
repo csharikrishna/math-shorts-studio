@@ -902,6 +902,21 @@ def generate_practice_question(
         r, c = p_kwargs["rows"], p_kwargs["cols"]
         dists = [str(r + c), str(r * c + c), str(max(1, r * c - r))]
         hint = f"Add {c} together {r} times."
+    elif kind == "division_sharing":
+        total, groups = p_kwargs["total"], p_kwargs["groups"]
+        q, rem = divmod(total, groups)
+        def answer(quotient: int, remainder: int) -> str:
+            return str(quotient) if remainder == 0 else f"{quotient} remainder {remainder}"
+        dists = [answer(q+1, rem), answer(max(0,q-1),rem), answer(q,(rem+1)%groups)]
+        hint = "Check that quotient times groups plus remainder equals the total."
+    elif kind == "factors_multiples":
+        n = p_kwargs["n"]
+        factors = exact_factors_multiples(n)["factors"]
+        def listed(values: list[int]) -> str:
+            return ", ".join(str(v) for v in sorted(set(values)))
+        nonfactor = next(k for k in range(2,n+2) if n%k)
+        dists = [listed(factors[1:]), listed(factors[:-1]), listed(factors+[nonfactor])]
+        hint = "List every positive integer that divides the number without a remainder."
     elif kind == "equivalent_fractions":
         nm, dn, fc = p_kwargs["num"], p_kwargs["den"], p_kwargs["factor"]
         dists = [f"{nm}/{dn * fc}", f"{nm * fc}/{dn}", f"{nm + fc}/{dn + fc}"]
@@ -921,7 +936,7 @@ def generate_practice_question(
     elif kind == "ratios_percentages":
         pt, wh = p_kwargs["part"], p_kwargs["whole"]
         dists = [f"{pt * 10 + 5}%", f"{wh}%", f"{max(1, (pt * 100) // wh + 15)}%"]
-        hint = f"Scale {pt}/{wh} so the denominator equals 100."
+        hint = f"Multiply {pt}/{wh} by 100 to find the percentage."
     elif kind == "linear_equation":
         sol_i = solve_linear_equation_steps(**p_kwargs)["solution_float"]
         dists = [f"x = {int(sol_i) + 1}", f"x = {max(0, int(sol_i) - 1)}", f"x = {int(sol_i) + 3}"]
