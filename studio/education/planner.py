@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from studio.ai.expr import compile_expr
 from studio.education.teaching_steps import linear_states
+from studio.education.visual_progressions import sharing_states, row_counts, percent_model
 from studio.education.director import choose_directive, apply_directive
 from studio.ai.v3_schema import (
     AnimationEvent,
@@ -213,7 +214,7 @@ def _build_hook_and_visual_scenes(
     if cap_id == "addition_concrete":
         a, b = p["a"], p["b"]
         tot = a + b
-        count_kfs = [SweepKeyframe(param=float(k), u=round(k / max(1, tot), 4), label=f"Count: {k}") for k in range(1, tot + 1)]
+        count_kfs = [SweepKeyframe(param=float(k), u=round((k-a) / max(1, b), 4), label=f"Count: {k}") for k in range(a, tot + 1)]
         hop_kfs = [SweepKeyframe(param=float(a + step), u=round(step / max(1, b), 4), label=f"{a} + {step} = {a + step}") for step in range(b + 1)]
         s1 = SceneV3(
             scene_id="s1_hook_visual",
@@ -308,7 +309,38 @@ def _build_hook_and_visual_scenes(
         )
         return s1, s2
 
-    if cap_id in ("multiplication_array", "factors_multiples", "area_perimeter", "division_sharing"):
+    if cap_id == "division_sharing":
+        total, groups = p["total"], p["groups"]
+        states = sharing_states(total, groups)
+        q, rem = divmod(total, groups)
+        def sharing_scene(sid: str, narration: str) -> SceneV3:
+            return SceneV3(
+                scene_id=sid, purpose="Equal groups and leftover items",
+                narration=narration, composition=comp_split,
+                objects=[
+                    SceneObject(id="sharing_grid", kind="array_grid", persist=False, rows=groups, cols=q,
+                        count=groups*q, panel_slot="left", color_role="success", label="Distributed items",
+                        sweep_keyframes=[SweepKeyframe(param=float(st.distributed),u=st.groups_filled/groups,
+                            label=f"Shared: {st.distributed} of {total}") for st in states]),
+                    SceneObject(id="sharing_pool", kind="counting_group", persist=False, count=total,
+                        group_size=6, text="icon=block", panel_slot="right", color_role="primary", label="Unshared items",
+                        sweep_keyframes=[SweepKeyframe(param=float(st.remaining),u=st.groups_filled/groups,
+                            label=f"Unshared: {st.remaining}") for st in states]),
+                ],
+                events=[
+                    AnimationEvent(op="animate_param",target_id="sharing_grid",param_range=[0,1],
+                        anchor_mark="share",end_anchor_mark="shared",expected_end_param=groups*q),
+                    AnimationEvent(op="animate_param",target_id="sharing_pool",param_range=[0,1],
+                        anchor_mark="share",end_anchor_mark="shared",expected_end_param=rem),
+                ], claims=[claim],
+            )
+        hook = sharing_scene("s1_hook_visual",
+            f"We have {total} items to distribute into {groups} equal groups. <bookmark mark='share'/> Fill each group with {q} items, taking them from the unshared pool. <bookmark mark='shared'/> Each group has {q}, and {rem} items remain.")
+        demo = sharing_scene("s2_worked_demo",
+            f"Check that no items disappear. <bookmark mark='share'/> Fill {groups} groups with {q} items each. <bookmark mark='shared'/> We distributed {groups*q} items and have {rem} left. {groups} times {q} plus {rem} equals {total}.")
+        return hook, _namespace_example_scene(demo, "s2_worked_demo")
+
+    if cap_id in ("multiplication_array", "factors_multiples", "area_perimeter"):
         if cap_id == "multiplication_array":
             rows, cols = p["rows"], p["cols"]
             lbl_arr = f"{rows} rows x {cols} = {rows * cols}"
@@ -320,15 +352,16 @@ def _build_hook_and_visual_scenes(
             rows, cols = pair[0], pair[1]
             lbl_arr = f"{rows} x {cols} = {p['n']}"
         else:
-            rows, cols = p["groups"], p["total"] // p["groups"]
-            lbl_arr = f"{p['groups']} groups of {cols} = {p['total']}"
+            raise ValueError("Unexpected rectangular array capability")
+        counts = row_counts(rows, cols)
+        grid_kfs = [SweepKeyframe(param=float(n), u=i/rows, label=f"{i} rows: {n} squares") for i,n in enumerate(counts)]
         s1 = SceneV3(
             scene_id="s1_hook_visual",
             purpose=f"Construct rectangular array {rows}x{cols}",
-            narration=f"Look at this {rows} by {cols} rectangular array. <bookmark mark='show_arr'/> Every row has the exact same number of unit squares, making counting fast and exact.",
+            narration=f"Look at a rectangle with {rows} rows and {cols} columns. <bookmark mark='show_arr'/> Fill one row at a time, adding {cols} unit squares with each row. <bookmark mark='arr_ready'/> There are {rows*cols} unit squares in all.",
             composition="centered_focus",
-            objects=[SceneObject(id="arr_main", kind="array_grid", persist=False, rows=rows, cols=cols, count=rows * cols, color_role="primary", label=lbl_arr)],
-            events=[AnimationEvent(op="create", target_id="arr_main"), AnimationEvent(op="scale", target_id="arr_main", anchor_mark="show_arr", scale_factor=1.08)],
+            objects=[SceneObject(id="arr_main", kind="array_grid", persist=False, rows=rows, cols=cols, count=rows * cols, color_role="primary", label=lbl_arr, sweep_keyframes=grid_kfs)],
+            events=[AnimationEvent(op="create", target_id="arr_main"), AnimationEvent(op="animate_param", target_id="arr_main", anchor_mark="show_arr", end_anchor_mark="arr_ready", expected_end_param=rows*cols, param_range=[0,1])],
             claims=[claim],
         )
         s2_claims: list[StructuredClaim] = []
@@ -359,6 +392,13 @@ def _build_hook_and_visual_scenes(
                 SceneObject(id="arr_card", kind="concept_card", persist=False, panel_slot="right", label=worked.problem, steps_list=worked.steps + [f"Answer: {worked.final_answer}"], color_role="primary"),
             ]
             s2.events = [AnimationEvent(op="create", target_id="arr_ax_chk"), AnimationEvent(op="draw", target_id="arr_poly_chk"), AnimationEvent(op="reveal", target_id="arr_card", anchor_mark="steps")]
+        if cap_id == "factors_multiples":
+            pairs = exact_factors_multiples(p["n"])["pairs"]
+            r2,c2 = pairs[0]
+            s2.objects[0].rows = r2
+            s2.objects[0].cols = c2
+            s2.objects[0].count = r2*c2
+            s2.objects[0].label = f"{r2} x {c2} = {p['n']}"
         return s1, s2
 
     if cap_id == "equivalent_fractions":
@@ -489,10 +529,14 @@ def _build_hook_and_visual_scenes(
         if cap_id == "ratios_percentages":
             pt, wh = p["part"], p["whole"]
             rp = ratio_and_percentage_steps(pt, wh)
-            pct_n = float(rp["percent"].rstrip("%"))
-            obj_l = SceneObject(id="rp_grid", kind="array_grid", persist=False, rows=10, cols=10, count=min(100, int(round(pct_n))), panel_slot="left", color_role="primary", label=f"{pt}/{wh} = {rp['percent']}")
-            obj_r = SceneObject(id="rp_bar", kind="bar_chart", persist=False, values=[pct_n, 100.0 - pct_n], bar_labels=[f"Part {rp['percent']}", f"Rest {100-pct_n:g}%"], panel_slot="right", color_role="secondary", label="0–100% Comparison")
-            nar1 = f"Compare {pt} out of {wh} directly on a 100-square grid and 100% scale! <bookmark mark='show_ratio'/> Shading the same ratio out of 100 equals {rp['percent']}."
+            pct, cells = percent_model(pt, wh)
+            obj_l = SceneObject(id="rp_fraction", kind="fraction_bar", persist=False, numerator=pt, denominator=wh, panel_slot="left", color_role="primary", label=f"{pt}/{wh} of the whole")
+            if cells is not None:
+                obj_r = SceneObject(id="rp_grid", kind="array_grid", persist=False, rows=10, cols=10, count=cells, panel_slot="right", color_role="secondary", label=f"{cells} out of 100 = {rp['percent']}")
+                nar1 = f"Compare {pt} out of {wh} in the fraction bar. <bookmark mark='show_ratio'/> The same proportion fills exactly {cells} of 100 squares, or {rp['percent']}."
+            else:
+                obj_r = SceneObject(id="rp_exact", kind="concept_card", persist=False, panel_slot="right", color_role="secondary", label="Convert to percent", steps_list=rp["steps"])
+                nar1 = f"Compare {pt} out of {wh} in the fraction bar. <bookmark mark='show_ratio'/> Multiplying the fraction by 100 gives {rp['percent']}. A whole-cell hundred grid cannot show this value exactly."
         elif cap_id == "statistics_mean_median":
             vals = p["values"]
             st_r = exact_statistics_mean_median(vals)
