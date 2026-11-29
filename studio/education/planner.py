@@ -192,7 +192,7 @@ def _build_capability_claim(cap_id: str, worked: WorkedExample) -> StructuredCla
     if cap_id == "definite_integral_area":
         ex, a_b, b_b = p["expr"], p["a"], p["b"]
         r = exact_definite_integral(ex, a_b, b_b)
-        return StructuredClaim(kind="definite_integral_value", expr=ex.replace("^", "**"), a_bound=a_b, b_bound=b_b, expected_value=r["area_exact"], statement=f"integral({ex})={r['area_exact']}")
+        return StructuredClaim(kind="definite_integral_value", expr=ex.replace("^", "**"), a_bound=a_b, b_bound=b_b, expected_value=r["integral_numeric"], statement=f"integral({ex})={r['integral_exact_text']}")
     expr_py = str(p.get("expr", "x^2")).replace("^", "**")
     import sympy as _sp
     xsym = _sp.Symbol("x", real=True)
@@ -714,12 +714,12 @@ def _build_hook_and_visual_scenes(
         s1 = SceneV3(
             scene_id="s1_hook_visual",
             purpose=f"Area under {ex_s} on [{a_b:g}, {b_b:g}]",
-            narration=f"Consider the region under f(x) = {ex_s} from {a_b:g} to {b_b:g}. <bookmark mark='show_int'/> Refining Riemann rectangles from 4 to 8 slices narrows in on exact area {integ['area_exact']:g}.",
+            narration=f"Consider the region under f(x) = {ex_s} from {a_b:g} to {b_b:g}. <bookmark mark='show_int'/> Midpoint sums with 4 and 8 slices approximate the integral. Its exact value is {integ['integral_exact_text']}.",
             composition=comp_split,  # type: ignore[arg-type]
             objects=[
                 SceneObject(id="int_ax", kind="axes", persist=False, x_range=[-0.4, b_b + 0.8], y_range=[-0.4, ym], x_label="x", y_label="f(x)", panel_slot="left", color_role="secondary"),
                 SceneObject(id="int_curve", kind="function_plot", persist=False, expr=ex_py, axes_id="int_ax", color_role="primary", label=f"y = {ex_s}"),
-                SceneObject(id="int_info", kind="concept_card", persist=False, panel_slot="right", label="Riemann Sums -> Integral", steps_list=[f"4 slices -> {integ['riemann_n4']:g}", f"8 slices -> {integ['riemann_n8']:g}", f"Exact Integral -> {integ['area_exact']:g}"], color_role="highlight"),
+                SceneObject(id="int_info", kind="concept_card", persist=False, panel_slot="right", label="Riemann Sums -> Integral", steps_list=[f"4 slices (approx.) -> {integ['riemann_n4']:g}", f"8 slices (approx.) -> {integ['riemann_n8']:g}", f"Exact integral -> {integ['integral_exact_text']}"], color_role="highlight"),
             ],
             events=[AnimationEvent(op="create", target_id="int_ax"), AnimationEvent(op="draw", target_id="int_curve", anchor_mark="show_int"), AnimationEvent(op="reveal", target_id="int_info"), AnimationEvent(op="scale", target_id="int_info", scale_factor=1.05)],
             claims=[claim],
