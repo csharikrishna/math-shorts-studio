@@ -53,7 +53,7 @@ def _canonical_choice_key(raw: str) -> str:
     return choice_key(raw)
 
 
-def _distinct_randomized_choices(ans: str, distractors: list[str], *, seed: int = 42) -> tuple[list[str], int]:
+def _distinct_randomized_choices(ans: str, distractors: list[str], *, seed: int = 42, strict: bool = False) -> tuple[list[str], int]:
     """Build 4 mathematically distinct answer choices and place correct_answer at a seeded index."""
     seen_keys = {_canonical_choice_key(ans)}
     cleaned_dist: list[str] = []
@@ -64,6 +64,8 @@ def _distinct_randomized_choices(ans: str, distractors: list[str], *, seed: int 
             cleaned_dist.append(d)
         if len(cleaned_dist) == 3:
             break
+    if strict and len(cleaned_dist) < 3:
+        raise ValueError("Insufficient mathematically distinct topic-specific distractors")
     pad_n = 11
     while len(cleaned_dist) < 3:
         cand = str(pad_n)
@@ -884,6 +886,7 @@ def generate_practice_question(
     }
     we_p = generate_worked_example(kind, grade=grade, difficulty=difficulty, seed=seed + 17, **p_kwargs)
     ans = we_p.final_answer
+    strict_choices = False
 
     if kind == "addition_concrete":
         a, b = p_kwargs["a"], p_kwargs["b"]
@@ -935,8 +938,51 @@ def generate_practice_question(
         hint = f"Start at {st} and step {abs(dl)} units to the {'right' if dl >= 0 else 'left'}."
     elif kind == "ratios_percentages":
         pt, wh = p_kwargs["part"], p_kwargs["whole"]
-        dists = [f"{pt * 10 + 5}%", f"{wh}%", f"{max(1, (pt * 100) // wh + 15)}%"]
+        pct = Fraction(100 * pt, wh)
+        # Confuse raw counts with percentages, forget the scaling, or
+        # confuse the complement. Keep exact values even for repeating ratios.
+        candidates = [Fraction(pt), Fraction(wh), Fraction(pt, wh),
+                      100 - pct, pct / 10, pct * 10, pct + 1, pct + 2, pct + 3]
+        dists = [f"{v}%" for v in candidates]
+        strict_choices = True
         hint = f"Multiply {pt}/{wh} by 100 to find the percentage."
+    elif kind == "area_perimeter":
+        w, h = p_kwargs["width"], p_kwargs["height"]
+        area = w * h
+        dists = [str(v) for v in (2*(w+h), w+h, w*w, h*h,
+                                  (w-1)*h, w*(h-1), area+w, area+h, area+w+h)]
+        strict_choices = True
+        hint = "Multiply width by height; perimeter measures the boundary instead."
+    elif kind == "exponents_powers":
+        b, e = p_kwargs["base"], p_kwargs["exp"]
+        dists = [str(v) for v in (b*e, b+e, b**(e-1), e**b,
+                                  b**(e+1), b**e+b, b**e-b)]
+        strict_choices = True
+        hint = f"Multiply {e} copies of {b}, not the base by the exponent."
+    elif kind == "coordinate_points":
+        dx = p_kwargs["x2"] - p_kwargs["x1"]
+        dy = p_kwargs["y2"] - p_kwargs["y1"]
+        slope = Fraction(dy, dx)
+        values = [Fraction(dx, dy)] if dy else []
+        values += [-slope, Fraction(dy), Fraction(dx), slope+1, slope-1, slope+2]
+        dists = [str(v) for v in values]
+        strict_choices = True
+        hint = "Divide the change in y by the change in x, keeping the signs."
+    elif kind == "statistics_mean_median":
+        vals = p_kwargs["values"]
+        ordered = sorted(vals)
+        n = len(vals)
+        median = Fraction(ans)
+        # Wrongly use the mean, unsorted midpoint, extreme values, range,
+        # or a neighboring position in the sorted sequence.
+        middle = Fraction(vals[n//2]) if n % 2 else Fraction(vals[n//2-1]+vals[n//2], 2)
+        values = [Fraction(sum(vals), n), middle, Fraction(ordered[0]),
+                  Fraction(ordered[-1]), Fraction(ordered[-1]-ordered[0]),
+                  Fraction(ordered[max(0,n//2-1)]), Fraction(ordered[min(n-1,n//2+1)]),
+                  median-1, median+1, median+2]
+        dists = [str(v) for v in values]
+        strict_choices = True
+        hint = "Sort the numbers first, then locate the middle (average the two middle values if needed)."
     elif kind == "linear_equation":
         sol_i = solve_linear_equation_steps(**p_kwargs)["solution_float"]
         dists = [f"x = {int(sol_i) + 1}", f"x = {max(0, int(sol_i) - 1)}", f"x = {int(sol_i) + 3}"]
@@ -960,7 +1006,7 @@ def generate_practice_question(
         dists = [f"{val_n + 2:g}", f"{max(1, val_n - 2):g}", f"{val_n * 2:g}"]
         hint = "Check each step with a concrete picture or calculation."
 
-    choices, c_idx = _distinct_randomized_choices(ans, dists, seed=seed)
+    choices, c_idx = _distinct_randomized_choices(ans, dists, seed=seed, strict=strict_choices)
     return PracticeQuestion(
         capability_id=we_p.capability_id,
         question=we_p.problem,
