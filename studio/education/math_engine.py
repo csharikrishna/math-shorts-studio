@@ -453,7 +453,9 @@ def calculus_secant_to_tangent(expr_str: str, x0: float, h_values: list[float] |
 def exact_definite_integral(expr_str: str, a: float, b: float) -> dict[str, Any]:
     x = sp.Symbol("x", real=True)
     sym_expr = parse_school_expression(expr_str, variable=x)
-    exact_area = float(sp.integrate(sym_expr, (x, a, b)))
+    exact_expr = sp.integrate(sym_expr, (x, sp.Rational(str(a)), sp.Rational(str(b))))
+    exact_area = float(exact_expr)
+    exact_text = str(exact_expr)
     fn = compile_expr(expr_str, ("x",))
     def _riemann(n: int) -> float:
         dx = (b - a) / n
@@ -462,12 +464,17 @@ def exact_definite_integral(expr_str: str, a: float, b: float) -> dict[str, Any]
         "expr": expr_str,
         "a": a,
         "b": b,
+        # Preserve the legacy numeric field for rendering and consumers; use
+        # the symbolic value for all exact mathematical statements.
         "area_exact": round(exact_area, 4),
+        "integral_exact_text": exact_text,
+        "integral_numeric": exact_area,
         "riemann_n4": _riemann(4),
         "riemann_n8": _riemann(8),
         "steps": [
-            f"Slice the interval [{a:g}, {b:g}] into 4 midpoint rectangles giving area {_riemann(4):g}.",
-            f"Refine to 8 rectangles giving {_riemann(8):g}, approaching the exact definite integral {exact_area:g}.",
+            f"Slice the interval [{a:g}, {b:g}] into 4 midpoint rectangles giving an approximation of {_riemann(4):g}.",
+            f"Refine to 8 rectangles giving an approximation of {_riemann(8):g}.",
+            f"The exact definite integral is {exact_text}.",
         ],
     }
 
@@ -861,7 +868,7 @@ def generate_worked_example(
             knowns=[f"Curve y = {expr_s}", f"Interval [{a:g}, {b:g}]"],
             goal="Compute the definite integral.",
             steps=r["steps"],
-            final_answer=f"{r['area_exact']:g}",
+            final_answer=r["integral_exact_text"],
             common_mistake="Stopping at the rough 4-rectangle estimate instead of the exact limit.",
             params={"expr": expr_s, "a": a, "b": b},
             seed=seed,
@@ -1001,6 +1008,19 @@ def generate_practice_question(
         sl_val = safe_numeric_from_sympy_str(ans)
         dists = [f"{y_val:g}", f"{sl_val + 1.5:g}", f"{max(0.5, sl_val - 1.5):g}"]
         hint = f"Use the derivative f'({x0:g}), not f({x0:g})."
+    elif kind == "definite_integral_area":
+        a, b = p_kwargs["a"], p_kwargs["b"]
+        exact = parse_school_expression(ans)
+        x = sp.Symbol("x", real=True)
+        expression = parse_school_expression(p_kwargs["expr"], variable=x)
+        lower, upper = sp.Rational(str(a)), sp.Rational(str(b))
+        span = upper - lower
+        left, right = expression.subs(x, lower), expression.subs(x, upper)
+        values = [right-left, span*right, span*left, exact/2, exact*2,
+                  exact+span, exact-span, exact+1, exact-1, exact+2]
+        dists = [str(v) for v in values]
+        strict_choices = True
+        hint = "Find an antiderivative and subtract its value at the lower limit from its value at the upper limit."
     else:
         val_n = safe_numeric_from_sympy_str(ans) if "/" not in ans and "," not in ans and "remainder" not in ans else 9
         dists = [f"{val_n + 2:g}", f"{max(1, val_n - 2):g}", f"{val_n * 2:g}"]
