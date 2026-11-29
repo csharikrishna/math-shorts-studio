@@ -8,6 +8,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from studio.ai.expr import compile_expr
+from studio.education.teaching_steps import linear_states
 from studio.ai.v3_schema import (
     AnimationEvent,
     SceneObject,
@@ -111,6 +112,8 @@ def verify_narration_preserves_math(
         req_marks = re.findall(r"<bookmark\b[^>]*>", sc.narration)
         if re.findall(r"<bookmark\b[^>]*>", cand) != req_marks:
             errs.append(f"{sc.scene_id}: bookmark order or occurrence changed")
+        if any(ev.end_anchor_mark for ev in sc.events) and cand != sc.narration.strip():
+            errs.append(f"{sc.scene_id}: contracted teaching narration must remain exact")
         if signature(cand) != signature(sc.narration):
             errs.append(f"{sc.scene_id}: numerical or mathematical token sequence changed")
         if sc.scene_id.startswith("s4_answer") and question.correct_answer not in cand:
@@ -233,7 +236,7 @@ def _build_hook_and_visual_scenes(
             purpose=f"Combine blocks and count to {tot}",
             narration=(
                 f"Now let us join all the blocks into one big group and hop along our number line! "
-                f"<bookmark mark='combine'/> Begin at {a}, count forward {b} careful steps, and we land right on {a} + {b} = {tot}."
+                f"Begin at {a}. <bookmark mark='combine'/> Count forward {b} careful steps. <bookmark mark='combined'/> We land on {tot}: {a} + {b} = {tot}."
             ),
             composition=comp_split,  # type: ignore[arg-type]
             objects=[
@@ -241,8 +244,8 @@ def _build_hook_and_visual_scenes(
                 SceneObject(id="nl_sum", kind="number_line", persist=False, x_range=[0.0, float(max(10, tot + 2))], panel_slot="right", color_role="primary", label=f"Jump +{b} to {tot}", sweep_keyframes=hop_kfs),
             ],
             events=[
-                AnimationEvent(op="animate_param", target_id="grp_sum", param_range=[0.0, 1.0], anchor_mark="combine"),
-                AnimationEvent(op="animate_param", target_id="nl_sum", param_range=[0.0, 1.0], anchor_mark="combine"),
+                AnimationEvent(op="animate_param", target_id="grp_sum", param_range=[0.0, 1.0], anchor_mark="combine", end_anchor_mark="combined", expected_end_param=tot),
+                AnimationEvent(op="animate_param", target_id="nl_sum", param_range=[0.0, 1.0], anchor_mark="combine", end_anchor_mark="combined", expected_end_param=tot),
             ],
         )
         return s1, s2
@@ -255,15 +258,15 @@ def _build_hook_and_visual_scenes(
         s1 = SceneV3(
             scene_id="s1_hook_visual",
             purpose=f"Start with {tot} blocks and remove {ta}",
-            narration=f"Start with {tot} blocks. <bookmark mark='sub_step'/> As we take away {ta} blocks one at a time, watch how many stay lit.",
+            narration=f"Start with {tot} blocks. <bookmark mark='sub_step'/> As we take away {ta} blocks one at a time, watch how many stay lit. <bookmark mark='sub_done'/> {rem} blocks remain.",
             composition=comp_split,  # type: ignore[arg-type]
             objects=[
                 SceneObject(id="sub_grp", kind="counting_group", persist=False, count=tot, group_size=5, text="icon=block", panel_slot="left", color_role="primary", label=f"{tot} blocks", sweep_keyframes=sub_kfs),
                 SceneObject(id="sub_nl", kind="number_line", persist=False, x_range=[0.0, float(max(12, tot + 2))], panel_slot="right", color_role="secondary", label=f"Step back {ta}", sweep_keyframes=hop_kfs),
             ],
             events=[
-                AnimationEvent(op="animate_param", target_id="sub_grp", param_range=[0.0, 1.0], anchor_mark="sub_step"),
-                AnimationEvent(op="animate_param", target_id="sub_nl", param_range=[0.0, 1.0], anchor_mark="sub_step"),
+                AnimationEvent(op="animate_param", target_id="sub_grp", param_range=[0.0, 1.0], anchor_mark="sub_step", end_anchor_mark="sub_done", expected_end_param=rem),
+                AnimationEvent(op="animate_param", target_id="sub_nl", param_range=[0.0, 1.0], anchor_mark="sub_step", end_anchor_mark="sub_done", expected_end_param=rem),
             ],
             claims=[claim],
         )
@@ -366,15 +369,15 @@ def _build_hook_and_visual_scenes(
         s1 = SceneV3(
             scene_id="s1_hook_visual",
             purpose=f"Continuous subdivision from {nm}/{dn} to {eq['equivalent']}",
-            narration=f"Watch the fraction bar and circle for {nm}/{dn}. <bookmark mark='subdivide'/> As we subdivide each piece into {fc} smaller equal pieces, the shaded amount stays identical while becoming {eq['equivalent']}!",
+            narration=f"Watch the fraction bar and circle for {nm}/{dn}. <bookmark mark='subdivide'/> As we subdivide each piece into {fc} smaller equal pieces, the shaded amount stays identical. <bookmark mark='subdivided'/> Now we have {eq['equivalent']}!",
             composition=comp_split,  # type: ignore[arg-type]
             objects=[
                 SceneObject(id="ef_bar", kind="fraction_bar", persist=False, numerator=nm, denominator=dn, subdivisions=1, panel_slot="left", color_role="primary", label=f"{nm}/{dn}", sweep_keyframes=sub_kfs),
                 SceneObject(id="ef_circ", kind="fraction_circle", persist=False, numerator=nm, denominator=dn, subdivisions=1, panel_slot="right", color_role="secondary", label=f"{nm}/{dn}", sweep_keyframes=sub_kfs),
             ],
             events=[
-                AnimationEvent(op="animate_param", target_id="ef_bar", param_range=[0.0, 1.0], anchor_mark="subdivide"),
-                AnimationEvent(op="animate_param", target_id="ef_circ", param_range=[0.0, 1.0], anchor_mark="subdivide"),
+                AnimationEvent(op="animate_param", target_id="ef_bar", param_range=[0.0, 1.0], anchor_mark="subdivide", end_anchor_mark="subdivided", expected_end_param=fc),
+                AnimationEvent(op="animate_param", target_id="ef_circ", param_range=[0.0, 1.0], anchor_mark="subdivide", end_anchor_mark="subdivided", expected_end_param=fc),
             ],
             claims=[claim],
         )
@@ -397,15 +400,15 @@ def _build_hook_and_visual_scenes(
         s1 = SceneV3(
             scene_id="s1_hook_visual",
             purpose=f"Subdivide {an}/{ad} and {bn}/{bd} to common denominator {fa['lcd']}",
-            narration=f"We want to add {an}/{ad} and {bn}/{bd}. <bookmark mark='subdivide'/> Watch both bars subdivide into matching {fa['lcd']}-part units: {fa['eq_a']} and {fa['eq_b']}.",
+            narration=f"We want to add {an}/{ad} and {bn}/{bd}. <bookmark mark='subdivide'/> Watch both bars subdivide into matching {fa['lcd']}-part units. <bookmark mark='subdivided'/> The fractions are {fa['eq_a']} and {fa['eq_b']}.",
             composition=comp_split,  # type: ignore[arg-type]
             objects=[
                 SceneObject(id="fa_1", kind="fraction_bar", persist=False, numerator=an, denominator=ad, subdivisions=1, panel_slot="left", color_role="primary", label=f"{an}/{ad}", sweep_keyframes=sub_a),
                 SceneObject(id="fa_2", kind="fraction_bar", persist=False, numerator=bn, denominator=bd, subdivisions=1, panel_slot="right", color_role="secondary", label=f"{bn}/{bd}", sweep_keyframes=sub_b),
             ],
             events=[
-                AnimationEvent(op="animate_param", target_id="fa_1", param_range=[0.0, 1.0], anchor_mark="subdivide"),
-                AnimationEvent(op="animate_param", target_id="fa_2", param_range=[0.0, 1.0], anchor_mark="subdivide"),
+                AnimationEvent(op="animate_param", target_id="fa_1", param_range=[0.0, 1.0], anchor_mark="subdivide", end_anchor_mark="subdivided", expected_end_param=fa["lcd"] // ad),
+                AnimationEvent(op="animate_param", target_id="fa_2", param_range=[0.0, 1.0], anchor_mark="subdivide", end_anchor_mark="subdivided", expected_end_param=fa["lcd"] // bd),
             ],
             claims=[claim],
         )
@@ -455,10 +458,10 @@ def _build_hook_and_visual_scenes(
         s1 = SceneV3(
             scene_id="s1_hook_visual",
             purpose="Animated number-line integer jump",
-            narration=f"Locate {st} relative to zero on our number line. <bookmark mark='show_nl'/> Because adding positive values moves right while negative values move left, step {abs(dl)} units {'right' if dl >= 0 else 'left'} to reach {res}.",
+            narration=f"Locate {st} relative to zero. Positive additions move right and negative additions move left. <bookmark mark='show_nl'/> Move {abs(dl)} units {'right' if dl >= 0 else 'left'}. <bookmark mark='reach_nl'/> Land on {res}.",
             composition="centered_focus",
             objects=[SceneObject(id="int_nl", kind="number_line", persist=False, x_range=[float(min(-10, st-1, res-1)), float(max(10, st+1, res+1))], color_role="secondary", label=f"Start {st}, move {dl:+d} -> {res}", sweep_keyframes=hop_kfs)],
-            events=[AnimationEvent(op="animate_param", target_id="int_nl", param_range=[0.0, 1.0], anchor_mark="show_nl")],
+            events=[AnimationEvent(op="animate_param", target_id="int_nl", param_range=[0.0, 1.0], anchor_mark="show_nl", end_anchor_mark="reach_nl", expected_end_param=res)],
             claims=[claim],
         )
         s2 = SceneV3(
@@ -512,26 +515,40 @@ def _build_hook_and_visual_scenes(
 
     if cap_id == "linear_equation":
         a, b, c, d = p["a"], p["b"], p["c"], p["d"]
-        lin = solve_linear_equation_steps(a, b, c, d)
+        states = linear_states(a, b, c, d)
+        first = states[0]
+        final = states[-1]
         s1 = SceneV3(
             scene_id="s1_hook_visual",
-            purpose="Balanced scale transformations",
-            narration=f"Think of {lin['equation']} as two balanced pans. <bookmark mark='bal_op'/> Applying the same subtraction on both sides reduces the equation to {lin['mid_lhs']} = {lin['mid_rhs']}, keeping both sides equal!",
-            composition=comp_split,  # type: ignore[arg-type]
-            objects=[
-                SceneObject(id="eq_bal_before", kind="equation_balance", persist=False, lhs_text=f"{a}x + {b}", rhs_text=f"{c}x + {d}" if c else f"{d}", panel_slot="left", color_role="primary", label="Start"),
-                SceneObject(id="eq_bal_after", kind="equation_balance", persist=False, lhs_text=lin["mid_lhs"], rhs_text=lin["mid_rhs"], panel_slot="right", color_role="success", label="Same operation both sides"),
-            ],
-            events=[AnimationEvent(op="create", target_id="eq_bal_before"), AnimationEvent(op="create", target_id="eq_bal_after", anchor_mark="bal_op"), AnimationEvent(op="scale", target_id="eq_bal_after", scale_factor=1.06)],
+            purpose="Understand equation balance",
+            narration=f"Both sides of {first.lhs} = {first.rhs} have the same value. Think of a balanced scale. Whatever operation we apply to one side, we must also apply to the other.",
+            composition="centered_focus",
+            objects=[SceneObject(id="eq_bal_before", kind="equation_balance", persist=False,
+                                 lhs_text=first.lhs, rhs_text=first.rhs, label="Starting equation", color_role="primary")],
+            events=[AnimationEvent(op="create", target_id="eq_bal_before")],
             claims=[claim],
         )
+        count = max(1, len(states) - 1)
+        kfs = [SweepKeyframe(param=float(i), u=i/count, lhs=state.lhs, rhs=state.rhs,
+                              operation=state.operation) for i, state in enumerate(states)]
+        events = [AnimationEvent(op="create", target_id="eq_balance_steps")]
+        narration = [f"Start with {first.lhs} = {first.rhs}."]
+        for i, state in enumerate(states[1:], 1):
+            narration.append(f"<bookmark mark='operation_{i}'/> {state.instruction} <bookmark mark='result_{i}'/> This gives {state.lhs} = {state.rhs}.")
+            events.append(AnimationEvent(op="animate_param", target_id="eq_balance_steps",
+                                         anchor_mark=f"operation_{i}", end_anchor_mark=f"result_{i}",
+                                         expected_end_param=float(i), param_range=[(i-1)/count, i/count]))
+        narration.append(f"Substitute {final.rhs} into the original equation to check both sides.")
         s2 = SceneV3(
             scene_id="s2_worked_demo",
-            purpose=f"Balance solution x = {lin['solution']}",
-            narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)} Checking confirms equality.",
+            purpose=f"Isolate x through equal operations: x = {final.rhs}",
+            narration=" ".join(narration),
             composition="centered_focus",
-            objects=[SceneObject(id="lin_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps + [f"Answer: x = {lin['solution']}"], color_role="primary")],
-            events=[AnimationEvent(op="reveal", target_id="lin_card"), AnimationEvent(op="scale", target_id="lin_card", anchor_mark="steps", scale_factor=1.06)],
+            objects=[SceneObject(id="eq_balance_steps", kind="equation_balance", persist=False,
+                                 lhs_text=first.lhs, rhs_text=first.rhs, label="Solve both sides together",
+                                 sweep_keyframes=kfs, color_role="primary")],
+            events=events,
+            claims=[claim],
         )
         return s1, s2
 
@@ -683,7 +700,7 @@ def _build_hook_and_visual_scenes(
     s1 = SceneV3(
         scene_id="s1_hook_visual",
         purpose=f"Animated secant convergence for {expr_raw} at x={x0:g}",
-        narration=f"On y = {expr_raw}, <bookmark mark='show_tan'/> watch the moving dot Q slide toward x = {x0:g}. As step h shrinks, the secant chord approaches the tangent line with slope {tan_m:g}.",
+        narration=f"On y = {expr_raw}, <bookmark mark='show_tan'/> watch the moving dot Q slide toward x = {x0:g}. As step h shrinks, the secant chord approaches the tangent. <bookmark mark='secant_near'/> At h = {secs[-1]['h']:g}, the secant slope is {secs[-1]['secant_slope']:g}. The limit is {tan_m:g}.",
         composition=comp_split,  # type: ignore[arg-type]
         objects=[
             SceneObject(id="c_ax", kind="axes", persist=False, x_range=[round(min_x, 2), round(max_x, 2)], y_range=[round(min(-1.0, tan_ya - 0.5), 2), round(max_y, 2)], x_label="x", y_label="f(x)", panel_slot="left", color_role="secondary"),
@@ -696,8 +713,8 @@ def _build_hook_and_visual_scenes(
         events=[
             AnimationEvent(op="create", target_id="c_ax"),
             AnimationEvent(op="draw", target_id="c_curve"),
-            AnimationEvent(op="animate_param", target_id="c_secant", param_range=[0.0, 1.0], anchor_mark="show_tan"),
-            AnimationEvent(op="animate_param", target_id="c_secant_pt", param_range=[0.0, 1.0], anchor_mark="show_tan"),
+            AnimationEvent(op="animate_param", target_id="c_secant", param_range=[0.0, 1.0], anchor_mark="show_tan", end_anchor_mark="secant_near", expected_end_param=float(secs[-1]["h"])),
+            AnimationEvent(op="animate_param", target_id="c_secant_pt", param_range=[0.0, 1.0], anchor_mark="show_tan", end_anchor_mark="secant_near", expected_end_param=float(secs[-1]["h"])),
             AnimationEvent(op="draw", target_id="c_tan", anchor_mark="show_tan"),
             AnimationEvent(op="reveal", target_id="c_info"),
         ],
@@ -748,6 +765,10 @@ def _visual_worked_demo(hook: SceneV3, demo: SceneV3, scene_id: str) -> SceneV3:
         return demo if scene_id == demo.scene_id else _namespace_example_scene(demo, scene_id)
     result = _namespace_example_scene(hook, scene_id)
     result.purpose = demo.purpose
+    if any(event.end_anchor_mark for event in result.events):
+        # Retain the ordered spoken state contract; arbitrary replay narration can
+        # otherwise announce the result before the object reaches it.
+        return result
     # Replay the relevant mathematical state while explaining the actual solution.
     result.narration = demo.narration
     if "<bookmark mark='steps'/>" not in result.narration:
@@ -874,8 +895,18 @@ def generate_k12_lesson_plan(
     )
     answer_scene = _namespace_example_scene(practice_hook, "s4_answer_recap")
     solution_scene = _visual_worked_demo(practice_hook, practice_demo, "s5_practice_solution")
+    if cap.capability_id == "linear_equation":
+        obj = answer_scene.objects[0]
+        obj.lhs_text = "x"
+        obj.rhs_text = str(linear_states(**question.params)[-1].solution)
+        obj.label = "Verified answer"
+        answer_scene.narration = "The solution is the value of x that makes both original sides equal."
 
     def _concise_answer_narration(raw_scene: SceneV3) -> str:
+        if any(e.end_anchor_mark for e in raw_scene.events):
+            # Keep the actual result bookmark and animation window; a list of
+            # adjacent bookmarks destroys the timing contract.
+            return f"Time is up. {raw_scene.narration} Option {ans_letter}: {question.correct_answer}."
         marks_ordered: list[str] = []
         for ev in raw_scene.events:
             if ev.anchor_mark and ev.anchor_mark not in marks_ordered:
@@ -899,8 +930,9 @@ def generate_k12_lesson_plan(
         f"Check Options A to D on screen. Hint: {question.hint} Pause and solve."
     )
     s4_full_narration = (
-        f"Time is up. Option {ans_letter}, {question.correct_answer}, is correct! "
-        + answer_scene.narration
+        (f"Time is up. {answer_scene.narration} Option {ans_letter}: {question.correct_answer}."
+         if any(e.end_anchor_mark for e in answer_scene.events)
+         else f"Time is up. Option {ans_letter}, {question.correct_answer}, is correct! " + answer_scene.narration)
     )
     s4_compact_narration = _concise_answer_narration(answer_scene)
 
@@ -997,6 +1029,9 @@ def generate_k12_lesson_plan(
         )
         try:
             polished, _ = provider.generate_structured(prompt, _NarrationPolish, temperature=0.3)
+            for sc in plan.scenes:
+                if any(ev.end_anchor_mark for ev in sc.events):
+                    polished.scene_narrations[sc.scene_id] = sc.narration
             ok_math, _ = verify_narration_preserves_math(polished.scene_narrations or {}, plan.scenes, worked, question)
             if ok_math:
                 for sc in plan.scenes:
