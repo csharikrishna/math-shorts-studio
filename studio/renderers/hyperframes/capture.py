@@ -14,7 +14,7 @@ from studio.audio.tts import AudioTimeline
 from studio.config import FormatProfile
 from studio.education.workspace_store import atomic_json
 from studio.renderers.hyperframes.semantic_timeline import schedule_frames
-from studio.renderers.hyperframes.browser import _CDPClient, _launch_chrome_cdp
+from studio.renderers.hyperframes.browser import close_process, _CDPClient, _launch_chrome_cdp
 
 
 def capture_frames_to_ffmpeg(
@@ -152,21 +152,16 @@ def capture_frames_to_ffmpeg(
                 cdp.close()
             except Exception:
                 pass
-        if ff_proc is not None and ff_proc.poll() is None:
+        try:
+            if ff_proc is not None:
+                close_process(ff_proc, timeout=3.0)
+        finally:
             try:
-                ff_proc.terminate()
-                ff_proc.wait(timeout=3)
-            except Exception:
-                ff_proc.kill()
-        if proc is not None:
-            proc.terminate()
-            try:
-                proc.wait(timeout=5)
-            except Exception:
-                proc.kill()
-
-        if ff_log is not None:
-            ff_log.close()
+                if proc is not None:
+                    close_process(proc)
+            finally:
+                if ff_log is not None:
+                    ff_log.close()
 
     if semantic_evidence_path is not None:
         atomic_json(semantic_evidence_path, {"schema": 1, "fps": fps, "observations": observations})
