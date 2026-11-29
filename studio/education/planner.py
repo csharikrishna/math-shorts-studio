@@ -220,8 +220,8 @@ def _build_hook_and_visual_scenes(
             scene_id="s1_hook_visual",
             purpose=f"Concrete block groups for {a} + {b}",
                 narration=(
-                    f"Let us count carefully together: first count {a} blue blocks on the left, one by one. "
-                    f"<bookmark mark='add_b'/> Now count the {b} green blocks on the right. Notice each block stands for one unit. How many blocks will we have altogether when we put both groups together?"
+                    f"Let us count carefully together: first count {a} blue blocks in the first group, one by one. "
+                    f"<bookmark mark='add_b'/> Now count the {b} green blocks in the second group. Notice each block stands for one unit. How many blocks will we have altogether when we put both groups together?"
                 ),
             composition=comp_split,  # type: ignore[arg-type]
             objects=[
@@ -530,13 +530,13 @@ def _build_hook_and_visual_scenes(
             pt, wh = p["part"], p["whole"]
             rp = ratio_and_percentage_steps(pt, wh)
             pct, cells = percent_model(pt, wh)
-            obj_l = SceneObject(id="rp_fraction", kind="fraction_bar", persist=False, numerator=pt, denominator=wh, panel_slot="left", color_role="primary", label=f"{pt}/{wh} of the whole")
+            obj_l = SceneObject(id="rp_fraction", kind="fraction_bar", persist=False, numerator=pt, denominator=wh, panel_slot="left", color_role="primary", label=f"{pt}/{wh} of the whole", sweep_mode="fill_count", sweep_keyframes=[SweepKeyframe(param=0,u=0,label=f"0/{wh}"),SweepKeyframe(param=float(pt),u=1,label=f"{pt}/{wh} of the whole")])
             if cells is not None:
-                obj_r = SceneObject(id="rp_grid", kind="array_grid", persist=False, rows=10, cols=10, count=cells, panel_slot="right", color_role="secondary", label=f"{cells} out of 100 = {rp['percent']}")
-                nar1 = f"Compare {pt} out of {wh} in the fraction bar. <bookmark mark='show_ratio'/> The same proportion fills exactly {cells} of 100 squares, or {rp['percent']}."
+                obj_r = SceneObject(id="rp_grid", kind="array_grid", persist=False, rows=10, cols=10, count=cells, panel_slot="right", color_role="secondary", label=f"{cells} out of 100 = {rp['percent']}", sweep_keyframes=[SweepKeyframe(param=0,u=0,label="0 of 100"),SweepKeyframe(param=float(cells),u=1,label=f"{cells} out of 100 = {rp['percent']}")])
+                nar1 = f"Compare two representations of the same whole. <bookmark mark='show_ratio'/> Shade {pt} of {wh} parts and the corresponding hundred squares. <bookmark mark='ratio_ready'/> Exactly {cells} out of 100 are shaded, or {rp['percent']}."
             else:
                 obj_r = SceneObject(id="rp_exact", kind="concept_card", persist=False, panel_slot="right", color_role="secondary", label="Convert to percent", steps_list=rp["steps"])
-                nar1 = f"Compare {pt} out of {wh} in the fraction bar. <bookmark mark='show_ratio'/> Multiplying the fraction by 100 gives {rp['percent']}. A whole-cell hundred grid cannot show this value exactly."
+                nar1 = f"Start with an empty fraction bar. <bookmark mark='show_ratio'/> Shade {pt} of its {wh} equal parts. <bookmark mark='ratio_ready'/> Multiply the shaded fraction by 100 to get {rp['percent']}. A whole-cell hundred grid cannot show this value exactly."
         elif cap_id == "statistics_mean_median":
             vals = p["values"]
             st_r = exact_statistics_mean_median(vals)
@@ -558,6 +558,12 @@ def _build_hook_and_visual_scenes(
             events=[AnimationEvent(op="create", target_id=obj_l.id), AnimationEvent(op="reveal", target_id=obj_r.id, anchor_mark="show_ratio"), AnimationEvent(op="scale", target_id=obj_l.id, scale_factor=1.06)],
             claims=[claim],
         )
+        if cap_id == "ratios_percentages":
+            s1.events = [AnimationEvent(op="animate_param",target_id=obj_l.id,param_range=[0,1],anchor_mark="show_ratio",end_anchor_mark="ratio_ready",expected_end_param=pt)]
+            if cells is not None:
+                s1.events.append(AnimationEvent(op="animate_param",target_id=obj_r.id,param_range=[0,1],anchor_mark="show_ratio",end_anchor_mark="ratio_ready",expected_end_param=cells))
+            else:
+                s1.events.append(AnimationEvent(op="reveal",target_id=obj_r.id,anchor_mark="ratio_ready"))
         s2 = SceneV3(
             scene_id="s2_worked_demo",
             purpose=f"Step-by-step check: {worked.final_answer}",
@@ -1031,6 +1037,7 @@ def generate_k12_lesson_plan(
                 SceneObject(
                     id="prac_q_card",
                     kind="concept_card",
+                    card_mode="practice",
                     persist=False,
                     label="Your Turn: Independent Practice",
                     steps_list=[question.question] + [f"{chr(65 + i)}. {ch}" for i, ch in enumerate(question.choices)],
