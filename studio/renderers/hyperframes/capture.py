@@ -50,12 +50,14 @@ def capture_frames_to_ffmpeg(
         cdp.call("Page.enable")
         cdp.call("Page.navigate", {"url": url})
         ready = False
-        deadline = time.perf_counter() + 2.5
+        deadline = time.perf_counter() + 15.0
         while time.perf_counter() < deadline:
+            if cancel_event is not None and cancel_event.is_set():
+                raise RuntimeError("Render cancelled during browser startup.")
             chk = cdp.call(
                 "Runtime.evaluate",
                 {
-                    "expression": "document.readyState === 'complete' && typeof window.__HF_STEP === 'function'",
+                    "expression": "document.readyState === 'complete' && typeof window.__HF_STEP_BATCH === 'function' && (!document.fonts || document.fonts.status === 'loaded')",
                     "returnByValue": True,
                 },
             )
@@ -102,16 +104,24 @@ def capture_frames_to_ffmpeg(
                 captured_frames += 1
             run_len = max(1, min(max_run, int(val.get("runLen", 1) or 1)))
             assert ff_proc.stdin is not None
-            # Avoid allocating a 240-frame duplicate JPEG buffer.
-            for _ in range(run_len):
+            # Bounded chunks avoid a potentially huge 240-frame allocation,
+            # without turning static-frame skipping into one write per frame.
+            chunk_size = max(1, min(16, (4 * 1024 * 1024) // max(1, len(last_jpeg))))
+            for offset in range(0, run_len, chunk_size):
                 if cancel_event is not None and cancel_event.is_set():
                     raise RuntimeError("Render cancelled cooperatively by user.")
-                ff_proc.stdin.write(last_jpeg)
+                ff_proc.stdin.write(last_jpeg * min(chunk_size, run_len - offset))
             f_idx += run_len
 
         if ff_proc.stdin:
             ff_proc.stdin.close()
-        ff_proc.wait(timeout=180)
+        deadline = time.monotonic() + 180.0
+        while ff_proc.poll() is None:
+            if cancel_event is not None and cancel_event.is_set():
+                raise RuntimeError("Render cancelled during encoding finalization.")
+            if time.monotonic() >= deadline:
+                raise TimeoutError("FFmpeg did not finish within 180 seconds.")
+            time.sleep(0.1)
         if ff_proc.returncode != 0:
             ff_log.seek(0, 2)
             ff_log.seek(max(0, ff_log.tell() - 16384))
