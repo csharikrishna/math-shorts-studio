@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
+from dataclasses import replace
 
 from studio.design.spec import DesignSpec
 from studio.layout.solver import AdaptiveFrameZones, PixelBox, fit_axes_pixel_box, resolve_non_overlapping_boxes
@@ -68,6 +69,7 @@ def compile_scene_object_element(
     default_geom_yr: list[float],
     sc_obstacles: list[PixelBox],
     ann_idx_local: int,
+    panel_box: tuple[float, float, float, float] | None = None,
 ) -> tuple[dict[str, Any], int]:
     """Compile a single SceneObject into its deterministic pixel-space HTML/SVG spec."""
     sz = design.safe_zone
@@ -78,13 +80,13 @@ def compile_scene_object_element(
         xr = (obj.x_range or [-4.0, 4.0])[:2]
         yr = (obj.y_range or [-2.5, 2.5])[:2]
         ax_pbox = fit_axes_pixel_box(
-            sc_zones,
+            replace(sc_zones, stage_box=PixelBox(*panel_box, role="stage")) if panel_box else sc_zones,
             xr=xr,
             yr=yr,
             equal_aspect=bool(obj.equal_aspect),
-            composition=comp,
-            panel_slot=obj.panel_slot,
-            has_side_annotations=has_side_ann,
+            composition="centered_focus" if panel_box else comp,
+            panel_slot="auto" if panel_box else obj.panel_slot,
+            has_side_annotations=False if panel_box else has_side_ann,
         )
         box = (ax_pbox.x, ax_pbox.y, ax_pbox.w, ax_pbox.h)
         sc_obstacles.append(ax_pbox)
@@ -93,7 +95,7 @@ def compile_scene_object_element(
         box = (eb.x + 12.0, eb.y + 4.0, max(200.0, eb.w - 24.0), max(48.0, eb.h - 8.0))
         sc_obstacles.append(PixelBox(box[0], box[1], box[2], box[3], role="equation"))
     else:
-        box = _slot_box(
+        box = panel_box or _slot_box(
             obj.panel_slot,
             comp,
             sc_zones.stage_box.x,
@@ -319,8 +321,10 @@ def compile_scene_object_element(
         sub = max(1, int(obj.subdivisions or 1))
         el["frac_circle"] = {"num": num, "den": den, "sub": sub, "label": obj.label or f"{num}/{den}"}
     elif obj.kind == "array_grid":
-        rows = max(1, min(12, int(obj.rows or 3)))
-        cols = max(1, min(12, int(obj.cols or 4)))
+        rows = int(obj.rows or 3)
+        cols = int(obj.cols or 4)
+        if not 1 <= rows <= 60 or not 1 <= cols <= 60 or rows * cols > 400:
+            raise ValueError("Array dimensions exceed the supported visual capacity.")
         el["array_grid"] = {"rows": rows, "cols": cols, "count": int(obj.count) if obj.count is not None else rows * cols, "label": obj.label or f"{rows} x {cols}"}
     elif obj.kind == "counting_group":
         cnt = max(0, min(60, int(obj.count if obj.count is not None else 5)))
