@@ -918,7 +918,7 @@ def generate_k12_lesson_plan(
     else:
         s3_nar = s3_full_narration
         answer_scene.narration = s4_full_narration
-        if full_est < target_s * 0.90:
+        if (req.grade <= 2 and full_est < target_s * 0.90) or (req.grade > 2 and full_est < target_s * 0.84):
             if req.grade <= 2:
                 answer_scene.narration += " Count each block one by one to double check your answer!"
                 solution_scene.narration += " Counting on carefully from the larger group keeps every sum exact."
