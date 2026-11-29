@@ -141,17 +141,33 @@ def _start_loopback_server(root_dir: Path) -> tuple[socketserver.TCPServer, int]
 
 
 def close_process(proc: subprocess.Popen, *, timeout: float = 5.0) -> None:
-    """Reap the process and close its owned streams, even on startup failure."""
+    """Reap the process (and Windows child tree) and close owned streams, even on startup failure."""
     try:
         if proc.poll() is None:
             proc.terminate()
             try:
                 proc.wait(timeout=timeout)
             except subprocess.TimeoutExpired:
-                proc.kill()
+                if os.name == "nt":
+                    subprocess.run(
+                        ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        check=False,
+                    )
+                if proc.poll() is None:
+                    proc.kill()
                 proc.wait(timeout=timeout)
         else:
             proc.wait()
+        if os.name == "nt" and proc.pid:
+            # Ensure detached Chromium helper children (crashpad/GPU/renderer) do not hold user_data_dir locks.
+            subprocess.run(
+                ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
     finally:
         for stream in (proc.stdin, proc.stdout, proc.stderr):
             if stream is not None and not stream.closed:
