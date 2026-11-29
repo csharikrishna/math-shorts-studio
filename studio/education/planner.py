@@ -546,9 +546,9 @@ def _build_hook_and_visual_scenes(
         else:
             bs, ex = p["base"], p["exp"]
             bars = [float(bs**k) for k in range(1, ex + 1)]
-            obj_l = SceneObject(id="ex_bars", kind="bar_chart", persist=False, values=bars, bar_labels=[f"{bs}^{k}" for k in range(1, ex + 1)], panel_slot="left", color_role="primary", label=f"Powers of {bs}")
+            obj_l = SceneObject(id="ex_bars", kind="bar_chart", persist=False, values=bars, bar_labels=[f"{bs}^{k}" for k in range(1, ex + 1)], panel_slot="left", color_role="primary", label=f"Powers of {bs}", sweep_keyframes=[SweepKeyframe(param=float(i),u=i/ex,bar_values=bars[:i]+[0.0]*(ex-i)) for i in range(ex+1)])
             obj_r = SceneObject(id="ex_info", kind="concept_card", persist=False, panel_slot="right", label=f"Evaluating {bs}^{ex}", steps_list=worked.steps, color_role="highlight")
-            nar1 = f"Each step multiplies by {bs} again! <bookmark mark='show_ratio'/> Watch {bs} to the power 1 through {ex} grow cleanly up to {bs**ex}."
+            nar1 = f"Each step multiplies by {bs} again. <bookmark mark='show_ratio'/> Build the powers in order, multiplying the previous value by {bs} each time. <bookmark mark='powers_ready'/> The final power is {bs**ex}."
         s1 = SceneV3(
             scene_id="s1_hook_visual",
             purpose=worked.problem,
@@ -564,6 +564,8 @@ def _build_hook_and_visual_scenes(
                 s1.events.append(AnimationEvent(op="animate_param",target_id=obj_r.id,param_range=[0,1],anchor_mark="show_ratio",end_anchor_mark="ratio_ready",expected_end_param=cells))
             else:
                 s1.events.append(AnimationEvent(op="reveal",target_id=obj_r.id,anchor_mark="ratio_ready"))
+        if cap_id == "exponents_powers":
+            s1.events = [AnimationEvent(op="animate_param",target_id=obj_l.id,param_range=[0,1],anchor_mark="show_ratio",end_anchor_mark="powers_ready",expected_end_param=ex), AnimationEvent(op="reveal",target_id=obj_r.id,anchor_mark="powers_ready")]
         s2 = SceneV3(
             scene_id="s2_worked_demo",
             purpose=f"Step-by-step check: {worked.final_answer}",
