@@ -246,7 +246,7 @@ def verify_v3_plan_detailed(plan: VideoPlanV3, require_claims: bool = False) -> 
             target_obj = live_objs.get(ev.target_id)
             if (plan.strategy == "k12_capability_lesson" and target_obj is not None
                     and target_obj.sweep_keyframes and ev.op in ("animate_param", "set_param", "iterate_states", "interpolate_values")
-                    and target_obj.kind in ("number_line", "counting_group", "fraction_bar", "fraction_circle", "array_grid", "equation_balance", "point", "line")
+                    and target_obj.kind in ("number_line", "counting_group", "fraction_bar", "fraction_circle", "array_grid", "equation_balance", "point", "line", "bar_chart")
                     and not ev.end_anchor_mark):
                 issues.append(f"{where}: keyframed school animation {ev.target_id!r} lacks a spoken endpoint contract.")
             if ev.end_anchor_mark is not None or ev.expected_end_param is not None:
