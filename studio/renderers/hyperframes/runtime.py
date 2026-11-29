@@ -162,6 +162,7 @@ def build_runtime_js(payload_json: str) -> str:
       }} else if (el.kind === "point") {{
         extra = `:${{Math.round(springEval(t - el.show_at, enterDur, 0.72, 180) * 500)}}`;
       }}
+      if(el.kind==="equation_balance" && el.sweep_segments) extra += ":pending"+el.sweep_segments.findIndex(s=>t>=s.t0&&t<s.t1);
       parts.push(`${{el.id}}@${{qP}}${{extra}}`);
     }}
     parts.push(cameraViewBoxAt(t));
@@ -641,7 +642,9 @@ def build_runtime_js(payload_json: str) -> str:
         const frame = idx >= 0 ? el.sweep_frames_px[idx] : null;
         const lhs = frame && frame.lhs ? frame.lhs : el.eq_balance.lhs;
         const rhs = frame && frame.rhs ? frame.rhs : el.eq_balance.rhs;
-        const op = frame && frame.operation ? frame.operation : el.eq_balance.label;
+        const pending=(el.sweep_segments||[]).find(s=>t>=s.t0&&t<s.t1);
+        const nextFrame=pending?el.sweep_frames_px.reduce((best,k)=>Math.abs(k.u-pending.u1)<Math.abs(best.u-pending.u1)?k:best):null;
+        const op = nextFrame&&nextFrame.operation?nextFrame.operation:(frame && frame.operation ? frame.operation : el.eq_balance.label);
         const cx = bx + bw * 0.5, baseY = by + bh * 0.77, beamY = by + bh * 0.56;
         const span = bw * 0.245, panW = bw * 0.40;
         const panH = Math.min(112,bh*0.18);
