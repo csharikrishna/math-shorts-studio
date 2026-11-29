@@ -100,6 +100,7 @@ def compose_modules(plans: list[VideoPlanV3], req: LessonRequest) -> VideoPlanV3
         title=f"Class {req.grade}: " + " / ".join(p.topic for p in plans),
         audience=f"Class {req.grade}",
         strategy="k12_capability_lesson",
+        instructional_provenance=[entry for p in plans for entry in p.instructional_provenance],
         target_duration_s=req.duration_minutes * 60,
         scenes=scenes,
     )
