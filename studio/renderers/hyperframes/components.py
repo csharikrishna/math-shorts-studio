@@ -307,9 +307,12 @@ def compile_scene_object_element(
         }
     elif obj.kind == "fraction_bar":
         den = max(1, int(obj.denominator or 4))
-        num = max(0, min(den * 2, int(obj.numerator if obj.numerator is not None else 1)))
+        num = int(obj.numerator if obj.numerator is not None else 1)
+        if not 0 <= num <= 4 * den:
+            raise ValueError("Fraction bar supports zero to four represented wholes.")
         sub = max(1, int(obj.subdivisions or 1))
-        el["frac_bar"] = {"num": num, "den": den, "sub": sub, "label": obj.label or f"{num}/{den}"}
+        el["frac_bar"] = {"num": num, "den": den, "sub": sub, "mode": obj.sweep_mode,
+                          "wholes": max(1, (num + den - 1) // den), "label": obj.label or f"{num}/{den}"}
     elif obj.kind == "fraction_circle":
         den = max(1, int(obj.denominator or 4))
         num = max(0, min(den, int(obj.numerator if obj.numerator is not None else 1)))
