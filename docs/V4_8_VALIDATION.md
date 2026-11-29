@@ -44,3 +44,7 @@ If the branch exists locally, switch and fast-forward instead. After merging PR 
 ## Limits
 
 The layout solver covers independent two-panel scenes, not arbitrary visual graphs. Mathematical progression adds depth to existing capabilities rather than complete new curriculum coverage. Semantic checks verify contracted DOM states, not independent pixel recognition or every pedagogical claim. The director remains bounded and does not generate arbitrary lessons. No measured visual improvement or performance gain is claimed before rendered acceptance. Do not mark ready until full integration and video tests pass.
+
+## Exact-answer follow-up
+
+Definite integrals now preserve the symbolic result independently of the legacy rounded rendering field. For example, x^2 from 0 to 2 is exactly 8/3, not 2.6667. Midpoint sums are explicitly described as approximations; the correct answer, claim statement, visual card, narration and topic-specific practice choices use the exact value. Added regression coverage for nine generated integral families/bounds and decimal bounds. Full repository tests and rendered acceptance are still required.
