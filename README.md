@@ -1,6 +1,6 @@
 # Math Shorts Studio
 
-An autonomous educational mathematics & physics video engine (**V4.4**): **20-Capability K–12 Engine / ConceptAnalysis -> Gemini Instructional Director w/ math-preservation check -> seeded school-math & Cash–Karp RK45 ODE/spectral engine -> keyframed ManimGX GPU & HyperFrames Chromium CDP (w/ offline KaTeX `0.19.1` & Think-Time countdowns) -> Kokoro-82M word-aligned semantic `CaptionIR` -> EBU R128 mastering -> SHA-256 `qa_report_sha256` certified `ProductionManifest` & semantic animation QA**, in `9:16` Shorts or `16:9` lessons/documentaries.
+An autonomous educational mathematics & physics video engine (**V4.5**): **20-Capability K–12 Engine / ConceptAnalysis -> strict geometry scope & math-preservation guard -> seeded school-math & Cash–Karp RK45 ODE/spectral engine -> anchor-synced keyframed ManimGX GPU & HyperFrames Chromium CDP (w/ offline KaTeX `0.19.1`, measured `concept_card` typography & Think-Time countdowns) -> Kokoro-82M word-aligned semantic `CaptionIR` -> EBU R128 mastering -> SHA-256 `qa_report_sha256` certified `ProductionManifest` & strict pacing/motion QA**, in `9:16` Shorts or `16:9` lessons/documentaries.
 
 ## Quick start
 

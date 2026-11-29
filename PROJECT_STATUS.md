@@ -1,4 +1,20 @@
-# Math Shorts Studio — Project Status (V4.4 Intelligent K–12 Teaching & Professional Visual Learning)
+# Math Shorts Studio — Project Status (V4.5 Visual Lesson Integrity & Strict Educational QA)
+
+## V4.5 Implemented & Verified
+- **Visual Lesson Integrity, Synchronized Event Anchors & Practice Replays (`studio/education/planner.py`, `studio/renderers/hyperframes/runtime.py`, `studio/repair.py`)**
+  - Replaced ignored `bookmark`/`t` fields with actual `AnimationEvent.anchor_mark` timing across all K–12 lessons; synchronized Class 1 counting, Class 4/5 fraction subdivision, and Class 12 secant-to-tangent sweeps onto spoken `<bookmark>` timestamps.
+  - Replaced static card-only worked demos and practice answer reveals with replayed mathematical visuals scoped cleanly via `_namespace_example_scene()` and `_visual_worked_demo()`, fixed trigonometric angle arcs (`parametric_curve` `tr_theta_arc`) and half-size similarity segments (`tr_similar_leg`), and preserved explicitly keyframed point sweeps through deterministic repair (`len(tgt.sweep_keyframes) < 2`).
+  - Upgraded HyperFrames browser `concept_card` rendering to measure canvas text width/height dynamically with explicit fit checking, scaled grade-based thinking pauses (`10s` / `8s` / `12s` / `18s`), added conservative math-token/bookmark checks (`verify_narration_preserves_math()`), cleared standard-lesson `s0`/`s2c`/3-scene dynamic-animation QA gaps, and calibrated micro & standard pacing to pass strict duration bounds.
+- **Geometry Scope Gate & Strict K–12 QA Enforcement (`studio/education/capabilities.py`, `studio/qa/engine.py`, `studio/renderers/hyperframes/assembly.py`)**
+  - Narrowed `area_perimeter` to `"Area & Perimeter of Rectangles"` and explicitly rejected unsupported triangle/circle/mixed area requests (`UnsupportedTopicError` / Studio HTTP `422`).
+  - Enabled `target_duration_s`, `strict_pacing=True`, and `strict_motion=True` for K–12 capability lessons on HyperFrames renders (`mandatory_12pct`, zero dynamic motion gaps allowed).
+- **Validated V4.5 Benchmarks & Seed Variations (`output/V4_5_K12_samples_bundle.zip` — `54,826,620` bytes, `91` files, `testzip=None`)**
+  - All 7 benchmarks (`v45_c1`, `v45_c4`, `v45_c5`, `v45_c7`, `v45_c8`, `v45_c10`, `v45_c12`) and all 6 additional seed variations (`v45_var_equiv_frac_s73`, `v45_var_frac_add_s99`, `v45_var_trig_s73`, `v45_var_trig_s99`, `v45_var_secant_s73`, `v45_var_secant_s99`) rendered cleanly (`git_dirty=False`, `identity_verified=True`, `production_certified=True`, **`100.0/100` `publication_approved`**; `v45_c12_secant_dark` improved from V4.4 `94.0` -> **`100.0`**).
+  - **Test Suite:** **122 tests passing** (`tests/test_v45_k12.py` + `test_v44_k12.py` + `test_v43_k12.py` + `test_v42_k12.py` + all prior suites).
+
+---
+
+# Prior Baseline: Math Shorts Studio — Project Status (V4.4 Intelligent K–12 Teaching & Professional Visual Learning)
 
 ## V4.4 Implemented & Verified
 - **Executable Capability Contracts & 20-Capability K–12 Coverage (`studio/education/capabilities.py`, `studio/education/math_engine.py`)**
