@@ -44,6 +44,7 @@ def linear_states(a: int, b: int, c: int, d: int) -> list[LinearState]:
     """
     a, b, c, d = map(Fraction, (a,b,c,d))
     original = LinearState(a,b,c,d,"Starting equation","Start with both sides equal.")
+    solution = original.solution
     states = [original]
     if c:
         op = f"Subtract {c}x" if c > 0 else f"Add {-c}x"
@@ -56,9 +57,9 @@ def linear_states(a: int, b: int, c: int, d: int) -> list[LinearState]:
     if a != 1:
         states.append(LinearState(Fraction(1),Fraction(0),Fraction(0),d/a,
                                   f"Divide by {a}",f"Divide both sides by {a}."))
-    if any(state.solution != original.solution for state in states):
+    if any(state.solution != solution for state in states):
         raise ValueError("Equation transformation changed the exact solution")
     final = states[-1]
-    if (final.a,final.b,final.c,final.d) != (1,0,0,original.solution):
+    if (final.a,final.b,final.c,final.d) != (1,0,0,solution):
         raise ValueError("Derivation does not isolate x")
     return states
