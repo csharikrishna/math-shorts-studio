@@ -336,6 +336,6 @@ def compile_scene_object_element(
     elif obj.kind == "equation_balance":
         el["eq_balance"] = {"lhs": obj.lhs_text or obj.text or "x + 2", "rhs": obj.rhs_text or "5", "label": obj.label or "Balance"}
     elif obj.kind == "concept_card":
-        el["concept_card"] = {"title": obj.label or "Key Idea", "steps": list(obj.steps_list or ([obj.text] if obj.text else []))}
+        el["concept_card"] = {"title": obj.label or "Key Idea", "steps": list(obj.steps_list or ([obj.text] if obj.text else [])), "mode": obj.card_mode}
 
     return el, ann_idx_local
