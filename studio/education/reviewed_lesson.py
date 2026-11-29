@@ -1,0 +1,165 @@
+"""Compile one or several explicitly requested school learning objectives.
+
+A compound lesson is an ordered sequence of independently verified modules,
+not an invented capability or a claim of unrestricted curriculum coverage.
+Every module retains its own examples, exercise, source scope, and seed.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from studio.ai.v3_schema import VideoPlanV3
+from studio.ai.validate_v3 import verify_v3_plan_detailed
+from studio.config import FORMATS, THEMES
+from studio.education.capabilities import resolve_topic_capability
+from studio.education.planner import (
+    UnsupportedTopicError, _namespace_example_scene, generate_k12_lesson_plan,
+)
+from studio.education.profiles import LessonRequest
+from studio.education.workspace_store import digest
+from studio.provenance import current_git_commit, sha256_json
+
+DRAFT_SCHEMA = 1
+MAX_MODULES = 3
+MIN_MODULE_SECONDS = 90
+MAX_SECONDS = 510
+
+
+def check_request(req: LessonRequest, topics: list[str], seed: int) -> list[str]:
+    """Fail before provider use if the requested workspace contract is unsupported."""
+    if req.subject.strip().lower() != "mathematics" or req.language.strip().lower() != "english":
+        raise ValueError("The reviewed workspace currently supports English mathematics only.")
+    if req.board not in ("CBSE/NCERT", "curriculum_neutral"):
+        raise ValueError("Choose curriculum-neutral or the partial CBSE/NCERT seed reference.")
+    if req.format_name not in FORMATS or req.theme not in THEMES:
+        raise ValueError("Choose an implemented output format and theme.")
+    if not 0 <= seed <= 2**31 - 1:
+        raise ValueError("Seed must be between 0 and 2147483647.")
+    if req.custom_notes.strip():
+        raise ValueError("Custom notes are not yet compiled by this workspace. Use supported topic objectives.")
+    if not isinstance(topics, list) or not 1 <= len(topics) <= MAX_MODULES:
+        raise ValueError("Choose one to three explicit learning objectives.")
+    if any(not isinstance(t, str) or not t.strip() or len(t) > 200 for t in topics):
+        raise ValueError("Every objective must be a nonempty topic of at most 200 characters.")
+    clean = [t.strip() for t in topics]
+    seconds = req.duration_minutes * 60
+    if seconds < MIN_MODULE_SECONDS * len(clean) or seconds > MAX_SECONDS:
+        raise ValueError(f"Allocate at least 90 seconds per objective and at most {MAX_SECONDS} seconds total.")
+    # The current seeded example generator cannot honor arbitrary user equations.
+    # Do not silently replace a specific numerical problem with random numbers.
+    for topic in clean:
+        if re.search(r"\d\s*(?:[+*/=×÷^]|-(?=\s*\d))|\b\d+\s+(?:percent|degrees|cm|metres|meters)\b", topic, re.I):
+            raise ValueError("This workspace generates seeded examples; exact user-supplied calculations are not supported yet.")
+    seen: set[str] = set()
+    for topic in clean:
+        resolved = resolve_topic_capability(topic, req.grade)
+        if not resolved.supported or resolved.capability is None:
+            raise UnsupportedTopicError(resolved)
+        if not resolved.grade_appropriate:
+            raise ValueError(resolved.grade_fit_warning or "Objective does not match the selected grade band.")
+        cid = resolved.capability.capability_id
+        if cid in seen:
+            raise ValueError("Two objectives resolve to the same capability. Use one objective or choose distinct topics.")
+        seen.add(cid)
+    return clean
+
+
+def _check_independent_plan(plan: VideoPlanV3) -> None:
+    """Composition currently supports scene-local school components only.
+
+    Reject unsupported cross-module references instead of silently rewriting them.
+    """
+    if plan.math_models:
+        raise ValueError("Compound linked-model lessons are not yet supported.")
+    for scene in plan.scenes:
+        if scene.constructions or scene.demo_audio or scene.active_model_params:
+            raise ValueError("Compound modules must use scene-local visual objects.")
+        ids = {obj.id for obj in scene.objects}
+        if any(obj.persist or obj.model_id or (obj.axes_id and obj.axes_id not in ids) for obj in scene.objects):
+            raise ValueError("Compound module contains an external or persistent object reference.")
+        if any(e.target_id not in ids or (e.source_id and e.source_id not in ids) for e in scene.events):
+            raise ValueError("Compound module contains an external animation reference.")
+
+
+def compose_modules(plans: list[VideoPlanV3], req: LessonRequest) -> VideoPlanV3:
+    if not plans:
+        raise ValueError("At least one compiled module is required.")
+    if len(plans) == 1:
+        return plans[0].model_copy(deep=True)
+    scenes = []
+    for index, plan in enumerate(plans, start=1):
+        _check_independent_plan(plan)
+        for scene in plan.scenes:
+            scenes.append(_namespace_example_scene(scene, f"m{index:02d}__{scene.scene_id}"))
+    return VideoPlanV3(
+        topic="; ".join(p.topic for p in plans),
+        title=f"Class {req.grade}: " + " / ".join(p.topic for p in plans),
+        audience=f"Class {req.grade}",
+        strategy="k12_capability_lesson",
+        target_duration_s=req.duration_minutes * 60,
+        scenes=scenes,
+    )
+
+
+def build_reviewed_draft(req: LessonRequest, *, seed: int = 42,
+                         topics: list[str] | None = None, provider: Any = None) -> dict[str, Any]:
+    clean = check_request(req, topics if topics is not None else [req.topic], seed)
+    modules, plans = [], []
+    for i, topic in enumerate(clean):
+        child = req.model_copy(update={"topic": topic, "duration_minutes": req.duration_minutes / len(clean)})
+        worked_seed, practice_seed = seed + i * 1009, seed + i * 1009 + 10
+        spec, plan, inst = generate_k12_lesson_plan(child, provider=provider,
+                                                    worked_seed=worked_seed, practice_seed=practice_seed)
+        if not inst.topic_verified or not inst.worked_example.verified or not inst.practice_question.verified:
+            raise ValueError(f"Objective {topic!r} did not produce verified examples.")
+        if inst.worked_example.problem == inst.practice_question.question:
+            raise ValueError(f"Objective {topic!r} repeated the worked example as practice.")
+        plans.append(plan)
+        modules.append({
+            "topic": topic,
+            "worked_seed": worked_seed,
+            "practice_seed": practice_seed,
+            "spec": spec.model_dump(mode="json"),
+            "instructional_plan": inst.model_dump(mode="json"),
+            "scene_ids": [s.scene_id if len(clean) == 1 else f"m{i+1:02d}__{s.scene_id}" for s in plan.scenes],
+        })
+    final = compose_modules(plans, req)
+    report = verify_v3_plan_detailed(final)
+    if report.get("issues") or report.get("failed"):
+        raise ValueError("Generated lesson did not pass preflight: " + "; ".join(map(str, report.get("issues", []) + report.get("failed", [])))[:1600])
+    body = final.model_dump(mode="json")
+    return {
+        "draft_schema": DRAFT_SCHEMA,
+        "source_commit": current_git_commit(),
+        "request": req.model_dump(mode="json"),
+        "topics": clean,
+        "seed": seed,
+        "modules": modules,
+        # Keep the original preview response fields for single-objective clients.
+        "spec": modules[0]["spec"],
+        "instructional_plan": modules[0]["instructional_plan"],
+        "plan": body,
+        "plan_sha256": sha256_json(body),
+        "preflight": {"issues": report.get("issues", []), "verified": report.get("verified", []),
+                      "unsupported": report.get("unsupported", [])},
+    }
+
+
+def read_render_draft(payload: dict[str, Any]) -> tuple[LessonRequest, VideoPlanV3]:
+    """Render only the stored server-generated plan, with no second provider call."""
+    if payload.get("draft_schema") != DRAFT_SCHEMA:
+        raise ValueError("Unsupported draft version; create a new preview.")
+    if payload.get("source_commit") != current_git_commit():
+        raise ValueError("The application revision changed since preview; create a new preview.")
+    req = LessonRequest.model_validate(payload["request"])
+    check_request(req, payload["topics"], payload["seed"])
+    if sha256_json(payload["plan"]) != payload.get("plan_sha256"):
+        raise ValueError("The preview plan hash does not match.")
+    plan = VideoPlanV3.model_validate(payload["plan"])
+    expected_ids = [sid for mod in payload["modules"] for sid in mod["scene_ids"]]
+    if [s.scene_id for s in plan.scenes] != expected_ids:
+        raise ValueError("Module coverage differs from the frozen scene sequence.")
+    if abs(plan.target_duration_s - req.duration_minutes * 60) > 1e-6:
+        raise ValueError("Draft duration differs from its reviewed request.")
+    return req, plan
