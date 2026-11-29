@@ -520,21 +520,29 @@ def build_runtime_js(payload_json: str) -> str:
         const g = svgEl("g", {{ opacity: p, "data-hf-elem": el.id, "data-hf-role": "panel" }});
         const swiF = sweepIdxFor(el, t);
         const kfF = (swiF >= 0 && el.sweep_frames_px[swiF]) ? el.sweep_frames_px[swiF] : null;
-        const {{ num, den, sub, label }} = el.frac_bar;
-        const dynSub = kfF && kfF.param >= 1 ? Math.max(1, Math.round(kfF.param)) : sub;
+        const {{ num, den, sub, label, mode }} = el.frac_bar;
+        const wholeCount=el.frac_bar.wholes||1;
+        const dynSub = mode==="fill_count" ? sub : (kfF && kfF.param >= 1 ? Math.max(1, Math.round(kfF.param)) : sub);
         const dynLabel = (kfF && kfF.label) ? kfF.label : label;
         const barW = bw * 0.90;
-        const barH = Math.min(150, bh * 0.42);
+        const gapY = Math.min(18,bh*0.035);
+        const barH = Math.min(150,(bh*0.62-(wholeCount-1)*gapY)/wholeCount);
+        if(!(barH>0)) throw new Error("Fraction bars cannot fit their panel");
         const x0 = bx + (bw - barW) * 0.5;
-        const y0 = by + (bh - barH) * 0.5;
-        const totalParts = den * dynSub;
-        const filledParts = num * dynSub;
-        const partW = barW / Math.max(1, totalParts);
+        const y0 = by + (bh - (barH*wholeCount+gapY*(wholeCount-1))) * 0.5;
+        const partsPerWhole = den * dynSub;
+        const totalParts = partsPerWhole * wholeCount;
+        const filledParts = mode==="fill_count" && kfF ? Math.round(kfF.param) : num * dynSub;
+        if(filledParts<0||filledParts>totalParts) throw new Error("Fraction fill outside represented whole(s)");
+        const partW = barW / Math.max(1, partsPerWhole);
+        const gapX = Math.min(3,partW*0.12);
         for (let i = 0; i < totalParts; i++) {{
           const isFilled = i < filledParts;
+          const row=Math.floor(i/partsPerWhole),col=i%partsPerWhole;
           g.appendChild(svgEl("rect", {{
-            x: x0 + i * partW + 1.5, y: y0, width: Math.max(0.5, partW - Math.min(3, partW * 0.12)), height: barH, rx: Math.min(4, partW * 0.08),
-            fill: isFilled ? el.color : DATA.look.surface, stroke: DATA.look.ink_primary, "stroke-width": 2.2
+            x: x0 + col * partW + gapX/2, y: y0+row*(barH+gapY),
+            width: Math.max(0.5, partW-gapX), height: barH, rx: Math.min(4,partW*0.08),
+            fill: isFilled ? el.color : DATA.look.surface, stroke: DATA.look.ink_primary, "stroke-width": Math.min(2.2,partW*0.16)
           }}));
         }}
         const lbl = svgEl("text", {{ x: bx + bw * 0.5, y: y0 - 18, fill: DATA.look.ink_primary, "font-size": 28, "font-weight": "700", "text-anchor": "middle" }});
@@ -568,13 +576,18 @@ def build_runtime_js(payload_json: str) -> str:
       }} else if (el.kind === "array_grid" && el.array_grid) {{
         const g = svgEl("g", {{ opacity: p, "data-hf-elem": el.id, "data-hf-role": "panel" }});
         const {{ rows, cols, count, label }} = el.array_grid;
+        const idxG=sweepIdxFor(el,t);
+        const frameG=idxG>=0?el.sweep_frames_px[idxG]:null;
+        const countG=frameG?Math.round(frameG.param):count;
+        const labelG=frameG&&frameG.label?frameG.label:label;
+        if(countG<0||countG>rows*cols) throw new Error("Grid fill outside represented cells");
         const cell = Math.min(132, Math.min((bw * 0.88) / cols, (bh * 0.70) / rows));
         const gridW = cell * cols, gridH = cell * rows;
         const x0 = bx + (bw - gridW) * 0.5, y0 = by + (bh - gridH) * 0.52;
         let idx = 0;
         for (let r = 0; r < rows; r++) {{
           for (let c = 0; c < cols; c++) {{
-            const active = idx < count;
+            const active = idx < countG;
             g.appendChild(svgEl("rect", {{
               x: x0 + c * cell + 3, y: y0 + r * cell + 3, width: Math.max(6, cell - 6), height: Math.max(6, cell - 6),
               rx: 6, fill: active ? el.color : DATA.look.surface, stroke: DATA.look.ink_primary, "stroke-width": 1.8, opacity: active ? 0.92 : 0.45
@@ -583,7 +596,7 @@ def build_runtime_js(payload_json: str) -> str:
           }}
         }}
         const lbl = svgEl("text", {{ x: bx + bw * 0.5, y: y0 - 16, fill: DATA.look.ink_primary, "font-size": 26, "font-weight": "700", "text-anchor": "middle" }});
-        lbl.textContent = label;
+        lbl.textContent = labelG;
         g.appendChild(lbl);
         svgTarget.appendChild(g);
       }} else if (el.kind === "counting_group" && el.counting_group) {{
@@ -827,8 +840,8 @@ def build_runtime_js(payload_json: str) -> str:
       }} else if(el.kind==="counting_group") {{
         observed.active=Array.from(node.children).filter(n=>["rect","circle","polygon"].includes(n.localName)&&num(n,"opacity")===1).length;
         observed.label=label();
-      }} else if(el.kind==="fraction_bar"||el.kind==="fraction_circle") {{
-        const parts=Array.from(node.children).filter(n=>n.localName===(el.kind==="fraction_bar"?"rect":"path"));
+      }} else if(el.kind==="fraction_bar"||el.kind==="fraction_circle"||el.kind==="array_grid") {{
+        const parts=Array.from(node.children).filter(n=>n.localName===(el.kind==="fraction_circle"?"path":"rect"));
         observed.parts=parts.length;observed.filled=parts.filter(n=>n.getAttribute("fill")===el.color).length;observed.label=label();
       }} else if(el.kind==="equation_balance") {{
         for(const k of ["lhs","rhs","operation"]) observed[k]=node.querySelector('[data-hf-math="'+k+'"]')?.textContent||"";
