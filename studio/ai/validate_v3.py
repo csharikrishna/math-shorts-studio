@@ -243,11 +243,25 @@ def verify_v3_plan_detailed(plan: VideoPlanV3, require_claims: bool = False) -> 
                     issues.append(f"{where}: anchor_mark {ev.anchor_mark!r} appears out of narration order.")
                 else:
                     last_mark_idx = mark_order[ev.anchor_mark]
+            target_obj = live_objs.get(ev.target_id)
+            if (plan.strategy == "k12_capability_lesson" and target_obj is not None
+                    and target_obj.sweep_keyframes and ev.op in ("animate_param", "set_param", "iterate_states", "interpolate_values")
+                    and target_obj.kind in ("number_line", "counting_group", "fraction_bar", "fraction_circle", "array_grid", "equation_balance", "point", "line")
+                    and not ev.end_anchor_mark):
+                issues.append(f"{where}: keyframed school animation {ev.target_id!r} lacks a spoken endpoint contract.")
             if ev.end_anchor_mark is not None or ev.expected_end_param is not None:
                 if ev.op not in ("animate_param", "set_param", "iterate_states", "interpolate_values") or not ev.anchor_mark or not ev.end_anchor_mark or ev.expected_end_param is None or not math.isfinite(ev.expected_end_param):
                     issues.append(f"{where}: incomplete semantic sweep contract for {ev.target_id!r}.")
                 elif ev.anchor_mark not in mark_order or ev.end_anchor_mark not in mark_order or mark_order[ev.anchor_mark] >= mark_order[ev.end_anchor_mark]:
                     issues.append(f"{where}: semantic sweep bookmarks missing or out of order for {ev.target_id!r}.")
+                elif target_obj is None or not target_obj.sweep_keyframes or not ev.param_range or len(ev.param_range) != 2:
+                    issues.append(f"{where}: semantic sweep lacks explicit keyframes or normalized range.")
+                else:
+                    n = max(1, len(target_obj.sweep_keyframes)-1)
+                    end_u = ev.param_range[1]
+                    selected = min(enumerate(target_obj.sweep_keyframes), key=lambda item: abs((item[1].u if item[1].u is not None else item[0]/n)-end_u))[1]
+                    if not math.isclose(selected.param, ev.expected_end_param, abs_tol=1e-4, rel_tol=0):
+                        issues.append(f"{where}: semantic sweep endpoint contradicts its expected value.")
             if ev.op == "remove":
                 state[ev.target_id] = "removed"
 
