@@ -155,14 +155,16 @@ def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> N
             if man.get("renderer_config", {}).get("reviewed_lesson_sha256") != draft_id:
                 raise ValueError("Production manifest does not bind the reviewed lesson.")
             checks = {"REVIEW.json": man.get("renderer_config", {}).get("qa_evidence_sha256"),
-                      "caption_ir.json": man.get("caption_ir_sha256"), "REVIEW.md": man.get("qa_report_sha256")}
+                      "caption_ir.json": man.get("caption_ir_sha256"), "REVIEW.md": man.get("qa_report_sha256"),
+                      "semantic_schedule.json": man.get("renderer_config", {}).get("semantic_schedule_sha256"),
+                      "semantic_evidence.json": man.get("renderer_config", {}).get("semantic_evidence_sha256")}
             for name, expected in checks.items():
                 src = bdir / name
                 if not expected or not src.is_file() or sha256_file(src) != expected:
                     raise ValueError(f"Production evidence failed integrity verification: {name}")
             # Export immutable lesson material and QA alongside the video, without exposing arbitrary paths.
             for name in ("reviewed_lesson.json", "plan.json", "instructional_plan.json",
-                         "caption_ir.json", "REVIEW.md", "REVIEW.json"):
+                         "caption_ir.json", "REVIEW.md", "REVIEW.json", "semantic_schedule.json", "semantic_evidence.json"):
                 src = bdir / name
                 if not src.is_file():
                     raise ValueError(f"Required production artifact missing: {name}")
