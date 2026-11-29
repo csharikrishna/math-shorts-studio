@@ -121,3 +121,51 @@ def apply_directive(plan: Any, directive: TeachingDirective) -> list[str]:
         plan.scenes.remove(misconception)
         plan.scenes.insert(plan.scenes.index(by_id["s2b_guided_example_two"]), misconception)
     return [f"opening:{directive.opening}", f"sequence:{directive.sequence}", f"practice:{directive.practice}"]
+
+
+# Concept families describe shared mathematical structure, rather than fixed
+# lesson-pair scripts. A bridge is only claimed if both compiled capabilities
+# share an explicitly declared concept. Otherwise the module is a fresh topic.
+_CONCEPT_FAMILIES = {
+    "addition_concrete": {"counting", "inverse_operations"},
+    "subtraction_concrete": {"counting", "signed_arithmetic", "inverse_operations"},
+    "place_value": {"counting", "place_value"},
+    "multiplication_array": {"counting", "equal_groups", "area"},
+    "division_sharing": {"equal_groups", "inverse_operations"},
+    "factors_multiples": {"equal_groups", "area"},
+    "equivalent_fractions": {"equal_parts", "fraction_value"},
+    "fraction_addition": {"equal_parts", "fraction_value"},
+    "decimal_arithmetic": {"equal_parts", "hundredths", "place_value"},
+    "integer_number_line": {"signed_arithmetic", "inverse_operations"},
+    "ratios_percentages": {"equal_parts", "hundredths", "fraction_value"},
+    "area_perimeter": {"area", "equal_groups"},
+    "exponents_powers": {"equal_groups"},
+    "linear_equation": {"signed_arithmetic", "inverse_operations", "equations"},
+    "coordinate_points": {"signed_arithmetic", "rate_of_change"},
+    "statistics_mean_median": {"counting", "equal_groups"},
+    "quadratic_equation": {"equations"},
+    "right_triangle_trig": {"fraction_value"},
+    "secant_to_tangent": {"rate_of_change"},
+    "definite_integral_area": {"area"},
+}
+_BRIDGE_TEXT = {
+    "hundredths": "Reuse the idea of a hundred equal parts.",
+    "equal_parts": "Reuse the idea of equal-sized parts.",
+    "fraction_value": "Keep checking how a fraction represents a value.",
+    "signed_arithmetic": "Keep track of signs as quantities change.",
+    "rate_of_change": "Keep the idea of rise over run in mind.",
+    "area": "Reuse the idea of measuring covered area.",
+    "equations": "Keep the equality of mathematical expressions in mind.",
+    "inverse_operations": "Think about how operations undo one another.",
+    "equal_groups": "Look again for equal groups.",
+    "place_value": "Keep the place value of each digit in mind.",
+    "counting": "Keep counting quantities carefully.",
+}
+
+
+def module_bridge(previous: str, current: str) -> dict[str, str]:
+    shared = _CONCEPT_FAMILIES.get(previous, set()) & _CONCEPT_FAMILIES.get(current, set())
+    family = next((name for name in _BRIDGE_TEXT if name in shared), "")
+    return {"from_capability": previous, "to_capability": current,
+            "relationship": family or "separate_objective",
+            "narration": _BRIDGE_TEXT[family] if family else "Now study a separate learning objective."}
