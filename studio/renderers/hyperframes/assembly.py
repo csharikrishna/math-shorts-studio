@@ -277,6 +277,7 @@ class HyperFramesBackend(RenderBackend):
                 review_report=rep_obj,
                 review_path=rev_md_p if rev_md_p.exists() else None,
                 renderer_config=config,
+                provider_provenance=list(plan.instructional_provenance),
                 telemetry_summary={
                     "render_time_s": round(dt, 3),
                     "captured_frames": captured_frames,
