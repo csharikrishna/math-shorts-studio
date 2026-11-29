@@ -11,7 +11,7 @@ from collections import defaultdict
 from typing import Any
 
 SUPPORTED_KINDS = frozenset({"number_line", "counting_group", "fraction_bar",
-                             "fraction_circle", "equation_balance", "point", "line", "array_grid"})
+                             "fraction_circle", "equation_balance", "point", "line", "array_grid", "bar_chart"})
 
 
 def deadline_window(marks: dict[str, float], start_mark: str, end_mark: str,
@@ -79,6 +79,17 @@ def checkpoint(*, scene_id: str, element: dict[str, Any], u: float,
                 raise ValueError("Fraction subdivision must be a positive integer")
             expected = {"parts": f["den"] * f.get("wholes", 1) * int(expected_param),
                         "filled": f["num"] * int(expected_param), "label": k["label"]}
+    elif kind == "bar_chart":
+        values = k.get("bar_values", [])
+        if len(values) != len(element["bars"]) or any(not math.isfinite(v) or v < 0 for v in values):
+            raise ValueError("Semantic school chart requires finite nonnegative bars")
+        scale = element["bars_max_val"]
+        if scale <= 0 or any(v > scale for v in values):
+            raise ValueError("Bar chart exceeds declared scale")
+        expected = {"bar_count": len(values)}
+        for i, v in enumerate(values):
+            expected[f"bar_height_{i}"] = element["box"][3] * .62 * v / scale
+            expected[f"bar_value_{i}"] = format(v, ".12g")
     elif kind == "equation_balance":
         expected = {name: k[name] for name in ("lhs", "rhs", "operation")}
         if not expected["lhs"] or not expected["rhs"]:
@@ -117,7 +128,7 @@ def compare_observation(expected: dict[str, Any], observed: Any) -> list[str]:
         actual = observed.get(name)
         if isinstance(value, (int, float)) and not isinstance(value, bool):
             # Pixel coordinates use a small tolerance; discrete counts are exact.
-            tol = 0.5 if name in ("cx", "cy", "x1", "x2", "y1", "y2") else 0.0
+            tol = 0.5 if name in ("cx", "cy", "x1", "x2", "y1", "y2") or name.startswith("bar_height_") else 0.0
             ok = isinstance(actual, (int, float)) and not isinstance(actual, bool) and math.isclose(actual, value, abs_tol=tol, rel_tol=0)
         else:
             ok = actual == value
