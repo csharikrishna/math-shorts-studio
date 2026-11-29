@@ -179,6 +179,33 @@ class TestWorkspaceHTTP(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
 
+    def test_two_pass_loudnorm_and_limiter_graph(self):
+        import math
+        import struct
+        import wave
+        from studio.audio.master import build_audio_mix_graph, measure_loudnorm_filter
+        from studio.audio.tts import find_ffmpeg
+
+        graph_pass1 = build_audio_mix_graph(0, 1, sfx_idx=None)
+        self.assertIn("[0:a]", graph_pass1)
+        self.assertIn("[1:a]", graph_pass1)
+        self.assertNotIn("[2:a]", graph_pass1)
+        assembly_src = (Path(__file__).resolve().parents[1] / "studio" / "renderers" / "hyperframes" / "assembly.py").read_text(encoding="utf-8")
+        self.assertIn("build_audio_mix_graph(0, 1, sfx_idx=None)", assembly_src)
+        self.assertIn("alimiter=limit=-2.0dB", assembly_src)
+        with tempfile.TemporaryDirectory() as tmp:
+            v_wav, b_wav = Path(tmp) / "v.wav", Path(tmp) / "b.wav"
+            samples = b"".join(struct.pack("<h", int(8000 * math.sin(2 * math.pi * 440 * i / 48000))) for i in range(48000))
+            for p in (v_wav, b_wav):
+                with wave.open(str(p), "wb") as wf:
+                    wf.setnchannels(1)
+                    wf.setsampwidth(2)
+                    wf.setframerate(48000)
+                    wf.writeframes(samples)
+            ln = measure_loudnorm_filter(find_ffmpeg(), ["-i", str(v_wav), "-i", str(b_wav)], graph_pass1)
+            self.assertIn("measured_I=", ln)
+            self.assertIn(":linear=true", ln)
+
 
 if __name__ == "__main__":
     unittest.main()

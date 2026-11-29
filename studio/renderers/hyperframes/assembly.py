@@ -146,13 +146,17 @@ class HyperFramesBackend(RenderBackend):
             from studio.audio.demo_signals import apply_plan_audio_demos
 
             voice_wav_use = apply_plan_audio_demos(plan, audio_timeline, bdir)
+            audio_mix_pass1 = build_audio_mix_graph(0, 1, sfx_idx=None)
             audio_mix = build_audio_mix_graph(1, 2, sfx_idx=None)
             ln_filter = measure_loudnorm_filter(
                 ffmpeg_bin,
                 ["-i", str(voice_wav_use), "-i", str(bgm_wav)],
-                audio_mix,
+                audio_mix_pass1,
             )
-            filter_complex = f"{audio_mix},{ln_filter}[master_a];[0:v]tpad=stop_mode=clone:stop_duration=2.0,format=yuv420p[master_v]"
+            filter_complex = (
+                f"{audio_mix},{ln_filter},alimiter=limit=-2.0dB:level=false:attack=3:release=50[master_a];"
+                "[0:v]tpad=stop_mode=clone:stop_duration=2.0,format=yuv420p[master_v]"
+            )
 
             ff_cmd = [
                 ffmpeg_bin,
