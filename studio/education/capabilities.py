@@ -234,7 +234,7 @@ MATH_CAPABILITIES: dict[str, MathCapability] = {
     ),
     "area_perimeter": MathCapability(
         capability_id="area_perimeter",
-        title="Area & Perimeter of Rectangles and Triangles",
+        title="Area & Perimeter of Rectangles",
         supported_grade_bands=["3-5", "6-8", "9-10"],
         required_inputs=["width", "height"],
         input_schema={"width": "int (2..15)", "height": "int (2..15)"},
@@ -418,6 +418,19 @@ def resolve_topic_capability(
             requested_topic=topic,
             requested_grade=grade,
             reason=f"Requested topic {topic!r} lies outside supported K-12 mathematics capabilities.",
+            grade_appropriate=False,
+            available_capability_ids=all_ids,
+        )
+
+    # This capability computes rectangles, not arbitrary geometric shapes.
+    if re.search(r"\b(?:area|perimeter|circumference)\b", t_clean) and re.search(
+        r"\b(?:triangles?|circles?|trapez\w*|parallelograms?|rhomb\w*|spheres?|cylinders?)\b", t_clean
+    ):
+        return CapabilityResolution(
+            supported=False,
+            requested_topic=topic,
+            requested_grade=grade,
+            reason="This geometry capability currently supports rectangle area and perimeter only.",
             grade_appropriate=False,
             available_capability_ids=all_ids,
         )
