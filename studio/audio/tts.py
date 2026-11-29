@@ -644,7 +644,7 @@ def build_voice_timeline(
             words.append([tok.text, abs_a, abs_b, tok.emphasis])
             prev_abs_end = abs_b
         marks = {
-            name: round(cursor + (token_times[i][0] if i < len(token_times) else speech_dur), 4)
+            name: round(float(words[i][1]) if i < len(words) else cursor + speech_dur, 4)
             for name, i in mark_idx.items()
         }
 
