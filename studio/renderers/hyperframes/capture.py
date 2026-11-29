@@ -5,6 +5,8 @@ from __future__ import annotations
 import base64
 import subprocess
 import time
+import tempfile
+from typing import Any
 from pathlib import Path
 
 from studio.audio.tts import AudioTimeline
@@ -29,6 +31,7 @@ def capture_frames_to_ffmpeg(
     cdp: _CDPClient | None = None
     ff_proc: subprocess.Popen[bytes] | None = None
     captured_frames = 0
+    ff_log = None
 
     try:
         url = f"http://127.0.0.1:{port}/index.html"
@@ -61,9 +64,11 @@ def capture_frames_to_ffmpeg(
                 break
             time.sleep(0.02)
         if not ready:
-            cdp.call("Runtime.evaluate", {"expression": "typeof window.__HF_STEP === 'function'"})
+            raise RuntimeError("HyperFrames runtime did not become ready.")
 
-        ff_proc = subprocess.Popen(ff_cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        # A pipe for stderr can fill while frames are still being written. Use a disk-backed log.
+        ff_log = tempfile.TemporaryFile()
+        ff_proc = subprocess.Popen(ff_cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=ff_log)
         audit_sorted = sorted(int(round(0.5 * (sb.start_time + sb.end_time) * fps)) for sb in audio_timeline.beats)
         audit_ptr = 0
         seen_issues: set[str] = set()
@@ -84,7 +89,9 @@ def capture_frames_to_ffmpeg(
                     "returnByValue": True,
                 },
             )
-            val = step.get("result", {}).get("value") or {}
+            val = step.get("result", {}).get("value")
+            if not isinstance(val, dict) or "runLen" not in val or "changed" not in val:
+                raise RuntimeError(f"Invalid browser step result at frame {f_idx}.")
             for v in val.get("issues") or []:
                 if v not in seen_issues:
                     seen_issues.add(v)
@@ -95,14 +102,20 @@ def capture_frames_to_ffmpeg(
                 captured_frames += 1
             run_len = max(1, min(max_run, int(val.get("runLen", 1) or 1)))
             assert ff_proc.stdin is not None
-            ff_proc.stdin.write(last_jpeg * run_len)
+            # Avoid allocating a 240-frame duplicate JPEG buffer.
+            for _ in range(run_len):
+                if cancel_event is not None and cancel_event.is_set():
+                    raise RuntimeError("Render cancelled cooperatively by user.")
+                ff_proc.stdin.write(last_jpeg)
             f_idx += run_len
 
         if ff_proc.stdin:
             ff_proc.stdin.close()
-        _, ff_err = ff_proc.communicate(timeout=180)
+        ff_proc.wait(timeout=180)
         if ff_proc.returncode != 0:
-            raise RuntimeError(f"FFmpeg single-pass master failed: {ff_err.decode('utf-8', errors='ignore')}")
+            ff_log.seek(0, 2)
+            ff_log.seek(max(0, ff_log.tell() - 16384))
+            raise RuntimeError(f"FFmpeg single-pass master failed: {ff_log.read().decode('utf-8', errors='ignore')}")
     finally:
         if cdp is not None:
             try:
@@ -121,5 +134,8 @@ def capture_frames_to_ffmpeg(
                 proc.wait(timeout=5)
             except Exception:
                 proc.kill()
+
+        if ff_log is not None:
+            ff_log.close()
 
     return captured_frames, total_frames, layout_issues
