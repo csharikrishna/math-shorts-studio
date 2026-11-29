@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import subprocess
 import time
 import tempfile
@@ -11,6 +12,8 @@ from pathlib import Path
 
 from studio.audio.tts import AudioTimeline
 from studio.config import FormatProfile
+from studio.education.workspace_store import atomic_json
+from studio.renderers.hyperframes.semantic_timeline import schedule_frames
 from studio.renderers.hyperframes.browser import _CDPClient, _launch_chrome_cdp
 
 
@@ -22,11 +25,15 @@ def capture_frames_to_ffmpeg(
     ff_cmd: list[str],
     tmp_profile: Path,
     cancel_event: Any | None = None,
+    semantic_schedule: list[dict[str, Any]] | None = None,
+    semantic_evidence_path: Path | None = None,
 ) -> tuple[int, int, list[str]]:
     """Run deterministic __HF_STEP capture over CDP, piping JPEG frames directly into FFmpeg."""
     fps = prof.fps
     total_frames = max(1, int((audio_timeline.total_duration * fps) + 0.9999) + 2)
     layout_issues: list[str] = []
+    semantic_frames = schedule_frames(semantic_schedule or [], fps, total_frames)
+    observations: list[dict[str, Any]] = []
     proc: subprocess.Popen[str] | None = None
     cdp: _CDPClient | None = None
     ff_proc: subprocess.Popen[bytes] | None = None
@@ -71,7 +78,7 @@ def capture_frames_to_ffmpeg(
         # A pipe for stderr can fill while frames are still being written. Use a disk-backed log.
         ff_log = tempfile.TemporaryFile()
         ff_proc = subprocess.Popen(ff_cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=ff_log)
-        audit_sorted = sorted(int(round(0.5 * (sb.start_time + sb.end_time) * fps)) for sb in audio_timeline.beats)
+        audit_sorted = sorted(set(int(round(0.5 * (sb.start_time + sb.end_time) * fps)) for sb in audio_timeline.beats) | set(semantic_frames))
         audit_ptr = 0
         seen_issues: set[str] = set()
         last_jpeg: bytes | None = None
@@ -98,7 +105,18 @@ def capture_frames_to_ffmpeg(
                 if v not in seen_issues:
                     seen_issues.add(v)
                     layout_issues.append(str(v))
-            if bool(val.get("changed", True)) or last_jpeg is None:
+            if f_idx in semantic_frames:
+                # Read the same DOM used for this exact output frame. Force a
+                # screenshot even if the static-skip signature has not changed.
+                checks = semantic_frames[f_idx]
+                ids = list(dict.fromkeys(cp["object_id"] for cp in checks))
+                snap = cdp.call("Runtime.evaluate", {"expression": "window.__HF_SEMANTIC_SNAPSHOT(" + json.dumps(ids) + ")", "returnByValue": True})
+                observed = snap.get("result", {}).get("value")
+                if not isinstance(observed, dict):
+                    raise RuntimeError("Invalid semantic DOM snapshot")
+                for cp in checks:
+                    observations.append({**cp, "frame": f_idx, "time_s": f_idx / fps, "observed": observed.get(cp["object_id"])})
+            if bool(val.get("changed", True)) or last_jpeg is None or f_idx in semantic_frames:
                 shot = cdp.call("Page.captureScreenshot", {"format": "jpeg", "quality": 92})
                 last_jpeg = base64.b64decode(shot["data"])
                 captured_frames += 1
@@ -148,4 +166,6 @@ def capture_frames_to_ffmpeg(
         if ff_log is not None:
             ff_log.close()
 
+    if semantic_evidence_path is not None:
+        atomic_json(semantic_evidence_path, {"schema": 1, "fps": fps, "observations": observations})
     return captured_frames, total_frames, layout_issues
