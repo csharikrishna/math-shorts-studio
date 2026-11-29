@@ -88,3 +88,10 @@ This change targets the local single-process workflow. The JSON store is not a d
   - `v46_var_secant_s99`: `96.10s`, `3.82 MB`, `92.11s` render, `-15.2 LUFS / -2.8 dBFS`
 
 All 16 MP4s, manifests, reviewed drafts, plans, CaptionIR files, `REVIEW.json`/`REVIEW.md`, contact sheets, workspace UI screenshots, and `v46_audit_summary.json` are packaged in `output/V4_6_K12_samples_bundle.zip`.
+
+## V4.7 priorities
+
+V4.6 is frozen and accepted as the stable production baseline (`4db5efd0a70d3646bda34724def2fc8a2486ee51` code/render verification commit); V4.7 development should prioritize two remaining educational/visual gaps observed during contact-sheet inspection:
+
+1. **Narration-to-visual synchronization**: Bind sub-scene visual reveals, highlights, and parameter transitions directly to clause/word timestamps in `CaptionIR` rather than coarse fixed scene-level timing or static padding intervals, eliminating lag between spoken instructional steps and on-screen emphasis.
+2. **Complete step-by-step mathematical transformations**: Replace discrete before/after or partial-jump displays (such as linear-equation balance scales stopping at `2x = 14` instead of completing the division step to `x = 7`, or fraction bars cutting to a separate combined summary) with continuous, intermediate algebraic and geometric transformation steps synchronized to narration.
