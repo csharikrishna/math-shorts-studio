@@ -331,7 +331,7 @@ def build_lesson_spec(req: LessonRequest) -> LessonSpec:
     t_low = req.topic.lower()
     matched_ref: CurriculumReference | None = None
     for (g_idx, key), ref in CBSE_MATH_INDEX.items():
-        if g_idx == req.grade and (key in t_low or ref.topic.lower() in t_low):
+        if req.board == "CBSE/NCERT" and g_idx == req.grade and (key in t_low or ref.topic.lower() in t_low):
             matched_ref = ref.model_copy(deep=True)
             break
     if matched_ref is None:
