@@ -415,6 +415,7 @@ def audit_educational_quality(
     srt_path: Path | None = None,
     renderer_meta_path: Path | None = None,
     strict_pacing: bool = False,
+    strict_motion: bool = False,
 ) -> object:
     """Comprehensive pre/post-render 10-category QA returning honest VideoReviewReport with strict publication gates."""
     import math as _math
@@ -534,6 +535,8 @@ def audit_educational_quality(
     req_dyn_covered = max(1, _math.ceil(0.65 * total_dyn)) if total_dyn > 0 else 0
     dyn_coverage_ok = (len(scenes) <= 2) or (total_dyn == 0) or ((total_dyn - len(dyn_gaps)) >= req_dyn_covered)
     motion_ok = (len(scenes) <= 2) or (bool(motion_ops) and animated_scenes >= min_anim_req and dyn_coverage_ok)
+    if strict_motion and dyn_gaps:
+        motion_ok = False
     cats["animation_meaningfulness"] = "passed" if motion_ok else "failed"
     if dyn_gaps and motion_ok:
         notes.append(
