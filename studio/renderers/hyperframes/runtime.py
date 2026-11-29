@@ -399,13 +399,14 @@ def build_runtime_js(payload_json: str) -> str:
         el.bars.forEach((b, i) => {{
           const rawVal = liveVals ? liveVals[i] : b.val;
           const fracUse = liveVals ? (Math.abs(liveVals[i]) / maxLive) : b.frac;
-          const barH = Math.max(3, Math.min(maxH, fracUse * maxH * (swiB >= 0 ? 1 : p)));
+          const barH = el.semantic_sweep ? Math.min(maxH, fracUse*maxH) : Math.max(3, Math.min(maxH, fracUse * maxH * (swiB >= 0 ? 1 : p)));
           const colCx = bx + padX + (i + 0.5) * colW;
           const x = colCx - 0.5 * barW;
-          g.appendChild(svgEl("rect", {{ x: x, y: baseY - barH, width: barW, height: barH, fill: el.color, rx: 5, opacity: 0.92 }}));
+          g.appendChild(svgEl("rect", {{ x: x, y: baseY - barH, width: barW, height: barH, fill: el.color, rx: 5, opacity: 0.92, "data-hf-bar": i }}));
           if (n <= 8 && Number.isFinite(rawVal)) {{
             const vTxt = svgEl("text", {{ x: colCx, y: baseY - barH - 8, fill: DATA.look.ink_primary, "font-size": 17, "font-weight": "600", "text-anchor": "middle", "font-variant-numeric": "tabular-nums" }});
-            vTxt.textContent = Math.abs(rawVal) >= 100 ? rawVal.toFixed(0) : rawVal.toFixed(2);
+            vTxt.setAttribute("data-hf-bar-value",i);
+            vTxt.textContent = el.semantic_sweep ? Number(rawVal.toPrecision(12)).toString() : (Math.abs(rawVal) >= 100 ? rawVal.toFixed(0) : rawVal.toFixed(2));
             g.appendChild(vTxt);
           }}
           if (i % Math.max(1, Math.ceil(n / 8)) === 0) {{
@@ -873,6 +874,14 @@ def build_runtime_js(payload_json: str) -> str:
       }} else if(el.kind==="fraction_bar"||el.kind==="fraction_circle"||el.kind==="array_grid") {{
         const parts=Array.from(node.children).filter(n=>n.localName===(el.kind==="fraction_circle"?"path":"rect"));
         observed.parts=parts.length;observed.filled=parts.filter(n=>n.getAttribute("fill")===el.color).length;observed.label=label();
+      }} else if(el.kind==="bar_chart") {{
+        const bars=Array.from(node.querySelectorAll("[data-hf-bar]"));
+        observed.bar_count=bars.length;
+        for(const bar of bars) {{
+          const i=bar.getAttribute("data-hf-bar");
+          observed["bar_height_"+i]=num(bar,"height");
+          observed["bar_value_"+i]=node.querySelector('[data-hf-bar-value="'+i+'"]')?.textContent||"";
+        }}
       }} else if(el.kind==="equation_balance") {{
         for(const k of ["lhs","rhs","operation"]) observed[k]=node.querySelector('[data-hf-math="'+k+'"]')?.textContent||"";
       }} else if(el.kind==="point") {{
