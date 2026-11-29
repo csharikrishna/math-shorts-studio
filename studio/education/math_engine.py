@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from fractions import Fraction
+from decimal import Decimal
+from studio.education.visual_progressions import percent_model
 import math
 import random
 from typing import Any
@@ -293,11 +295,17 @@ def integer_number_line_op(start: int, delta: int) -> dict[str, Any]:
 
 
 def ratio_and_percentage_steps(part: int, whole: int) -> dict[str, Any]:
-    if whole <= 0 or part < 0:
-        raise ValueError("Whole must be positive and part non-negative.")
+    pct, _ = percent_model(part, whole)
     f = Fraction(part, whole)
-    pct = Fraction(part * 100, whole)
-    pct_str = f"{float(pct):g}%"
+    den = pct.denominator
+    while den % 2 == 0:
+        den //= 2
+    while den % 5 == 0:
+        den //= 5
+    if den == 1:
+        pct_str = format(Decimal(pct.numerator) / Decimal(pct.denominator), "f") + "%"
+    else:
+        pct_str = f"{pct.numerator}/{pct.denominator}%"
     return {
         "part": part,
         "whole": whole,
@@ -308,7 +316,7 @@ def ratio_and_percentage_steps(part: int, whole: int) -> dict[str, Any]:
         "percent": pct_str,
         "steps": [
             f"Write the comparison as a part-to-whole fraction: {part}/{whole}.",
-            f"Scale both terms so the whole equals 100: ({part}/{whole}) times 100 equals {pct_str}.",
+            f"Multiply the part-to-whole fraction by 100 to get the percentage: ({part}/{whole}) times 100 = {pct_str}.",
         ],
     }
 
