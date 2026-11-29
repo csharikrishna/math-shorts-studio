@@ -95,6 +95,39 @@ class TestIntegratedTeaching(unittest.TestCase):
         self.assertFalse(any(o.kind=="array_grid" for o in hook.objects))
         self.assertEqual(worked.final_answer,"100/3%")
 
+    def test_topic_specific_practice_choices_across_seeds(self):
+        capabilities = [
+            (7, "ratios_percentages"), (5, "area_perimeter"),
+            (8, "exponents_powers"), (8, "coordinate_points"),
+            (7, "statistics_mean_median"),
+        ]
+        for grade, capability in capabilities:
+            for difficulty in ("foundational", "standard", "challenge"):
+                for seed in range(20):
+                    with self.subTest(capability=capability, difficulty=difficulty, seed=seed):
+                        q = generate_practice_question(capability, grade=grade,
+                                                       difficulty=difficulty, seed=seed)
+                        self.assertEqual(len(q.choices), 4)
+                        self.assertEqual(len({choice_key(c) for c in q.choices}), 4)
+                        self.assertEqual(q.choices[q.correct_index], q.correct_answer)
+                        if capability == "ratios_percentages":
+                            self.assertTrue(all(c.endswith("%") for c in q.choices))
+                        p = q.params
+                        if capability == "ratios_percentages":
+                            expected = Fraction(p["part"], p["whole"])
+                        elif capability == "area_perimeter":
+                            expected = Fraction(p["width"] * p["height"])
+                        elif capability == "exponents_powers":
+                            expected = Fraction(p["base"] ** p["exp"])
+                        elif capability == "coordinate_points":
+                            expected = Fraction(p["y2"] - p["y1"], p["x2"] - p["x1"])
+                        else:
+                            ordered = sorted(p["values"])
+                            n = len(ordered)
+                            expected = (Fraction(ordered[n//2]) if n % 2 else
+                                        Fraction(ordered[n//2-1] + ordered[n//2], 2))
+                        self.assertEqual(choice_key(q.correct_answer), choice_key(str(expected)))
+
     def test_exact_integral_is_not_rounded_for_students(self):
         result = exact_definite_integral("x^2", 0.0, 2.0)
         self.assertEqual(result["integral_exact_text"], "8/3")
