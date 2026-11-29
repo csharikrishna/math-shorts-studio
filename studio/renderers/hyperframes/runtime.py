@@ -66,7 +66,8 @@ def build_runtime_js(payload_json: str) -> str:
       for (const s of segs) {{
         if (t < s.t0) break;
         if (t >= s.t0 && t <= s.t1) {{
-          const p = clamp01((t - s.t0) / Math.max(0.15, s.t1 - s.t0));
+          if (s.step_at_end) return clamp01(t >= s.t1 ? s.u1 : s.u0);
+          const p = clamp01((t - s.t0) / Math.max(1e-6, s.t1 - s.t0));
           return clamp01(s.u0 + (s.u1 - s.u0) * p);
         }}
         curU = s.u1;
@@ -82,6 +83,13 @@ def build_runtime_js(payload_json: str) -> str:
   function sweepIdxFor(el, t) {{
     const u = sweepUFor(el, t);
     if (u < 0 || !el.sweep_frames_px || !el.sweep_frames_px.length) return -1;
+    if (el.semantic_sweep) {{
+      let best = 0;
+      for (let i=1; i<el.sweep_frames_px.length; i++) {{
+        if (Math.abs(el.sweep_frames_px[i].u-u) < Math.abs(el.sweep_frames_px[best].u-u)) best=i;
+      }}
+      return best;
+    }}
     return Math.min(el.sweep_frames_px.length - 1, Math.round(u * (el.sweep_frames_px.length - 1)));
   }}
 
@@ -145,7 +153,7 @@ def build_runtime_js(payload_json: str) -> str:
         extra = `:${{Math.max(2, Math.floor(el.polyline.length * p))}}:${{swi}}`;
       }} else if (el.kind === "point" && el.sweep_frames_px && el.sweep_frames_px.length) {{
         extra = `:sw${{sweepIdxFor(el, t)}}`;
-      }} else if ((el.kind === "vector" || el.kind === "line" || el.kind === "annotation" || el.kind === "mechanical_body" || el.kind === "bar_chart" || el.kind === "fraction_bar" || el.kind === "fraction_circle" || el.kind === "counting_group" || el.kind === "number_line" || el.kind === "array_grid") && el.sweep_frames_px && el.sweep_frames_px.length) {{
+      }} else if ((el.kind === "vector" || el.kind === "line" || el.kind === "annotation" || el.kind === "mechanical_body" || el.kind === "bar_chart" || el.kind === "fraction_bar" || el.kind === "fraction_circle" || el.kind === "counting_group" || el.kind === "number_line" || el.kind === "array_grid" || el.kind === "equation_balance") && el.sweep_frames_px && el.sweep_frames_px.length) {{
         extra = `:sw${{sweepIdxFor(el, t)}}`;
       }} else if (el.kind === "point" && el.orbit && el.orbit.length > 1) {{
         const oIdx = Math.min(el.orbit.length - 1, Math.floor((el.orbit.length - 1) * easeInOutCubic((t - el.show_at) / Math.max(0.5, el.hide_at - el.show_at))));
@@ -616,17 +624,37 @@ def build_runtime_js(payload_json: str) -> str:
         svgTarget.appendChild(g);
       }} else if (el.kind === "equation_balance" && el.eq_balance) {{
         const g = svgEl("g", {{ opacity: p, "data-hf-elem": el.id, "data-hf-role": "panel" }});
-        const cx = bx + bw * 0.5, baseY = by + bh * 0.74, beamY = by + bh * 0.42;
-        const span = Math.min(bw * 0.34, 240);
-        g.appendChild(svgEl("polygon", {{ points: `${{cx - 28}},${{baseY}} ${{cx + 28}},${{baseY}} ${{cx}},${{beamY + 8}}`, fill: DATA.look.accent_secondary }}));
-        g.appendChild(svgEl("line", {{ x1: cx - span, y1: beamY, x2: cx + span, y2: beamY, stroke: DATA.look.ink_primary, "stroke-width": 5, "stroke-linecap": "round" }}));
-        [[-span, el.eq_balance.lhs], [span, el.eq_balance.rhs]].forEach(([dx, txtStr]) => {{
-          const px = cx + dx;
-          g.appendChild(svgEl("rect", {{ x: px - 105, y: beamY - 64, width: 210, height: 52, rx: 10, fill: DATA.look.surface, stroke: el.color, "stroke-width": 2.6 }}));
-          const tEl = svgEl("text", {{ x: px, y: beamY - 30, fill: DATA.look.ink_primary, "font-size": 24, "font-weight": "700", "text-anchor": "middle" }});
-          tEl.textContent = txtStr;
-          g.appendChild(tEl);
+        const idx = sweepIdxFor(el,t);
+        const frame = idx >= 0 ? el.sweep_frames_px[idx] : null;
+        const lhs = frame && frame.lhs ? frame.lhs : el.eq_balance.lhs;
+        const rhs = frame && frame.rhs ? frame.rhs : el.eq_balance.rhs;
+        const op = frame && frame.operation ? frame.operation : el.eq_balance.label;
+        const cx = bx + bw * 0.5, baseY = by + bh * 0.77, beamY = by + bh * 0.56;
+        const span = bw * 0.245, panW = bw * 0.40;
+        const panH = Math.min(112,bh*0.18);
+        const font = Math.min(52,panH*0.48);
+        const ctx = document.createElement("canvas").getContext("2d");
+        const family = getComputedStyle(svgTarget).fontFamily;
+        function addText(txt, x, y, maxW, maxFont, role, color) {{
+          let size = maxFont;
+          ctx.font = "700 " + size + "px " + family;
+          while (ctx.measureText(txt).width > maxW && size > 18) {{
+            size -= 2; ctx.font = "700 " + size + "px " + family;
+          }}
+          if(ctx.measureText(txt).width > maxW) throw new Error("Equation teaching text does not fit");
+          const tEl=svgEl("text", {{x,y,fill:color,"font-size":size,"font-weight":"700","text-anchor":"middle","data-hf-math":role}});
+          tEl.textContent=txt;g.appendChild(tEl);
+        }}
+        addText(op,cx,by+bh*0.22,bw*0.86,Math.min(38,bh*0.075),"operation",DATA.look.ink_primary);
+        g.appendChild(svgEl("polygon", {{ points: [[cx-36,baseY],[cx+36,baseY],[cx,beamY+8]].map(v=>v.join(",")).join(" "), fill: DATA.look.accent_secondary }}));
+        g.appendChild(svgEl("line", {{ x1: cx-span, y1:beamY, x2:cx+span, y2:beamY, stroke:DATA.look.ink_primary,"stroke-width":5,"stroke-linecap":"round" }}));
+        [[-span,lhs,"lhs"],[span,rhs,"rhs"]].forEach(([dx,txt,role])=>{{
+          const px=cx+dx;
+          g.appendChild(svgEl("rect", {{x:px-panW/2,y:beamY-panH-10,width:panW,height:panH,rx:12,fill:DATA.look.surface,stroke:el.color,"stroke-width":2.6}}));
+          addText(txt,px,beamY-panH/2+font*0.25-10,panW*0.88,font,role,DATA.look.ink_primary);
         }});
+        addText("=",cx,beamY-panH/2+font*0.25-10,bw*0.075,font,"equals",DATA.look.ink_muted);
+        if(frame && idx>0) addText("Same operation on both sides",cx,by+bh*0.88,bw*0.86,Math.min(28,bh*0.06),"invariant",DATA.look.ink_muted);
         svgTarget.appendChild(g);
       }} else if (el.kind === "concept_card" && el.concept_card) {{
         const g = svgEl("g", {{ opacity: p, "data-hf-elem": el.id, "data-hf-role": "panel" }});
@@ -775,6 +803,44 @@ def build_runtime_js(payload_json: str) -> str:
       overlay.appendChild(pill);
     }}
   }}
+
+  window.__HF_SEMANTIC_SNAPSHOT = (ids) => {{
+    const found = new Map();
+    for(const node of layers.querySelectorAll("[data-hf-elem]")) {{
+      const id = node.getAttribute("data-hf-elem");
+      if(ids.includes(id)) found.set(id,node);
+    }}
+    const result = {{}};
+    for (const id of ids) {{
+      const el=DATA.elements.find(e=>e.id===id);
+      const node=found.get(id);
+      if(!el||!node) {{result[id]={{visible:false}};continue;}}
+      const rect=node.getBoundingClientRect();
+      let opacity=1;
+      for(let n=node;n&&n!==layers;n=n.parentElement) opacity*=Number(getComputedStyle(n).opacity);
+      const observed={{visible:opacity>0.75 && (rect.width>0 || rect.height>0) && getComputedStyle(node).visibility==="visible"}};
+      const num=(n,k)=>n&&n.hasAttribute(k)?Number(n.getAttribute(k)):null;
+      const label=()=>node.querySelector("text:last-child")?.textContent||"";
+      if(el.kind==="number_line") {{
+        const dot=node.querySelector("circle");
+        observed.cx=num(dot,"cx"); observed.label=label();
+      }} else if(el.kind==="counting_group") {{
+        observed.active=Array.from(node.children).filter(n=>["rect","circle","polygon"].includes(n.localName)&&num(n,"opacity")===1).length;
+        observed.label=label();
+      }} else if(el.kind==="fraction_bar"||el.kind==="fraction_circle") {{
+        const parts=Array.from(node.children).filter(n=>n.localName===(el.kind==="fraction_bar"?"rect":"path"));
+        observed.parts=parts.length;observed.filled=parts.filter(n=>n.getAttribute("fill")===el.color).length;observed.label=label();
+      }} else if(el.kind==="equation_balance") {{
+        for(const k of ["lhs","rhs","operation"]) observed[k]=node.querySelector('[data-hf-math="'+k+'"]')?.textContent||"";
+      }} else if(el.kind==="point") {{
+        observed.cx=num(node,"cx");observed.cy=num(node,"cy");
+      }} else if(el.kind==="line") {{
+        for(const k of ["x1","y1","x2","y2"]) observed[k]=num(node,k);
+      }}
+      result[id]=observed;
+    }}
+    return result;
+  }};
 
   window.__HF_SEEK = (t) => {{
     const ts = Number(t) || 0;
