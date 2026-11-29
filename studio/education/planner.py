@@ -276,7 +276,7 @@ def _build_hook_and_visual_scenes(
         s2 = SceneV3(
             scene_id="s2_worked_demo",
             purpose=f"Verify {tot} - {ta} = {rem}",
-            narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)}",
+            narration=f"Count the initial {tot} objects. <bookmark mark='sub_step'/> Take away {ta} one by one. <bookmark mark='sub_done'/> We have {rem} left. Check: {rem} plus {ta} equals {tot}.",
             composition="centered_focus",
             objects=[SceneObject(id="sub_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps, color_role="primary")],
             events=[AnimationEvent(op="reveal", target_id="sub_card"), AnimationEvent(op="scale", target_id="sub_card", anchor_mark="steps", scale_factor=1.06)],
@@ -387,7 +387,7 @@ def _build_hook_and_visual_scenes(
         s2 = SceneV3(
             scene_id="s2_worked_demo",
             purpose="Verify equivalent fraction rule",
-            narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)}",
+            narration=f"The value stays fixed when we split equal parts. <bookmark mark='subdivide'/> Multiply numerator and denominator by {fc}. <bookmark mark='subdivided'/> {nm}/{dn} equals {eq['equivalent']}.",
             composition="centered_focus",
             objects=[SceneObject(id="ef_card", kind="concept_card", persist=False, label=f"Equivalent Rule: {nm}/{dn} = {eq['equivalent']}", steps_list=worked.steps, color_role="highlight")],
             events=[AnimationEvent(op="reveal", target_id="ef_card"), AnimationEvent(op="scale", target_id="ef_card", anchor_mark="steps", scale_factor=1.06)],
@@ -400,6 +400,9 @@ def _build_hook_and_visual_scenes(
         sub_a = [SweepKeyframe(param=1.0, u=0.0, label=f"{an}/{ad}"), SweepKeyframe(param=float(fa["lcd"] // ad), u=0.65, label=f"{an}/{ad} = {fa['eq_a']}"), SweepKeyframe(param=float(fa["lcd"] // ad), u=1.0, label=f"{fa['eq_a']}")]
         sub_b = [SweepKeyframe(param=1.0, u=0.0, label=f"{bn}/{bd}"), SweepKeyframe(param=float(fa["lcd"] // bd), u=0.65, label=f"{bn}/{bd} = {fa['eq_b']}"), SweepKeyframe(param=float(fa["lcd"] // bd), u=1.0, label=f"{fa['eq_b']}")]
         sum_n = int(fa["sum_unsimplified"].split("/")[0])
+        first_n = int(fa["eq_a"].split("/")[0])
+        add_n = sum_n - first_n
+        sum_kfs = [SweepKeyframe(param=float(n), u=(n-first_n)/max(1, add_n), label=f"Filled: {n}/{fa['lcd']}") for n in range(first_n, sum_n+1)]
         s1 = SceneV3(
             scene_id="s1_hook_visual",
             purpose=f"Subdivide {an}/{ad} and {bn}/{bd} to common denominator {fa['lcd']}",
@@ -418,38 +421,43 @@ def _build_hook_and_visual_scenes(
         s2 = SceneV3(
             scene_id="s2_worked_demo",
             purpose=f"Combine pieces to {fa['sum_simplified']}",
-            narration=f"Now every piece has the exact same size! <bookmark mark='steps'/> {' '.join(worked.steps)} Combined sum: {fa['sum_simplified']}.",
+            narration=f"Start with {fa['eq_a']}. Each piece is one of {fa['lcd']} equal parts. <bookmark mark='combine_parts'/> Add {add_n} more equal pieces. <bookmark mark='sum_ready'/> The filled amount is {fa['sum_unsimplified']}, which simplifies to {fa['sum_simplified']}.",
             composition="stacked_comparison",
             objects=[
-                SceneObject(id="fa_sum_bar", kind="fraction_bar", persist=False, numerator=sum_n, denominator=fa["lcd"], panel_slot="top", color_role="success", label=f"Combined: {fa['sum_unsimplified']} = {fa['sum_simplified']}"),
+                SceneObject(id="fa_sum_bar", kind="fraction_bar", persist=False, numerator=sum_n, denominator=fa["lcd"], sweep_mode="fill_count", sweep_keyframes=sum_kfs, panel_slot="top", color_role="success", label=f"Combined: {fa['sum_unsimplified']} = {fa['sum_simplified']}"),
                 SceneObject(id="fa_card", kind="concept_card", persist=False, panel_slot="bottom", label=f"{an}/{ad} + {bn}/{bd} = {fa['sum_simplified']}", steps_list=worked.steps, color_role="primary"),
             ],
-            events=[AnimationEvent(op="create", target_id="fa_sum_bar"), AnimationEvent(op="reveal", target_id="fa_card", anchor_mark="steps"), AnimationEvent(op="scale", target_id="fa_sum_bar", scale_factor=1.06)],
+            events=[AnimationEvent(op="create", target_id="fa_sum_bar"), AnimationEvent(op="animate_param", target_id="fa_sum_bar", param_range=[0.0, 1.0], anchor_mark="combine_parts", end_anchor_mark="sum_ready", expected_end_param=sum_n), AnimationEvent(op="reveal", target_id="fa_card", anchor_mark="sum_ready")],
         )
         return s1, s2
 
     if cap_id == "decimal_arithmetic":
         ah, bh = p["a_hundredths"], p["b_hundredths"]
         dc = exact_decimal_add(ah, bh)
+        if not 0 <= ah <= ah + bh <= 100:
+            raise ValueError("Hundredths grid addition currently represents at most one whole.")
+        counts = [ah] + list(range(ah+10, ah+bh, 10)) + ([ah+bh] if bh else [])
+        kfs = [SweepKeyframe(param=float(n), u=i/max(1,len(counts)-1),
+                             label=f"{n}/100 = {n/100:g}") for i,n in enumerate(counts)]
         s1 = SceneV3(
             scene_id="s1_hook_visual",
-            purpose=f"10x10 hundredths grid for {dc['a_dec']} + {dc['b_dec']}",
-            narration=f"Think of a 10 by 10 grid as 1 whole made of 100 hundredths. <bookmark mark='dec_grid'/> Shading {ah} plus {bh} squares fills {ah + bh} hundredths, or {dc['sum_dec']}!",
-            composition=comp_split,  # type: ignore[arg-type]
-            objects=[
-                SceneObject(id="dec_g1", kind="array_grid", persist=False, rows=10, cols=10, count=min(100, ah), panel_slot="left", color_role="primary", label=f"{dc['a_dec']} ({ah}/100)"),
-                SceneObject(id="dec_g2", kind="array_grid", persist=False, rows=10, cols=10, count=min(100, ah + bh), panel_slot="right", color_role="success", label=f"Sum = {dc['sum_dec']}"),
-            ],
-            events=[AnimationEvent(op="create", target_id="dec_g1"), AnimationEvent(op="create", target_id="dec_g2", anchor_mark="dec_grid"), AnimationEvent(op="scale", target_id="dec_g2", scale_factor=1.06)],
+            purpose=f"Hundredths grid addition: {dc['a_dec']} + {dc['b_dec']}",
+            narration=f"One whole has 100 hundredths. Begin with {ah} shaded cells. <bookmark mark='dec_grid'/> Add {bh} hundredths to the same grid. <bookmark mark='dec_total'/> Now {ah+bh} cells are shaded, or {dc['sum_dec']}.",
+            composition="centered_focus",
+            objects=[SceneObject(id="dec_g1", kind="array_grid", persist=False, rows=10, cols=10,
+                                 count=ah+bh, sweep_keyframes=kfs, color_role="primary", label="Hundredths grid")],
+            events=[AnimationEvent(op="create", target_id="dec_g1"),
+                    AnimationEvent(op="animate_param", target_id="dec_g1", param_range=[0.0, 1.0],
+                                   anchor_mark="dec_grid", end_anchor_mark="dec_total", expected_end_param=ah+bh)],
             claims=[claim],
         )
         s2 = SceneV3(
             scene_id="s2_worked_demo",
             purpose="Decimal addition steps",
-            narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)}",
+            narration=f"Both decimals use hundredths. Start with {dc['a_dec']}. <bookmark mark='dec_grid'/> Add {dc['b_dec']} as {bh} more hundredths. <bookmark mark='dec_total'/> The total is {dc['sum_dec']}; the decimal point stays in the same place.",
             composition="centered_focus",
             objects=[SceneObject(id="dec_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps, color_role="primary")],
-            events=[AnimationEvent(op="reveal", target_id="dec_card"), AnimationEvent(op="scale", target_id="dec_card", anchor_mark="steps", scale_factor=1.06)],
+            events=[AnimationEvent(op="reveal", target_id="dec_card")],
         )
         return s1, s2
 
@@ -470,7 +478,7 @@ def _build_hook_and_visual_scenes(
         s2 = SceneV3(
             scene_id="s2_worked_demo",
             purpose=f"Directed jump ({st}) + ({dl}) = {res}",
-            narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)} Following each signed unit jump from zero keeps the final sign exact.",
+            narration=f"Start at {st}. <bookmark mark='show_nl'/> Move {abs(dl)} units {'right' if dl >= 0 else 'left'}. <bookmark mark='reach_nl'/> Land on {res}. The direction tells us which way to add.",
             composition="centered_focus",
             objects=[SceneObject(id="int_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps, color_role="primary")],
             events=[AnimationEvent(op="reveal", target_id="int_card"), AnimationEvent(op="scale", target_id="int_card", anchor_mark="steps", scale_factor=1.06)],
@@ -726,7 +734,7 @@ def _build_hook_and_visual_scenes(
     s2 = SceneV3(
         scene_id="s2_worked_demo",
         purpose="Instantaneous slope evaluation",
-        narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)} Thus the tangent slope equals {worked.final_answer}.",
+        narration=f"The secant slope measures change in y divided by change in x. <bookmark mark='show_tan'/> Shrink h so Q gets closer to our fixed point. <bookmark mark='secant_near'/> The secant approaches the tangent. Its limit is {worked.final_answer}.",
         composition="centered_focus",
         objects=[SceneObject(id="c_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps + [f"Tangent slope = {worked.final_answer}"], color_role="primary")],
         events=[AnimationEvent(op="reveal", target_id="c_card"), AnimationEvent(op="scale", target_id="c_card", anchor_mark="steps", scale_factor=1.06)],
@@ -769,8 +777,12 @@ def _visual_worked_demo(hook: SceneV3, demo: SceneV3, scene_id: str) -> SceneV3:
     result = _namespace_example_scene(hook, scene_id)
     result.purpose = demo.purpose
     if any(event.end_anchor_mark for event in result.events):
-        # Retain the ordered spoken state contract; arbitrary replay narration can
-        # otherwise announce the result before the object reaches it.
+        # Prefer a different, deliberately authored explanation with every
+        # required bookmark. Otherwise preserve the original timing contract.
+        required = {mark for event in result.events for mark in (event.anchor_mark, event.end_anchor_mark) if mark}
+        present = set(re.findall(r"<bookmark\s+mark=[\x27\x22](\w+)[\x27\x22]\s*/>", demo.narration))
+        if required <= present:
+            result.narration = demo.narration
         return result
     # Replay the relevant mathematical state while explaining the actual solution.
     result.narration = demo.narration
