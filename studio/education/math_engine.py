@@ -11,6 +11,7 @@ import sympy as sp
 
 from studio.ai.expr import compile_expr
 from studio.education.safe_math import choice_key, numeric_value, parse_school_expression
+from studio.education.teaching_steps import linear_states
 
 
 class WorkedExample(BaseModel):
@@ -207,20 +208,13 @@ def exact_decimal_add(a_hundredths: int, b_hundredths: int) -> dict[str, Any]:
 
 
 def solve_linear_equation_steps(a: int, b: int, c: int, d: int) -> dict[str, Any]:
-    if a == c:
-        raise ValueError("Linear coefficient (a - c) must be nonzero for a unique solution.")
-    x_exact = Fraction(d - b, a - c)
-    rhs_const = d - b
-    lhs_coeff = a - c
-    lhs_str = f"{a}x + {b}" if b >= 0 else f"{a}x - {abs(b)}"
-    rhs_str = f"{c}x + {d}" if c != 0 else f"{d}"
-    mid_eq = f"{lhs_coeff}x + {b} = {d}" if c != 0 else f"{a}x + {b} = {d}"
-    steps = [f"Start with the balanced equation: {lhs_str} = {rhs_str}."]
-    if c != 0:
-        steps.append(f"Subtract {c}x from both sides: {mid_eq}.")
-    steps.append(f"Subtract {b} from both sides: {lhs_coeff}x = {rhs_const}.")
-    steps.append(f"Divide both sides by {lhs_coeff}: x = {x_exact}.")
-    return {"equation": f"{lhs_str} = {rhs_str}", "mid_lhs": f"{lhs_coeff}x", "mid_rhs": f"{rhs_const}", "solution": str(x_exact), "solution_float": float(x_exact), "steps": steps}
+    states = linear_states(a, b, c, d)
+    first, final = states[0], states[-1]
+    solution = final.solution
+    steps = [f"Start with the balanced equation: {first.lhs} = {first.rhs}."]
+    steps.extend(f"{state.instruction} This gives {state.lhs} = {state.rhs}." for state in states[1:])
+    return {"equation": f"{first.lhs} = {first.rhs}", "mid_lhs": f"{a-c}x", "mid_rhs": str(d-b),
+            "solution": str(solution), "solution_float": float(solution), "steps": steps}
 
 
 def solve_quadratic_steps(a: int, b: int, c: int) -> dict[str, Any]:
