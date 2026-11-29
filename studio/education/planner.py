@@ -89,6 +89,18 @@ def verify_narration_preserves_math(
 ) -> tuple[bool, list[str]]:
     """Programmatically verify AI narration preserves bookmarks, answers, and avoids raw dicts."""
     errs: list[str] = []
+
+    def signature(text: str) -> list[str]:
+        clean = re.sub(r"<bookmark\b[^>]*>", "", text).replace("−", "-")
+        return re.findall(
+            r"\d+(?:\.\d+)?|[+\-*/^=×÷%<>≤≥]|"
+            r"\b(?:add(?:s|ed|ing)?|subtract(?:s|ed|ing)?|multiply|multiplied|"
+            r"divide|divided|negative|positive|numerator|denominator|"
+            r"opposite|adjacent|hypotenuse|sine|cosine|tangent|sin|cos|tan|"
+            r"not|never|only)\b",
+            clean.lower(),
+        )
+
     for sc in original_scenes:
         cand = (narration_map.get(sc.scene_id) or "").strip()
         if not cand:
@@ -97,9 +109,10 @@ def verify_narration_preserves_math(
         if re.search(r"\[\s*\{|\{\s*['\"][a-zA-Z0-9_]+['\"]\s*:|TODO|placeholder", cand, re.IGNORECASE):
             errs.append(f"{sc.scene_id}: raw programming/placeholder syntax")
         req_marks = re.findall(r"<bookmark\b[^>]*>", sc.narration)
-        for mk in req_marks:
-            if mk not in cand:
-                errs.append(f"{sc.scene_id}: missing bookmark {mk}")
+        if re.findall(r"<bookmark\b[^>]*>", cand) != req_marks:
+            errs.append(f"{sc.scene_id}: bookmark order or occurrence changed")
+        if signature(cand) != signature(sc.narration):
+            errs.append(f"{sc.scene_id}: numerical or mathematical token sequence changed")
         if sc.scene_id.startswith("s4_answer") and question.correct_answer not in cand:
             errs.append(f"{sc.scene_id}: missing verified answer {question.correct_answer}")
     return len(errs) == 0, errs
@@ -199,31 +212,37 @@ def _build_hook_and_visual_scenes(
         s1 = SceneV3(
             scene_id="s1_hook_visual",
             purpose=f"Concrete block groups for {a} + {b}",
-            narration=f"Let us add {a} blue blocks and {b} green blocks. <bookmark mark='add_b'/> Watch how both groups sit side by side before we combine them.",
+                narration=(
+                    f"Let us count carefully together: first count {a} blue blocks on the left, one by one. "
+                    f"<bookmark mark='add_b'/> Now count the {b} green blocks on the right. Notice each block stands for one unit. How many blocks will we have altogether when we put both groups together?"
+                ),
             composition=comp_split,  # type: ignore[arg-type]
             objects=[
                 SceneObject(id="grp_a", kind="counting_group", persist=False, count=a, group_size=5, text="icon=block", panel_slot="left", color_role="primary", label=f"{a} blue blocks"),
                 SceneObject(id="grp_b", kind="counting_group", persist=False, count=b, group_size=5, text="icon=block", panel_slot="right", color_role="success", label=f"{b} green blocks"),
             ],
             events=[
-                AnimationEvent(t=0.15, op="create", target_id="grp_a"),
-                AnimationEvent(t=0.75, op="create", target_id="grp_b", bookmark="add_b"),
-                AnimationEvent(t=1.3, op="scale", target_id="grp_b", scale_factor=1.08),
+                AnimationEvent(op="create", target_id="grp_a"),
+                AnimationEvent(op="create", target_id="grp_b", anchor_mark="add_b"),
+                AnimationEvent(op="scale", target_id="grp_b", scale_factor=1.08),
             ],
             claims=[claim],
         )
         s2 = SceneV3(
             scene_id="s2_worked_demo",
             purpose=f"Combine blocks and count to {tot}",
-            narration=f"Now combine all blocks and count along our number line! <bookmark mark='combine'/> Start at {a}, count {b} steps forward, and we reach {a} + {b} = {tot}.",
+            narration=(
+                f"Now let us join all the blocks into one big group and hop along our number line! "
+                f"<bookmark mark='combine'/> Begin at {a}, count forward {b} careful steps, and we land right on {a} + {b} = {tot}."
+            ),
             composition=comp_split,  # type: ignore[arg-type]
             objects=[
                 SceneObject(id="grp_sum", kind="counting_group", persist=False, count=tot, group_size=5, text="icon=block", panel_slot="left", color_role="success", label=f"{a} + {b} = {tot}", sweep_keyframes=count_kfs),
                 SceneObject(id="nl_sum", kind="number_line", persist=False, x_range=[0.0, float(max(10, tot + 2))], panel_slot="right", color_role="primary", label=f"Jump +{b} to {tot}", sweep_keyframes=hop_kfs),
             ],
             events=[
-                AnimationEvent(t=0.15, op="animate_param", target_id="grp_sum", param_range=[0.0, 1.0]),
-                AnimationEvent(t=0.5, op="animate_param", target_id="nl_sum", param_range=[0.0, 1.0], bookmark="combine"),
+                AnimationEvent(op="animate_param", target_id="grp_sum", param_range=[0.0, 1.0], anchor_mark="combine"),
+                AnimationEvent(op="animate_param", target_id="nl_sum", param_range=[0.0, 1.0], anchor_mark="combine"),
             ],
         )
         return s1, s2
@@ -243,8 +262,8 @@ def _build_hook_and_visual_scenes(
                 SceneObject(id="sub_nl", kind="number_line", persist=False, x_range=[0.0, float(max(12, tot + 2))], panel_slot="right", color_role="secondary", label=f"Step back {ta}", sweep_keyframes=hop_kfs),
             ],
             events=[
-                AnimationEvent(t=0.15, op="animate_param", target_id="sub_grp", param_range=[0.0, 1.0]),
-                AnimationEvent(t=0.65, op="animate_param", target_id="sub_nl", param_range=[0.0, 1.0], bookmark="sub_step"),
+                AnimationEvent(op="animate_param", target_id="sub_grp", param_range=[0.0, 1.0], anchor_mark="sub_step"),
+                AnimationEvent(op="animate_param", target_id="sub_nl", param_range=[0.0, 1.0], anchor_mark="sub_step"),
             ],
             claims=[claim],
         )
@@ -254,7 +273,7 @@ def _build_hook_and_visual_scenes(
             narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)}",
             composition="centered_focus",
             objects=[SceneObject(id="sub_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps, color_role="primary")],
-            events=[AnimationEvent(t=0.15, op="reveal", target_id="sub_card"), AnimationEvent(t=1.0, op="scale", target_id="sub_card", bookmark="steps", scale_factor=1.06)],
+            events=[AnimationEvent(op="reveal", target_id="sub_card"), AnimationEvent(op="scale", target_id="sub_card", anchor_mark="steps", scale_factor=1.06)],
         )
         return s1, s2
 
@@ -270,7 +289,7 @@ def _build_hook_and_visual_scenes(
                 SceneObject(id="pv_tens", kind="array_grid", persist=False, rows=pv["tens"], cols=10, count=pv["tens"] * 10, panel_slot="left", color_role="primary", label=f"{pv['tens']} Tens = {pv['tens']*10}"),
                 SceneObject(id="pv_ones", kind="counting_group", persist=False, count=pv["ones"], group_size=5, text="icon=block", panel_slot="right", color_role="secondary", label=f"{pv['ones']} Ones = {pv['ones']}"),
             ],
-            events=[AnimationEvent(t=0.15, op="create", target_id="pv_tens"), AnimationEvent(t=0.7, op="create", target_id="pv_ones", bookmark="show_pv"), AnimationEvent(t=1.2, op="scale", target_id="pv_tens", scale_factor=1.06)],
+            events=[AnimationEvent(op="create", target_id="pv_tens"), AnimationEvent(op="create", target_id="pv_ones", anchor_mark="show_pv"), AnimationEvent(op="scale", target_id="pv_tens", scale_factor=1.06)],
             claims=[claim],
         )
         s2 = SceneV3(
@@ -279,7 +298,7 @@ def _build_hook_and_visual_scenes(
             narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)}",
             composition="centered_focus",
             objects=[SceneObject(id="pv_card", kind="concept_card", persist=False, label=f"Place Value of {n}", steps_list=worked.steps, color_role="primary")],
-            events=[AnimationEvent(t=0.15, op="reveal", target_id="pv_card"), AnimationEvent(t=1.0, op="scale", target_id="pv_card", bookmark="steps", scale_factor=1.06)],
+            events=[AnimationEvent(op="reveal", target_id="pv_card"), AnimationEvent(op="scale", target_id="pv_card", anchor_mark="steps", scale_factor=1.06)],
         )
         return s1, s2
 
@@ -303,7 +322,7 @@ def _build_hook_and_visual_scenes(
             narration=f"Look at this {rows} by {cols} rectangular array. <bookmark mark='show_arr'/> Every row has the exact same number of unit squares, making counting fast and exact.",
             composition="centered_focus",
             objects=[SceneObject(id="arr_main", kind="array_grid", persist=False, rows=rows, cols=cols, count=rows * cols, color_role="primary", label=lbl_arr)],
-            events=[AnimationEvent(t=0.15, op="create", target_id="arr_main"), AnimationEvent(t=1.0, op="scale", target_id="arr_main", bookmark="show_arr", scale_factor=1.08)],
+            events=[AnimationEvent(op="create", target_id="arr_main"), AnimationEvent(op="scale", target_id="arr_main", anchor_mark="show_arr", scale_factor=1.08)],
             claims=[claim],
         )
         s2_claims: list[StructuredClaim] = []
@@ -323,7 +342,7 @@ def _build_hook_and_visual_scenes(
                 SceneObject(id="arr_side", kind="array_grid", persist=False, rows=rows, cols=cols, count=rows * cols, panel_slot="left", color_role="secondary", label=lbl_arr),
                 SceneObject(id="arr_card", kind="concept_card", persist=False, panel_slot="right", label=worked.problem, steps_list=worked.steps + [f"Answer: {worked.final_answer}"], color_role="primary"),
             ] + ([] if cap_id != "area_perimeter" else []),
-            events=[AnimationEvent(t=0.15, op="create", target_id="arr_side"), AnimationEvent(t=0.75, op="reveal", target_id="arr_card", bookmark="steps")],
+            events=[AnimationEvent(op="create", target_id="arr_side"), AnimationEvent(op="reveal", target_id="arr_card", anchor_mark="steps")],
             claims=s2_claims,
         )
         if cap_id == "area_perimeter":
@@ -333,7 +352,7 @@ def _build_hook_and_visual_scenes(
                 SceneObject(id="arr_poly_chk", kind="polygon", persist=False, vertices=[[0.0, 0.0], [float(cols), 0.0], [float(cols), float(rows)], [0.0, float(rows)]], axes_id="arr_ax_chk", color_role="primary", label=lbl_arr),
                 SceneObject(id="arr_card", kind="concept_card", persist=False, panel_slot="right", label=worked.problem, steps_list=worked.steps + [f"Answer: {worked.final_answer}"], color_role="primary"),
             ]
-            s2.events = [AnimationEvent(t=0.15, op="create", target_id="arr_ax_chk"), AnimationEvent(t=0.4, op="draw", target_id="arr_poly_chk"), AnimationEvent(t=0.75, op="reveal", target_id="arr_card", bookmark="steps")]
+            s2.events = [AnimationEvent(op="create", target_id="arr_ax_chk"), AnimationEvent(op="draw", target_id="arr_poly_chk"), AnimationEvent(op="reveal", target_id="arr_card", anchor_mark="steps")]
         return s1, s2
 
     if cap_id == "equivalent_fractions":
@@ -354,8 +373,8 @@ def _build_hook_and_visual_scenes(
                 SceneObject(id="ef_circ", kind="fraction_circle", persist=False, numerator=nm, denominator=dn, subdivisions=1, panel_slot="right", color_role="secondary", label=f"{nm}/{dn}", sweep_keyframes=sub_kfs),
             ],
             events=[
-                AnimationEvent(t=0.15, op="animate_param", target_id="ef_bar", param_range=[0.0, 1.0]),
-                AnimationEvent(t=0.45, op="animate_param", target_id="ef_circ", param_range=[0.0, 1.0], bookmark="subdivide"),
+                AnimationEvent(op="animate_param", target_id="ef_bar", param_range=[0.0, 1.0], anchor_mark="subdivide"),
+                AnimationEvent(op="animate_param", target_id="ef_circ", param_range=[0.0, 1.0], anchor_mark="subdivide"),
             ],
             claims=[claim],
         )
@@ -365,7 +384,7 @@ def _build_hook_and_visual_scenes(
             narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)}",
             composition="centered_focus",
             objects=[SceneObject(id="ef_card", kind="concept_card", persist=False, label=f"Equivalent Rule: {nm}/{dn} = {eq['equivalent']}", steps_list=worked.steps, color_role="highlight")],
-            events=[AnimationEvent(t=0.15, op="reveal", target_id="ef_card"), AnimationEvent(t=1.0, op="scale", target_id="ef_card", bookmark="steps", scale_factor=1.06)],
+            events=[AnimationEvent(op="reveal", target_id="ef_card"), AnimationEvent(op="scale", target_id="ef_card", anchor_mark="steps", scale_factor=1.06)],
         )
         return s1, s2
 
@@ -385,8 +404,8 @@ def _build_hook_and_visual_scenes(
                 SceneObject(id="fa_2", kind="fraction_bar", persist=False, numerator=bn, denominator=bd, subdivisions=1, panel_slot="right", color_role="secondary", label=f"{bn}/{bd}", sweep_keyframes=sub_b),
             ],
             events=[
-                AnimationEvent(t=0.15, op="animate_param", target_id="fa_1", param_range=[0.0, 1.0]),
-                AnimationEvent(t=0.45, op="animate_param", target_id="fa_2", param_range=[0.0, 1.0], bookmark="subdivide"),
+                AnimationEvent(op="animate_param", target_id="fa_1", param_range=[0.0, 1.0], anchor_mark="subdivide"),
+                AnimationEvent(op="animate_param", target_id="fa_2", param_range=[0.0, 1.0], anchor_mark="subdivide"),
             ],
             claims=[claim],
         )
@@ -399,7 +418,7 @@ def _build_hook_and_visual_scenes(
                 SceneObject(id="fa_sum_bar", kind="fraction_bar", persist=False, numerator=sum_n, denominator=fa["lcd"], panel_slot="top", color_role="success", label=f"Combined: {fa['sum_unsimplified']} = {fa['sum_simplified']}"),
                 SceneObject(id="fa_card", kind="concept_card", persist=False, panel_slot="bottom", label=f"{an}/{ad} + {bn}/{bd} = {fa['sum_simplified']}", steps_list=worked.steps, color_role="primary"),
             ],
-            events=[AnimationEvent(t=0.15, op="create", target_id="fa_sum_bar"), AnimationEvent(t=0.75, op="reveal", target_id="fa_card", bookmark="steps"), AnimationEvent(t=1.2, op="scale", target_id="fa_sum_bar", scale_factor=1.06)],
+            events=[AnimationEvent(op="create", target_id="fa_sum_bar"), AnimationEvent(op="reveal", target_id="fa_card", anchor_mark="steps"), AnimationEvent(op="scale", target_id="fa_sum_bar", scale_factor=1.06)],
         )
         return s1, s2
 
@@ -415,7 +434,7 @@ def _build_hook_and_visual_scenes(
                 SceneObject(id="dec_g1", kind="array_grid", persist=False, rows=10, cols=10, count=min(100, ah), panel_slot="left", color_role="primary", label=f"{dc['a_dec']} ({ah}/100)"),
                 SceneObject(id="dec_g2", kind="array_grid", persist=False, rows=10, cols=10, count=min(100, ah + bh), panel_slot="right", color_role="success", label=f"Sum = {dc['sum_dec']}"),
             ],
-            events=[AnimationEvent(t=0.15, op="create", target_id="dec_g1"), AnimationEvent(t=0.65, op="create", target_id="dec_g2", bookmark="dec_grid"), AnimationEvent(t=1.2, op="scale", target_id="dec_g2", scale_factor=1.06)],
+            events=[AnimationEvent(op="create", target_id="dec_g1"), AnimationEvent(op="create", target_id="dec_g2", anchor_mark="dec_grid"), AnimationEvent(op="scale", target_id="dec_g2", scale_factor=1.06)],
             claims=[claim],
         )
         s2 = SceneV3(
@@ -424,7 +443,7 @@ def _build_hook_and_visual_scenes(
             narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)}",
             composition="centered_focus",
             objects=[SceneObject(id="dec_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps, color_role="primary")],
-            events=[AnimationEvent(t=0.15, op="reveal", target_id="dec_card"), AnimationEvent(t=1.0, op="scale", target_id="dec_card", bookmark="steps", scale_factor=1.06)],
+            events=[AnimationEvent(op="reveal", target_id="dec_card"), AnimationEvent(op="scale", target_id="dec_card", anchor_mark="steps", scale_factor=1.06)],
         )
         return s1, s2
 
@@ -439,7 +458,7 @@ def _build_hook_and_visual_scenes(
             narration=f"Start at {st} on our number line. <bookmark mark='show_nl'/> Step {abs(dl)} units to the {'right' if dl >= 0 else 'left'} to land on {res}.",
             composition="centered_focus",
             objects=[SceneObject(id="int_nl", kind="number_line", persist=False, x_range=[-10.0, 10.0], color_role="secondary", label=f"Start {st}, move {dl:+d} -> {res}", sweep_keyframes=hop_kfs)],
-            events=[AnimationEvent(t=0.15, op="animate_param", target_id="int_nl", param_range=[0.0, 1.0], bookmark="show_nl")],
+            events=[AnimationEvent(op="animate_param", target_id="int_nl", param_range=[0.0, 1.0], anchor_mark="show_nl")],
             claims=[claim],
         )
         s2 = SceneV3(
@@ -448,7 +467,7 @@ def _build_hook_and_visual_scenes(
             narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)}",
             composition="centered_focus",
             objects=[SceneObject(id="int_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps, color_role="primary")],
-            events=[AnimationEvent(t=0.15, op="reveal", target_id="int_card"), AnimationEvent(t=1.0, op="scale", target_id="int_card", bookmark="steps", scale_factor=1.06)],
+            events=[AnimationEvent(op="reveal", target_id="int_card"), AnimationEvent(op="scale", target_id="int_card", anchor_mark="steps", scale_factor=1.06)],
         )
         return s1, s2
 
@@ -478,7 +497,7 @@ def _build_hook_and_visual_scenes(
             narration=nar1,
             composition=comp_split,  # type: ignore[arg-type]
             objects=[obj_l, obj_r],
-            events=[AnimationEvent(t=0.15, op="create", target_id=obj_l.id), AnimationEvent(t=0.65, op="reveal", target_id=obj_r.id, bookmark="show_ratio"), AnimationEvent(t=1.2, op="scale", target_id=obj_l.id, scale_factor=1.06)],
+            events=[AnimationEvent(op="create", target_id=obj_l.id), AnimationEvent(op="reveal", target_id=obj_r.id, anchor_mark="show_ratio"), AnimationEvent(op="scale", target_id=obj_l.id, scale_factor=1.06)],
             claims=[claim],
         )
         s2 = SceneV3(
@@ -487,7 +506,7 @@ def _build_hook_and_visual_scenes(
             narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)} Verified result: {worked.final_answer}.",
             composition="centered_focus",
             objects=[SceneObject(id="rp_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps + [f"Answer: {worked.final_answer}"], color_role="primary")],
-            events=[AnimationEvent(t=0.15, op="reveal", target_id="rp_card"), AnimationEvent(t=1.0, op="scale", target_id="rp_card", bookmark="steps", scale_factor=1.06)],
+            events=[AnimationEvent(op="reveal", target_id="rp_card"), AnimationEvent(op="scale", target_id="rp_card", anchor_mark="steps", scale_factor=1.06)],
         )
         return s1, s2
 
@@ -503,7 +522,7 @@ def _build_hook_and_visual_scenes(
                 SceneObject(id="eq_bal_before", kind="equation_balance", persist=False, lhs_text=f"{a}x + {b}", rhs_text=f"{c}x + {d}" if c else f"{d}", panel_slot="left", color_role="primary", label="Start"),
                 SceneObject(id="eq_bal_after", kind="equation_balance", persist=False, lhs_text=lin["mid_lhs"], rhs_text=lin["mid_rhs"], panel_slot="right", color_role="success", label="Same operation both sides"),
             ],
-            events=[AnimationEvent(t=0.15, op="create", target_id="eq_bal_before"), AnimationEvent(t=0.7, op="create", target_id="eq_bal_after", bookmark="bal_op"), AnimationEvent(t=1.2, op="scale", target_id="eq_bal_after", scale_factor=1.06)],
+            events=[AnimationEvent(op="create", target_id="eq_bal_before"), AnimationEvent(op="create", target_id="eq_bal_after", anchor_mark="bal_op"), AnimationEvent(op="scale", target_id="eq_bal_after", scale_factor=1.06)],
             claims=[claim],
         )
         s2 = SceneV3(
@@ -512,7 +531,7 @@ def _build_hook_and_visual_scenes(
             narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)} Checking confirms equality.",
             composition="centered_focus",
             objects=[SceneObject(id="lin_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps + [f"Answer: x = {lin['solution']}"], color_role="primary")],
-            events=[AnimationEvent(t=0.15, op="reveal", target_id="lin_card"), AnimationEvent(t=1.0, op="scale", target_id="lin_card", bookmark="steps", scale_factor=1.06)],
+            events=[AnimationEvent(op="reveal", target_id="lin_card"), AnimationEvent(op="scale", target_id="lin_card", anchor_mark="steps", scale_factor=1.06)],
         )
         return s1, s2
 
@@ -529,7 +548,7 @@ def _build_hook_and_visual_scenes(
                 SceneObject(id="co_line", kind="line", persist=False, coords=[float(x1), float(y1)], end_coords=[float(x2), float(y2)], axes_id="co_ax", color_role="primary", label=f"Slope = {sl_r['slope']}"),
                 SceneObject(id="co_info", kind="concept_card", persist=False, panel_slot="right", label="Rise over Run", steps_list=sl_r["steps"], color_role="highlight"),
             ],
-            events=[AnimationEvent(t=0.15, op="create", target_id="co_ax"), AnimationEvent(t=0.5, op="draw", target_id="co_line", bookmark="draw_sl"), AnimationEvent(t=0.9, op="reveal", target_id="co_info")],
+            events=[AnimationEvent(op="create", target_id="co_ax"), AnimationEvent(op="draw", target_id="co_line", anchor_mark="draw_sl"), AnimationEvent(op="reveal", target_id="co_info"), AnimationEvent(op="scale", target_id="co_info", scale_factor=1.05)],
             claims=[claim],
         )
         s2 = SceneV3(
@@ -538,7 +557,7 @@ def _build_hook_and_visual_scenes(
             narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)}",
             composition="centered_focus",
             objects=[SceneObject(id="co_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps, color_role="primary")],
-            events=[AnimationEvent(t=0.15, op="reveal", target_id="co_card"), AnimationEvent(t=1.0, op="scale", target_id="co_card", bookmark="steps", scale_factor=1.06)],
+            events=[AnimationEvent(op="reveal", target_id="co_card"), AnimationEvent(op="scale", target_id="co_card", anchor_mark="steps", scale_factor=1.06)],
         )
         return s1, s2
 
@@ -559,7 +578,7 @@ def _build_hook_and_visual_scenes(
                 SceneObject(id="q_pt", kind="point", persist=False, coords=[r0, 0.0], axes_id="q_ax", color_role="highlight", label=f"Root x = {q['roots'][0]}"),
                 SceneObject(id="q_info", kind="concept_card", persist=False, panel_slot="right", label="Parabola Features", steps_list=[f"Vertex: ({vx:g}, {vy:g})", f"Discriminant: {q['discriminant']}", f"Roots: {', '.join(q['roots'])}"], color_role="primary"),
             ],
-            events=[AnimationEvent(t=0.15, op="create", target_id="q_ax"), AnimationEvent(t=0.45, op="draw", target_id="q_curve"), AnimationEvent(t=0.9, op="reveal", target_id="q_info", bookmark="show_roots"), AnimationEvent(t=1.2, op="scale", target_id="q_curve", scale_factor=1.06)],
+            events=[AnimationEvent(op="create", target_id="q_ax"), AnimationEvent(op="draw", target_id="q_curve"), AnimationEvent(op="reveal", target_id="q_info", anchor_mark="show_roots"), AnimationEvent(op="scale", target_id="q_curve", scale_factor=1.06)],
             claims=[claim],
         )
         s2 = SceneV3(
@@ -568,7 +587,7 @@ def _build_hook_and_visual_scenes(
             narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)}",
             composition="centered_focus",
             objects=[SceneObject(id="q_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps + [f"Answer: {worked.final_answer}"], color_role="primary")],
-            events=[AnimationEvent(t=0.15, op="reveal", target_id="q_card"), AnimationEvent(t=1.0, op="scale", target_id="q_card", bookmark="steps", scale_factor=1.06)],
+            events=[AnimationEvent(op="reveal", target_id="q_card"), AnimationEvent(op="scale", target_id="q_card", anchor_mark="steps", scale_factor=1.06)],
         )
         return s1, s2
 
@@ -580,26 +599,27 @@ def _build_hook_and_visual_scenes(
         s1 = SceneV3(
             scene_id="s1_hook_visual",
             purpose=f"Right triangle opp={opp:g}, adj={adj:g}, hyp={tr['hyp_display']}",
-            narration=f"Draw a right triangle with adjacent base {adj:g}, vertical opposite side {opp:g}, and hypotenuse {tr['hyp_display']}. <bookmark mark='show_tri'/> Because scaled similar triangles keep identical proportions at angle theta, sine, cosine, and tangent depend ONLY on theta!",
+            narration=f"Draw a right triangle: base {adj:g}, height {opp:g}, hypotenuse {tr['hyp_display']}. <bookmark mark='show_tri'/> The inner half-size triangle shares angle theta, keeping sine, cosine, and tangent identical.",
             composition=comp_split,  # type: ignore[arg-type]
             objects=[
                 SceneObject(id="tr_ax", kind="axes", persist=False, equal_aspect=True, x_range=[-0.8, adj + 1.8], y_range=[-0.8, opp + 1.8], x_label=f"Adjacent = {adj:g}", y_label=f"Opposite = {opp:g}", panel_slot="left", color_role="secondary"),
                 SceneObject(id="tr_poly", kind="polygon", persist=False, vertices=[[0.0, 0.0], [adj, 0.0], [adj, opp]], axes_id="tr_ax", color_role="primary", label=f"Right Triangle ({opp:g}-{adj:g}-{tr['hyp_display']})"),
                 SceneObject(id="tr_right_sq", kind="polygon", persist=False, vertices=[[adj - sq, 0.0], [adj, 0.0], [adj, sq], [adj - sq, sq]], axes_id="tr_ax", color_role="secondary", label="90 deg"),
-                SceneObject(id="tr_theta_arc", kind="circle", persist=False, coords=[0.0, 0.0], radius=arc_rad, axes_id="tr_ax", color_role="highlight", label="theta"),
+                SceneObject(id="tr_theta_arc", kind="parametric_curve", persist=False, expr=f"{arc_rad}*cos(t);{arc_rad}*sin(t)", t_range=[0.0, math.atan2(opp, adj)], axes_id="tr_ax", color_role="highlight", label="theta"),
+                SceneObject(id="tr_similar_leg", kind="line", persist=False, coords=[adj / 2.0, 0.0], end_coords=[adj / 2.0, opp / 2.0], axes_id="tr_ax", color_role="secondary", label="Half-size similar triangle"),
                 SceneObject(id="tr_hyp_line", kind="line", persist=False, coords=[0.0, 0.0], end_coords=[adj, opp], axes_id="tr_ax", color_role="highlight", label=f"Hypotenuse = {tr['hyp_display']}"),
-                SceneObject(id="tr_ratios", kind="concept_card", persist=False, panel_slot="right", label=f"Ratios ({opp:g}, {adj:g}, {tr['hyp_display']})", steps_list=[f"sin(theta) = {tr['sin_frac']}", f"cos(theta) = {tr['cos_frac']}", f"tan(theta) = {tr['tan_frac']}", "Same ratios for 2x scaled triangle!"], color_role="highlight"),
+                SceneObject(id="tr_ratios", kind="concept_card", persist=False, panel_slot="right", label=f"Ratios ({opp:g}, {adj:g}, {tr['hyp_display']})", steps_list=[f"sin(theta) = {tr['sin_frac']}", f"cos(theta) = {tr['cos_frac']}", f"tan(theta) = {tr['tan_frac']}", "Same ratios for the half-size triangle."], color_role="highlight"),
             ],
-            events=[AnimationEvent(t=0.15, op="create", target_id="tr_ax"), AnimationEvent(t=0.45, op="draw", target_id="tr_poly"), AnimationEvent(t=0.75, op="draw", target_id="tr_hyp_line", bookmark="show_tri"), AnimationEvent(t=1.0, op="reveal", target_id="tr_ratios")],
+            events=[AnimationEvent(op="create", target_id="tr_ax"), AnimationEvent(op="draw", target_id="tr_poly"), AnimationEvent(op="draw", target_id="tr_hyp_line"), AnimationEvent(op="draw", target_id="tr_similar_leg", anchor_mark="show_tri"), AnimationEvent(op="reveal", target_id="tr_ratios"), AnimationEvent(op="scale", target_id="tr_ratios", scale_factor=1.05)],
             claims=[claim],
         )
         s2 = SceneV3(
             scene_id="s2_worked_demo",
             purpose="Worked trigonometry calculation",
-            narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)} Therefore sin(theta) equals {worked.final_answer}.",
+            narration=f"<bookmark mark='steps'/> With opposite {opp:g} and adjacent {adj:g}, Pythagoras gives hypotenuse {tr['hyp_display']}. So sin(theta) = {worked.final_answer}.",
             composition="centered_focus",
             objects=[SceneObject(id="tr_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps + [f"sin(theta) = {worked.final_answer}"], color_role="primary")],
-            events=[AnimationEvent(t=0.15, op="reveal", target_id="tr_card"), AnimationEvent(t=1.0, op="scale", target_id="tr_card", bookmark="steps", scale_factor=1.06)],
+            events=[AnimationEvent(op="reveal", target_id="tr_card"), AnimationEvent(op="scale", target_id="tr_card", anchor_mark="steps", scale_factor=1.06)],
         )
         return s1, s2
 
@@ -620,7 +640,7 @@ def _build_hook_and_visual_scenes(
                 SceneObject(id="int_curve", kind="function_plot", persist=False, expr=ex_py, axes_id="int_ax", color_role="primary", label=f"y = {ex_s}"),
                 SceneObject(id="int_info", kind="concept_card", persist=False, panel_slot="right", label="Riemann Sums -> Integral", steps_list=[f"4 slices -> {integ['riemann_n4']:g}", f"8 slices -> {integ['riemann_n8']:g}", f"Exact Integral -> {integ['area_exact']:g}"], color_role="highlight"),
             ],
-            events=[AnimationEvent(t=0.15, op="create", target_id="int_ax"), AnimationEvent(t=0.5, op="draw", target_id="int_curve", bookmark="show_int"), AnimationEvent(t=0.9, op="reveal", target_id="int_info")],
+            events=[AnimationEvent(op="create", target_id="int_ax"), AnimationEvent(op="draw", target_id="int_curve", anchor_mark="show_int"), AnimationEvent(op="reveal", target_id="int_info"), AnimationEvent(op="scale", target_id="int_info", scale_factor=1.05)],
             claims=[claim],
         )
         s2 = SceneV3(
@@ -629,7 +649,7 @@ def _build_hook_and_visual_scenes(
             narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)}",
             composition="centered_focus",
             objects=[SceneObject(id="int_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps, color_role="primary")],
-            events=[AnimationEvent(t=0.15, op="reveal", target_id="int_card"), AnimationEvent(t=1.0, op="scale", target_id="int_card", bookmark="steps", scale_factor=1.06)],
+            events=[AnimationEvent(op="reveal", target_id="int_card"), AnimationEvent(op="scale", target_id="int_card", anchor_mark="steps", scale_factor=1.06)],
         )
         return s1, s2
 
@@ -637,7 +657,7 @@ def _build_hook_and_visual_scenes(
     expr_raw = str(p.get("expr", "x^2"))
     expr_s = expr_raw.replace("^", "**")
     x0 = float(p.get("x0", 1.0))
-    calc = calculus_secant_to_tangent(expr_raw, x0, h_values=[1.5, 0.9, 0.45, 0.15, 0.02])
+    calc = calculus_secant_to_tangent(expr_raw, x0)
     y0 = calc["y0"]
     tan_m = calc["exact_slope"]
     secs = calc["secants"]
@@ -663,7 +683,7 @@ def _build_hook_and_visual_scenes(
     s1 = SceneV3(
         scene_id="s1_hook_visual",
         purpose=f"Animated secant convergence for {expr_raw} at x={x0:g}",
-        narration=f"On y = {expr_raw}, watch the moving dot Q slide toward x = {x0:g}. <bookmark mark='show_tan'/> As step h shrinks, the secant chord visibly rotates right onto the tangent line with slope {tan_m:g}!",
+        narration=f"On y = {expr_raw}, <bookmark mark='show_tan'/> watch the moving dot Q slide toward x = {x0:g}. As step h shrinks, the secant chord approaches the tangent line with slope {tan_m:g}.",
         composition=comp_split,  # type: ignore[arg-type]
         objects=[
             SceneObject(id="c_ax", kind="axes", persist=False, x_range=[round(min_x, 2), round(max_x, 2)], y_range=[round(min(-1.0, tan_ya - 0.5), 2), round(max_y, 2)], x_label="x", y_label="f(x)", panel_slot="left", color_role="secondary"),
@@ -674,12 +694,12 @@ def _build_hook_and_visual_scenes(
             SceneObject(id="c_info", kind="concept_card", persist=False, panel_slot="right", label=f"Convergence at x = {x0:g}", steps_list=[f"h={it['h']:g} -> slope {it['secant_slope']:g}" for it in secs[:3]] + [f"Limit h -> 0: f'({x0:g}) = {tan_m:g}"], color_role="highlight"),
         ],
         events=[
-            AnimationEvent(t=0.15, op="create", target_id="c_ax"),
-            AnimationEvent(t=0.45, op="draw", target_id="c_curve"),
-            AnimationEvent(t=0.75, op="animate_param", target_id="c_secant", param_range=[0.0, 1.0]),
-            AnimationEvent(t=0.75, op="animate_param", target_id="c_secant_pt", param_range=[0.0, 1.0]),
-            AnimationEvent(t=1.2, op="draw", target_id="c_tan", bookmark="show_tan"),
-            AnimationEvent(t=1.35, op="reveal", target_id="c_info"),
+            AnimationEvent(op="create", target_id="c_ax"),
+            AnimationEvent(op="draw", target_id="c_curve"),
+            AnimationEvent(op="animate_param", target_id="c_secant", param_range=[0.0, 1.0], anchor_mark="show_tan"),
+            AnimationEvent(op="animate_param", target_id="c_secant_pt", param_range=[0.0, 1.0], anchor_mark="show_tan"),
+            AnimationEvent(op="draw", target_id="c_tan", anchor_mark="show_tan"),
+            AnimationEvent(op="reveal", target_id="c_info"),
         ],
         claims=[claim],
     )
@@ -689,9 +709,53 @@ def _build_hook_and_visual_scenes(
         narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)} Thus the tangent slope equals {worked.final_answer}.",
         composition="centered_focus",
         objects=[SceneObject(id="c_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps + [f"Tangent slope = {worked.final_answer}"], color_role="primary")],
-        events=[AnimationEvent(t=0.15, op="reveal", target_id="c_card"), AnimationEvent(t=1.0, op="scale", target_id="c_card", bookmark="steps", scale_factor=1.06)],
+        events=[AnimationEvent(op="reveal", target_id="c_card"), AnimationEvent(op="scale", target_id="c_card", anchor_mark="steps", scale_factor=1.06)],
     )
     return s1, s2
+
+
+def _namespace_example_scene(scene: SceneV3, scene_id: str) -> SceneV3:
+    """Copy an independent example and rebind its local object references."""
+    result = scene.model_copy(deep=True)
+    result.scene_id = scene_id
+    ids = {obj.id: f"{scene_id}__{obj.id}" for obj in result.objects}
+    for obj in result.objects:
+        obj.id = ids[obj.id]
+        if obj.axes_id:
+            obj.axes_id = ids.get(obj.axes_id, obj.axes_id)
+    for event in result.events:
+        event.target_id = ids.get(event.target_id, event.target_id)
+        if event.source_id:
+            event.source_id = ids.get(event.source_id, event.source_id)
+    for claim in result.claims:
+        claim.object_ids = [ids.get(oid, oid) for oid in claim.object_ids]
+        if claim.container_id:
+            claim.container_id = ids.get(claim.container_id, claim.container_id)
+    for entry in result.claim_ledger:
+        entry.object_ids = [ids.get(oid, oid) for oid in entry.object_ids]
+    for construction in result.constructions:
+        construction.output_ids = [ids.get(oid, oid) for oid in construction.output_ids]
+        if construction.source_id:
+            construction.source_id = ids.get(construction.source_id, construction.source_id)
+        if construction.params.axes_id:
+            construction.params.axes_id = ids.get(construction.params.axes_id, construction.params.axes_id)
+    return result
+
+
+def _visual_worked_demo(hook: SceneV3, demo: SceneV3, scene_id: str) -> SceneV3:
+    """Retain mathematical context rather than replacing it with a text card."""
+    if any(obj.kind != "concept_card" for obj in demo.objects):
+        return demo if scene_id == demo.scene_id else _namespace_example_scene(demo, scene_id)
+    result = _namespace_example_scene(hook, scene_id)
+    result.purpose = demo.purpose
+    # Replay the relevant mathematical state while explaining the actual solution.
+    result.narration = demo.narration
+    if "<bookmark mark='steps'/>" not in result.narration:
+        result.narration = "<bookmark mark='steps'/> " + result.narration
+    for event in result.events:
+        if event.anchor_mark or event.op in ("animate_param", "set_param", "iterate_states", "interpolate_values"):
+            event.anchor_mark = "steps"
+    return result
 
 
 def generate_k12_lesson_plan(
@@ -742,7 +806,8 @@ def generate_k12_lesson_plan(
         selected_cap_ids = [cap.capability_id] + [c.capability_id for c in res.secondary_capabilities]
 
     spec = build_lesson_spec(req)
-    spec.curriculum_ref.mapped_capabilities = selected_cap_ids
+    # Only the primary capability is currently executed.
+    spec.curriculum_ref.mapped_capabilities = [cap.capability_id]
     if not spec.curriculum_ref.prerequisites:
         spec.curriculum_ref.prerequisites = list(cap.prerequisites)
     if not spec.curriculum_ref.learning_objectives or spec.curriculum_ref.verification_status == "curriculum_neutral":
@@ -752,11 +817,12 @@ def generate_k12_lesson_plan(
     worked = generate_worked_example(cap.capability_id, grade=req.grade, difficulty=req.difficulty, seed=worked_seed)
     question = generate_practice_question(cap.capability_id, grade=req.grade, difficulty=req.difficulty, seed=practice_seed, worked=worked)
 
-    aspect = "9:16" if req.format_name == "shorts_hd" else "16:9"
+    aspect = "9:16" if req.format_name.startswith("shorts") else "16:9"
     comp_split = "stacked_comparison" if aspect == "9:16" else "side_by_side_comparison"
     s1, s2 = _build_hook_and_visual_scenes(cap.capability_id, spec, worked, aspect)
+    s2 = _visual_worked_demo(s1, s2, s2.scene_id)
     scenes: list[SceneV3] = [s1]
-    actions_used = director_actions or ["introduce_concrete", "construct_visual", "solve_worked", "independent_practice", "reveal_summarize"]
+    actions_used = ["introduce_concrete", "construct_visual", "solve_worked", "independent_practice", "reveal_summarize"]
 
     if spec.production_mode in ("standard_lesson", "detailed_lesson"):
         prereqs = ", ".join(spec.curriculum_ref.prerequisites)
@@ -770,14 +836,13 @@ def generate_k12_lesson_plan(
                 scene_id="s0_objectives_prereqs",
                 purpose="Introduce goal and verify prerequisite foundations",
                 narration=(
-                    f"Welcome to Class {req.grade} Mathematics! Today we are exploring {req.topic} in clear visual detail. "
-                    f"Our goal is clear: {objs}. <bookmark mark='prereq'/> "
-                    f"Before solving anything new, let us warm up with the building blocks you already know: {prereqs}. "
-                    f"Keeping those ideas fresh makes every step feel logical rather than memorized. Let us examine our visual apparatus."
+                    f"Welcome to Class {req.grade} Mathematics! Today we are exploring {req.topic} visually with focus on {cap.title}. "
+                    f"<bookmark mark='prereq'/> Before solving new problems, let us warm up with the building blocks you already know: {prereqs}. "
+                    f"Keeping those ideas fresh makes every step clear and logical."
                 ),
                 composition="centered_focus",
                 objects=[SceneObject(id="goal_card", kind="concept_card", persist=False, label=f"Class {req.grade}: {cap.title}", steps_list=[f"Goal: {spec.curriculum_ref.learning_objectives[0]}", f"Prerequisites: {prereqs}"], color_role="primary")],
-                events=[AnimationEvent(t=0.15, op="reveal", target_id="goal_card"), AnimationEvent(t=1.2, op="scale", target_id="goal_card", bookmark="prereq", scale_factor=1.06)],
+                events=[AnimationEvent(op="reveal", target_id="goal_card"), AnimationEvent(op="scale", target_id="goal_card", anchor_mark="prereq", scale_factor=1.06)],
             ),
         )
         scenes.append(
@@ -785,31 +850,21 @@ def generate_k12_lesson_plan(
                 scene_id="s1b_why_it_works",
                 purpose="Explain why the mathematical principle always holds",
                 narration=(
-                    f"Why does this method work every single time, not just on our first numbers? <bookmark mark='principle'/> "
-                    f"Remember the core invariant behind {cap.title}: {' '.join(cap.assumptions)} "
-                    f"Whenever we transform a representation while keeping quantities fair and properly scaled, the mathematical truth never changes. "
-                    f"Now let us step carefully through our worked example and verify every piece."
+                    f"Why does this method always hold across any valid numbers? <bookmark mark='principle'/> "
+                    f"Remember the key principle: {' '.join(cap.assumptions)} Keeping quantities balanced and fairly scaled guarantees every step works reliably."
                 ),
                 composition="centered_focus",
                 objects=[SceneObject(id="why_card", kind="concept_card", persist=False, label=f"Core Principle: {cap.title}", steps_list=list(cap.assumptions) + list(cap.learning_objectives)[:2], color_role="secondary")],
-                events=[AnimationEvent(t=0.15, op="reveal", target_id="why_card"), AnimationEvent(t=1.2, op="scale", target_id="why_card", bookmark="principle", scale_factor=1.06)],
+                events=[AnimationEvent(op="reveal", target_id="why_card"), AnimationEvent(op="scale", target_id="why_card", anchor_mark="principle", scale_factor=1.06)],
             )
         )
         scenes.append(s2)
-        scenes.append(
-            SceneV3(
-                scene_id="s2b_guided_example_two",
-                purpose="Second guided example reinforcing transfer across new values",
-                narration=(
-                    f"Let us test the exact same method on fresh numbers: {ex2.problem} "
-                    f"<bookmark mark='ex2_steps'/> Known values: {', '.join(ex2.knowns)}. "
-                    f"{' '.join(ex2.steps)} Our verified answer is {ex2.final_answer}."
-                ),
-                composition="centered_focus",
-                objects=[SceneObject(id="ex2_card", kind="concept_card", persist=False, label=f"Guided Example 2: {ex2.problem}", steps_list=ex2.steps + [f"Result: {ex2.final_answer}"], color_role="highlight")],
-                events=[AnimationEvent(t=0.15, op="reveal", target_id="ex2_card"), AnimationEvent(t=1.2, op="scale", target_id="ex2_card", bookmark="ex2_steps", scale_factor=1.06)],
-            )
-        )
+        ex2_hook, ex2_demo = _build_hook_and_visual_scenes(cap.capability_id, spec, ex2, aspect)
+        ex2_visual = _namespace_example_scene(ex2_hook, "s2b_guided_example_two")
+        ex2_visual.narration = "Try the same idea with fresh numbers. " + ex2_visual.narration
+        scenes.append(ex2_visual)
+        ex2_solution = _visual_worked_demo(ex2_hook, ex2_demo, "s2b_guided_solution_two")
+        scenes.append(ex2_solution)
         scenes.append(
             SceneV3(
                 scene_id="s2c_misconception",
@@ -824,7 +879,7 @@ def generate_k12_lesson_plan(
                     SceneObject(id="misc_card", kind="concept_card", persist=False, panel_slot="top" if aspect == "9:16" else "left", label="Common Trap", steps_list=[worked.common_mistake], color_role="danger"),
                     SceneObject(id="rule_card", kind="concept_card", persist=False, panel_slot="bottom" if aspect == "9:16" else "right", label="Verified Check", steps_list=[worked.problem, f"Exact Answer: {worked.final_answer}"], color_role="success"),
                 ],
-                events=[AnimationEvent(t=0.15, op="reveal", target_id="misc_card"), AnimationEvent(t=0.85, op="reveal", target_id="rule_card", bookmark="misc")],
+                events=[AnimationEvent(op="reveal", target_id="misc_card"), AnimationEvent(op="reveal", target_id="rule_card", anchor_mark="misc"), AnimationEvent(op="scale", target_id="rule_card", scale_factor=1.06)],
             )
         )
         question = generate_practice_question(cap.capability_id, grade=req.grade, difficulty=req.difficulty, seed=practice_seed + 303, worked=ex2)
@@ -832,16 +887,78 @@ def generate_k12_lesson_plan(
         scenes.append(s2)
 
     choices_spoken = ", ".join(f"Option {chr(65 + i)}: {ch}" for i, ch in enumerate(question.choices))
-    think_s = 3.5 if req.grade <= 5 else 4.5
+    think_s = 10.0 if req.grade <= 2 else 8.0 if req.grade <= 5 else 12.0 if req.grade <= 8 else 18.0
+    if req.difficulty == "challenge":
+        think_s += 5.0
+
+    target_s = req.duration_minutes * 60.0
+    ans_letter = chr(65 + question.correct_index)
+    practice_example = generate_worked_example(
+        cap.capability_id, grade=req.grade, difficulty=req.difficulty,
+        seed=question.seed + 17, **question.params,
+    )
+    if practice_example.problem != question.question or practice_example.final_answer != question.correct_answer:
+        raise ValueError("Practice visual example does not match its verified question and answer.")
+    practice_hook, practice_demo = _build_hook_and_visual_scenes(
+        cap.capability_id, spec, practice_example, aspect,
+    )
+    answer_scene = _namespace_example_scene(practice_hook, "s4_answer_recap")
+    solution_scene = _visual_worked_demo(practice_hook, practice_demo, "s5_practice_solution")
+
+    def _concise_answer_narration(raw_scene: SceneV3) -> str:
+        marks_ordered: list[str] = []
+        for ev in raw_scene.events:
+            if ev.anchor_mark and ev.anchor_mark not in marks_ordered:
+                marks_ordered.append(ev.anchor_mark)
+        mark_tags = " ".join(f"<bookmark mark='{m}'/>" for m in marks_ordered)
+        if cap.capability_id == "secant_to_tangent":
+            cue = "Watch the secant chord approach the exact tangent slope on screen."
+        elif cap.capability_id in ("equivalent_fractions", "fraction_addition"):
+            cue = "Watch the fraction bars subdivide into equal parts to confirm the value."
+        else:
+            cue = "Compare the verified visual result on screen."
+        return f"Time is up. Option {ans_letter}, {question.correct_answer}, is correct! {mark_tags} {cue}".strip()
+
+    s3_full_narration = (
+        f"Your turn! {question.question} <bookmark mark='think_hint'/> "
+        f"Choices: {choices_spoken}. Hint: {question.hint} "
+        f"Pause here and work it out before the countdown finishes."
+    )
+    s3_compact_narration = (
+        f"Your turn! {question.question} <bookmark mark='think_hint'/> "
+        f"Check Options A to D on screen. Hint: {question.hint} Pause and solve."
+    )
+    s4_full_narration = (
+        f"Time is up. Option {ans_letter}, {question.correct_answer}, is correct! "
+        + answer_scene.narration
+    )
+    s4_compact_narration = _concise_answer_narration(answer_scene)
+
+    # Estimate duration using empirical Kokoro rate (~3.0 wps for Grade 1-2 short numbers, ~2.35 wps for G3-12)
+    est_wps = 3.0 if req.grade <= 2 else 2.35
+    base_s = sum(max(2.5, len(sc.narration.split()) / est_wps + max(0.3, sc.think_pause_s)) for sc in scenes)
+    s3_full_est = max(2.5, len(s3_full_narration.split()) / est_wps + think_s)
+    s4_full_est = max(2.5, len(s4_full_narration.split()) / est_wps + 0.3)
+    s5_base_est = max(2.5, len(solution_scene.narration.split()) / est_wps + 0.3)
+    full_est = base_s + s3_full_est + s4_full_est + s5_base_est
+
+    if full_est > target_s * 1.05 and spec.production_mode in ("quick_explanation", "derived_short"):
+        s3_nar = s3_compact_narration
+        answer_scene.narration = s4_compact_narration
+    else:
+        s3_nar = s3_full_narration
+        answer_scene.narration = s4_full_narration
+        if req.grade <= 2 and full_est < target_s * 0.90:
+            answer_scene.narration += " Count each block one by one to double check your answer!"
+            solution_scene.narration += " Counting on carefully from the larger group keeps every sum exact."
+        elif full_est + 5.0 < target_s * 1.06:
+            solution_scene.narration += f" Remember: {cap.learning_objectives[0]}."
+
     scenes.append(
         SceneV3(
             scene_id="s3_practice_think",
             purpose="Independent practice prompt with explicit thinking pause",
-            narration=(
-                f"Your turn! {question.question} <bookmark mark='think_hint'/> "
-                f"Choices: {choices_spoken}. Hint: {question.hint} "
-                f"Pause here and work it out before the countdown finishes."
-            ),
+            narration=s3_nar,
             composition="centered_focus",
             think_pause_s=think_s,
             countdown_timer=True,
@@ -855,46 +972,19 @@ def generate_k12_lesson_plan(
                     color_role="secondary",
                 )
             ],
-            events=[AnimationEvent(t=0.15, op="reveal", target_id="prac_q_card"), AnimationEvent(t=1.2, op="scale", target_id="prac_q_card", bookmark="think_hint", scale_factor=1.06)],
+            events=[AnimationEvent(op="reveal", target_id="prac_q_card"), AnimationEvent(op="scale", target_id="prac_q_card", anchor_mark="think_hint", scale_factor=1.06)],
         )
     )
-    ans_letter = chr(65 + question.correct_index)
-    s4_claims: list[StructuredClaim] = []
-    if cap.capability_id == "area_perimeter":
-        qw, qh = float(question.params["width"]), float(question.params["height"])
-        s4_objs = [
-            SceneObject(id="ans_ax_chk", kind="axes", persist=False, equal_aspect=True, x_range=[-0.5, qw + 0.8], y_range=[-0.5, qh + 0.8], panel_slot="left", color_role="secondary"),
-            SceneObject(id="ans_poly_chk", kind="polygon", persist=False, vertices=[[0.0, 0.0], [qw, 0.0], [qw, qh], [0.0, qh]], axes_id="ans_ax_chk", color_role="success", label=f"{qw:g}x{qh:g} = {qw*qh:g}"),
-            SceneObject(id="recap_card", kind="concept_card", persist=False, panel_slot="right", label=f"Solution: Option {ans_letter} ({question.correct_answer})", steps_list=[question.explanation, f"Avoid: {worked.common_mistake}"], color_role="primary"),
-        ]
-        s4_evs = [AnimationEvent(t=0.15, op="create", target_id="ans_ax_chk"), AnimationEvent(t=0.4, op="draw", target_id="ans_poly_chk"), AnimationEvent(t=0.85, op="reveal", target_id="recap_card", bookmark="recap")]
-        s4_claims = [StructuredClaim(kind="area_equality", object_ids=["ans_poly_chk"], container_id="ans_poly_chk", statement=f"Area {qw:g}x{qh:g}={qw*qh:g}")]
-    else:
-        s4_objs = [
-            SceneObject(id="ans_reveal_card", kind="concept_card", persist=False, panel_slot="top" if aspect == "9:16" else "left", label=f"Solution: Option {ans_letter} ({question.correct_answer})", steps_list=[question.explanation], color_role="success"),
-            SceneObject(id="recap_card", kind="concept_card", persist=False, panel_slot="bottom" if aspect == "9:16" else "right", label="Key Takeaway", steps_list=list(cap.learning_objectives)[:2] + [f"Avoid: {worked.common_mistake}"], color_role="primary"),
-        ]
-        s4_evs = [AnimationEvent(t=0.15, op="reveal", target_id="ans_reveal_card"), AnimationEvent(t=0.85, op="reveal", target_id="recap_card", bookmark="recap")]
-    scenes.append(
-        SceneV3(
-            scene_id="s4_answer_recap",
-            purpose="Reveal verified practice solution and lesson recap",
-            narration=(
-                f"Time is up — Option {ans_letter}, {question.correct_answer}, is correct! "
-                f"<bookmark mark='recap'/> {question.explanation} "
-                f"Well done practicing {cap.title}!"
-            ),
-            composition=comp_split,  # type: ignore[arg-type]
-            objects=s4_objs,
-            events=s4_evs,
-            claims=s4_claims,
-        )
-    )
+    scenes.append(answer_scene)
+    scenes.append(solution_scene)
 
     plan = VideoPlanV3(
         topic=req.topic,
         title=f"Class {req.grade}: {cap.title}",
         format=req.format_name,  # type: ignore[arg-type]
+        target_duration_s=req.duration_minutes * 60.0,
+        audience=f"Class {req.grade}",
+        strategy="k12_capability_lesson",
         theme="editorial_light" if "light" in req.theme else "cinematic_dark",
         tone=prof.tone_guidance[:80],
         claims=[],
@@ -905,7 +995,7 @@ def generate_k12_lesson_plan(
         requested_topic=req.topic,
         grade=req.grade,
         capability_id=cap.capability_id,
-        secondary_capability_ids=selected_cap_ids[1:],
+        secondary_capability_ids=[],
         instructional_actions=actions_used,
         learning_objectives=list(spec.curriculum_ref.learning_objectives),
         prerequisites=list(spec.curriculum_ref.prerequisites),
@@ -913,7 +1003,7 @@ def generate_k12_lesson_plan(
         visual_components=list(cap.compatible_visuals),
         worked_example=worked,
         practice_question=question,
-        provider_used=director_provider,
+        provider_used="deterministic_capability_engine",
         fallback_used=False,
         topic_verified=True,
         grade_fit_warning=res.grade_fit_warning,

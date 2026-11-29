@@ -619,36 +619,56 @@ def build_runtime_js(payload_json: str) -> str:
         svgTarget.appendChild(g);
       }} else if (el.kind === "concept_card" && el.concept_card) {{
         const g = svgEl("g", {{ opacity: p, "data-hf-elem": el.id, "data-hf-role": "panel" }});
-        const cw = Math.min(bw - 16, 1320);
-        const rawSteps = (el.concept_card.steps || []).slice(0, 6);
-        const maxChars = Math.max(28, Math.floor((cw - 64) / 14));
-        const lines = [];
-        rawSteps.forEach((stStr, si) => {{
-          const words = `${{si + 1}}. ${{String(stStr)}}`.split(/\\s+/);
-          let cur = "";
-          for (const w of words) {{
-            if (cur && (cur.length + 1 + w.length) > maxChars) {{
-              lines.push(cur);
-              cur = "   " + w;
-            }} else {{
-              cur = cur ? (cur + " " + w) : w;
-            }}
+        const cw = Math.min(bw * 0.92, 1580);
+        const ctx = document.createElement("canvas").getContext("2d");
+        const family = getComputedStyle(svgTarget).fontFamily;
+        const measure = (text, size, weight) => {{
+          ctx.font = weight + " " + size + "px " + family;
+          return ctx.measureText(text).width;
+        }};
+        const pad = Math.max(16, Math.min(36, cw * 0.045));
+        const available = cw - 2 * pad;
+        function wrap(text, size, weight) {{
+          const lines = [];
+          let line = "";
+          for (const word of String(text).trim().split(/\\s+/)) {{
+            if (!word) continue;
+            if (measure(word, size, weight) > available) return null;
+            const candidate = line ? line + " " + word : word;
+            if (line && measure(candidate, size, weight) > available) {{
+              lines.push(line); line = word;
+            }} else {{ line = candidate; }}
           }}
-          if (cur) lines.push(cur);
-        }});
-        const visLines = lines.slice(0, 8);
-        const rowH = 44;
-        const ch = Math.min(bh - 16, 100 + visLines.length * rowH);
+          if (line) lines.push(line);
+          return lines;
+        }}
+        let fit = null;
+        for (let body = Math.max(24, Math.min(46, Math.floor(cw / 17))); body >= 20; body -= 2) {{
+          const head = Math.round(body * 1.18);
+          const header = wrap(el.concept_card.title || "", head, 700);
+          const wrapped = (el.concept_card.steps || []).map((v, i) => wrap((i + 1) + ". " + v, body, 500));
+          if (!header || wrapped.some(v => v === null)) continue;
+          const rows = wrapped.flat();
+          const headH = head * 1.24, rowH = body * 1.30;
+          const cardH = 2 * pad + header.length * headH + (rows.length ? 12 : 0) + rows.length * rowH;
+          if (cardH <= bh * 0.90) {{
+            fit = {{body, head, header, rows, headH, rowH, cardH}};
+            break;
+          }}
+        }}
+        if (!fit) throw new Error("Concept card cannot fit readable text; split the explanation.");
         const cx0 = bx + (bw - cw) * 0.5;
-        const cy0 = by + (bh - ch) * 0.5;
-        g.appendChild(svgEl("rect", {{ x: cx0, y: cy0, width: cw, height: ch, rx: 18, fill: DATA.look.surface, stroke: el.color, "stroke-width": 3.2 }}));
-        const hTxt = svgEl("text", {{ x: cx0 + 28, y: cy0 + 46, fill: el.color, "font-size": 28, "font-weight": "700" }});
-        hTxt.textContent = (el.concept_card.title || "").slice(0, Math.max(24, maxChars));
-        g.appendChild(hTxt);
-        visLines.forEach((ln, li) => {{
-          const rTxt = svgEl("text", {{ x: cx0 + 28, y: cy0 + 92 + li * rowH, fill: DATA.look.ink_primary, "font-size": 24, "font-weight": "500" }});
-          rTxt.textContent = ln;
-          g.appendChild(rTxt);
+        const cy0 = by + (bh - fit.cardH) * 0.5;
+        g.appendChild(svgEl("rect", {{x: cx0, y: cy0, width: cw, height: fit.cardH, rx: 18, fill: DATA.look.surface, stroke: el.color, "stroke-width": 2.0}}));
+        let y = cy0 + pad;
+        fit.header.forEach(ln => {{
+          const txt = svgEl("text", {{x: cx0 + pad, y: y + fit.head, fill: el.color, "font-size": fit.head, "font-weight": "700"}});
+          txt.textContent = ln; g.appendChild(txt); y += fit.headH;
+        }});
+        y += fit.rows.length ? 12 : 0;
+        fit.rows.forEach(ln => {{
+          const txt = svgEl("text", {{x: cx0 + pad, y: y + fit.body, fill: DATA.look.ink_primary, "font-size": fit.body, "font-weight": "500"}});
+          txt.textContent = ln; g.appendChild(txt); y += fit.rowH;
         }});
         svgTarget.appendChild(g);
       }} else if (el.kind === "equation") {{

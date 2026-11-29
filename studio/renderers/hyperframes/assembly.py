@@ -210,6 +210,9 @@ class HyperFramesBackend(RenderBackend):
                 caption_ir_path=cap_ir_file if cap_ir_file.exists() else None,
                 srt_path=bdir / f"{slug}.srt" if (bdir / f"{slug}.srt").exists() else None,
                 renderer_meta_path=bdir / "scene_frame_metadata.json",
+                target_duration_s=plan.target_duration_s if plan.strategy == "k12_capability_lesson" else None,
+                strict_pacing=plan.strategy == "k12_capability_lesson",
+                strict_motion=plan.strategy == "k12_capability_lesson",
             )
             rev_lines = [
                 f"# QA Review — {plan.title or plan.topic}",

@@ -97,7 +97,7 @@ def diagnose_scene_visual_defects(plan: VideoPlanV3, frame_audit: Any | None = N
         for ev in sc.events:
             if ev.op in ("trace", "animate_param") and ev.target_id in active:
                 tgt = active[ev.target_id]
-                if tgt.kind == "point" and not (tgt.model_id and tgt.model_output) and not (tgt.param_name and tgt.expr and ";" in tgt.expr):
+                if tgt.kind == "point" and not (tgt.model_id and tgt.model_output) and not (tgt.param_name and tgt.expr and ";" in tgt.expr) and len(tgt.sweep_keyframes) < 2:
                     sc_issues.append(f"unlinked_motion_target: '{ev.op}' on static point '{tgt.id}' lacking model_id/model_output")
                 elif tgt.kind == "mechanical_body" and not (tgt.model_id and tgt.model_output):
                     sc_issues.append(f"unlinked_motion_target: '{ev.op}' on mechanical_body '{tgt.id}' lacking model_id/model_output")
@@ -276,7 +276,7 @@ def repair_scene_deterministically(
 
                 tgt = active_map.get(ev.target_id)
                 if tgt is not None and ev.op in ("trace", "animate_param"):
-                    if tgt.kind == "point" and not (tgt.model_id and tgt.model_output) and not (tgt.param_name and tgt.expr and ";" in tgt.expr):
+                    if tgt.kind == "point" and not (tgt.model_id and tgt.model_output) and not (tgt.param_name and tgt.expr and ";" in tgt.expr) and len(tgt.sweep_keyframes) < 2:
                         ref_curve = next((c for c in active_curves if c.axes_id == tgt.axes_id), active_curves[0] if active_curves else None)
                         ref_mid = ref_curve.model_id if ref_curve else (dyn_models[0].model_id if dyn_models else None)
                         if ref_mid:
