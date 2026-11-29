@@ -111,6 +111,9 @@ class SweepKeyframe(BaseModel):
     bar_values: list[float] = Field(default_factory=list)
     label: str = ""
     u: Optional[float] = None
+    lhs: str = ""
+    rhs: str = ""
+    operation: str = ""
 
 
 class SceneObject(BaseModel):
@@ -390,6 +393,9 @@ class AnimationEvent(BaseModel):
     param_values: list[float] = Field(default_factory=list)
     target_param: Optional[float] = None
     duration_s: Optional[float] = None
+    # Optional verified end state, reached before this spoken bookmark.
+    end_anchor_mark: Optional[str] = None
+    expected_end_param: Optional[float] = None
 
 
 class SceneV3(BaseModel):
