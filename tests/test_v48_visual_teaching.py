@@ -10,7 +10,9 @@ from types import SimpleNamespace
 
 from studio.education.visual_progressions import sharing_states, row_counts, percent_model
 from studio.layout.teaching_panels import allocate_panels
-from studio.education.math_engine import generate_worked_example, ratio_and_percentage_steps
+from studio.education.math_engine import (generate_worked_example, ratio_and_percentage_steps,
+    exact_definite_integral, generate_practice_question)
+from studio.education.safe_math import choice_key
 from studio.education.planner import generate_k12_lesson_plan, _build_hook_and_visual_scenes
 from studio.education.profiles import LessonRequest
 from studio.education.director import TeachingDirective, apply_directive
@@ -92,6 +94,25 @@ class TestIntegratedTeaching(unittest.TestCase):
         hook,_=_build_hook_and_visual_scenes("ratios_percentages",spec,worked,"16:9")
         self.assertFalse(any(o.kind=="array_grid" for o in hook.objects))
         self.assertEqual(worked.final_answer,"100/3%")
+
+    def test_exact_integral_is_not_rounded_for_students(self):
+        result = exact_definite_integral("x^2", 0.0, 2.0)
+        self.assertEqual(result["integral_exact_text"], "8/3")
+        self.assertAlmostEqual(result["integral_numeric"], 8/3)
+        self.assertEqual(result["area_exact"], 2.6667)  # legacy numeric field
+        worked = generate_worked_example("definite_integral_area", grade=12,
+                                          expr="x^2", a=0.0, b=2.0)
+        self.assertEqual(worked.final_answer, "8/3")
+        self.assertIn("exact definite integral is 8/3", " ".join(worked.steps))
+        for expr in ("x", "x^2", "x + 1"):
+            for b in (2.0, 3.0, 4.0):
+                for seed in range(5):
+                    question = generate_practice_question("definite_integral_area", grade=12,
+                        expr=expr, a=0.0, b=b, seed=seed)
+                    self.assertEqual(question.choices[question.correct_index], question.correct_answer)
+                    self.assertEqual(len({choice_key(c) for c in question.choices}), 4)
+        # Decimal bounds also preserve rational values.
+        self.assertEqual(exact_definite_integral("x", 0.0, 0.5)["integral_exact_text"], "1/8")
 
     def test_practice_support_changes_actual_narration(self):
         _,plan,_=generate_k12_lesson_plan(LessonRequest(grade=7,topic="Ratios and percentages"))
