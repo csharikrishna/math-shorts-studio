@@ -172,6 +172,27 @@ def build_runtime_js(payload_json: str) -> str:
     return parts.join("|");
   }}
 
+  // Fit a single mathematical label to its own panel. No silent ellipsis.
+  const teachingMeasure = document.createElement("canvas").getContext("2d");
+  const labelSizes = new Map();
+  function fitTeachingLabel(node, text, maxWidth, preferred=36) {{
+    const family = getComputedStyle(layers).fontFamily;
+    const key = JSON.stringify([text,maxWidth,preferred,family]);
+    let size = labelSizes.get(key);
+    if(size===undefined) {{
+      size=preferred;
+      teachingMeasure.font="700 "+size+"px "+family;
+      while(size>18 && teachingMeasure.measureText(text).width>maxWidth) {{
+        size-=1; teachingMeasure.font="700 "+size+"px "+family;
+      }}
+      if(teachingMeasure.measureText(text).width>maxWidth) throw new Error("Mathematical label does not fit its panel: "+text);
+      if(labelSizes.size>=2048) labelSizes.clear();
+      labelSizes.set(key,size);
+    }}
+    node.setAttribute("font-size",size);
+    node.textContent=text;
+  }}
+
   function renderAtTime(t) {{
     __vtimeMs = t * 1000.0;
     layers.innerHTML = "";
@@ -481,7 +502,7 @@ def build_runtime_js(payload_json: str) -> str:
         svgTarget.appendChild(g);
       }} else if (el.kind === "number_line" && el.number_line) {{
         const g = svgEl("g", {{ opacity: p, "data-hf-elem": el.id }});
-        const cy = by + bh * 0.65;
+        const cy = by + bh * 0.56;
         const nlX0 = bx + 28, nlX1 = bx + bw - 28;
         g.appendChild(svgEl("line", {{ x1: nlX0, y1: cy, x2: nlX1, y2: cy, stroke: el.color, "stroke-width": 3 }}));
         const x0 = el.number_line.xr[0], x1 = el.number_line.xr[1];
@@ -512,7 +533,11 @@ def build_runtime_js(payload_json: str) -> str:
           g.appendChild(svgEl("circle", {{ cx: dotX, cy: cy, r: 10, fill: DATA.look.accent_primary, stroke: DATA.look.ground, "stroke-width": 2.5 }}));
           if (kfN.label) {{
             const nLbl = svgEl("text", {{ x: dotX, y: cy - 22, fill: DATA.look.ink_primary, "font-size": 22, "font-weight": "700", "text-anchor": "middle" }});
-            nLbl.textContent = kfN.label;
+            const preferred = Math.min(42,Math.max(26,bw*.04));
+            fitTeachingLabel(nLbl,kfN.label,bw*.88,preferred);
+            teachingMeasure.font = "700 "+nLbl.getAttribute("font-size")+"px "+getComputedStyle(layers).fontFamily;
+            const half = teachingMeasure.measureText(kfN.label).width/2;
+            nLbl.setAttribute("x",Math.max(bx+half+8,Math.min(bx+bw-half-8,dotX)));
             g.appendChild(nLbl);
           }}
         }}
@@ -582,7 +607,7 @@ def build_runtime_js(payload_json: str) -> str:
         const countG=frameG?Math.round(frameG.param):count;
         const labelG=frameG&&frameG.label?frameG.label:label;
         if(countG<0||countG>rows*cols) throw new Error("Grid fill outside represented cells");
-        const cell = Math.min(132, Math.min((bw * 0.88) / cols, (bh * 0.70) / rows));
+        const cell = Math.min(180, Math.min((bw * 0.94) / cols, (bh * 0.72) / rows));
         const gridW = cell * cols, gridH = cell * rows;
         const x0 = bx + (bw - gridW) * 0.5, y0 = by + (bh - gridH) * 0.52;
         let idx = 0;
@@ -590,14 +615,14 @@ def build_runtime_js(payload_json: str) -> str:
           for (let c = 0; c < cols; c++) {{
             const active = idx < countG;
             g.appendChild(svgEl("rect", {{
-              x: x0 + c * cell + 3, y: y0 + r * cell + 3, width: Math.max(6, cell - 6), height: Math.max(6, cell - 6),
-              rx: 6, fill: active ? el.color : DATA.look.surface, stroke: DATA.look.ink_primary, "stroke-width": 1.8, opacity: active ? 0.92 : 0.45
+              x: x0 + c * cell + Math.min(3,cell*.08), y: y0 + r * cell + Math.min(3,cell*.08), width: cell-2*Math.min(3,cell*.08), height: cell-2*Math.min(3,cell*.08),
+              rx: Math.min(6,cell*.12), fill: active ? el.color : DATA.look.surface, stroke: DATA.look.ink_primary, "stroke-width": Math.min(1.8,cell*.09), opacity: active ? 0.92 : 0.45
             }}));
             idx += 1;
           }}
         }}
         const lbl = svgEl("text", {{ x: bx + bw * 0.5, y: y0 - 16, fill: DATA.look.ink_primary, "font-size": 26, "font-weight": "700", "text-anchor": "middle" }});
-        lbl.textContent = labelG;
+        fitTeachingLabel(lbl,labelG,bw*.94,Math.min(40,Math.max(26,bw*.043)));
         g.appendChild(lbl);
         svgTarget.appendChild(g);
       }} else if (el.kind === "counting_group" && el.counting_group) {{
@@ -609,7 +634,7 @@ def build_runtime_js(payload_json: str) -> str:
         const dynLabel = (kfG && kfG.label) ? kfG.label : label;
         const cols = Math.min(group_size, Math.max(1, count));
         const rows = Math.max(1, Math.ceil(count / Math.max(1, group_size)));
-        const step = Math.min(150, (bw * 0.88) / Math.max(1, cols), (bh * 0.68) / Math.max(1, rows));
+        const step = Math.min(210, (bw * 0.94) / Math.max(1, cols), (bh * 0.72) / Math.max(1, rows));
         const rad = step * 0.40;
         const x0 = bx + (bw - cols * step) * 0.5 + step * 0.5;
         const y0 = by + (bh - rows * step) * 0.52 + step * 0.5;
@@ -674,7 +699,7 @@ def build_runtime_js(payload_json: str) -> str:
         svgTarget.appendChild(g);
       }} else if (el.kind === "concept_card" && el.concept_card) {{
         const g = svgEl("g", {{ opacity: p, "data-hf-elem": el.id, "data-hf-role": "panel" }});
-        const cw = Math.min(bw * 0.92, 1580);
+        const cw = Math.min(bw * 0.96, 1580);
         const ctx = document.createElement("canvas").getContext("2d");
         const family = getComputedStyle(svgTarget).fontFamily;
         const measure = (text, size, weight) => {{
@@ -701,11 +726,12 @@ def build_runtime_js(payload_json: str) -> str:
         for (let body = Math.max(24, Math.min(46, Math.floor(cw / 17))); body >= 20; body -= 2) {{
           const head = Math.round(body * 1.18);
           const header = wrap(el.concept_card.title || "", head, 700);
-          const wrapped = (el.concept_card.steps || []).map((v, i) => wrap((i + 1) + ". " + v, body, 500));
+          const practice = el.concept_card.mode === "practice";
+          const wrapped = (el.concept_card.steps || []).map((v, i) => wrap(practice ? v : (i + 1) + ". " + v, body, 500));
           if (!header || wrapped.some(v => v === null)) continue;
-          const rows = wrapped.flat();
+          const rows = wrapped.flatMap((lines,i)=>lines.map((line,j)=>({{line,choice:practice&&i>0,first:j===0}})));
           const headH = head * 1.24, rowH = body * 1.30;
-          const cardH = 2 * pad + header.length * headH + (rows.length ? 12 : 0) + rows.length * rowH;
+          const cardH = 2 * pad + header.length * headH + (rows.length ? 12 : 0) + rows.length * rowH + rows.filter(r=>r.choice&&r.first).length*8;
           if (cardH <= bh * 0.90) {{
             fit = {{body, head, header, rows, headH, rowH, cardH}};
             break;
@@ -721,9 +747,10 @@ def build_runtime_js(payload_json: str) -> str:
           txt.textContent = ln; g.appendChild(txt); y += fit.headH;
         }});
         y += fit.rows.length ? 12 : 0;
-        fit.rows.forEach(ln => {{
+        fit.rows.forEach(row => {{
+          if(row.choice&&row.first) y+=8;
           const txt = svgEl("text", {{x: cx0 + pad, y: y + fit.body, fill: DATA.look.ink_primary, "font-size": fit.body, "font-weight": "500"}});
-          txt.textContent = ln; g.appendChild(txt); y += fit.rowH;
+          txt.textContent = row.line; g.appendChild(txt); y += fit.rowH;
         }});
         svgTarget.appendChild(g);
       }} else if (el.kind === "equation") {{
