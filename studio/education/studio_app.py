@@ -519,7 +519,8 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
 
         def do_GET(self) -> None:
             if not self._is_local():
-                self.send_error(403); return
+                self.close_connection = True
+                self._send_json({"error": "Forbidden"}, 403); return
             path = urlparse(self.path).path
             if path == "/api/library":
                 self._send_json({"items": list_output_library()}); return
@@ -549,7 +550,14 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
 
         def do_POST(self) -> None:
             if not self._is_local():
-                self.send_error(403); return
+                try:
+                    n_rem = int(self.headers.get("Content-Length", "0") or 0)
+                    if 0 < n_rem <= MAX_REQUEST_BYTES:
+                        self.rfile.read(n_rem)
+                except Exception:
+                    pass
+                self.close_connection = True
+                self._send_json({"error": "Forbidden"}, 403); return
             path = urlparse(self.path).path
             try:
                 if path.startswith("/api/jobs/") and path.endswith("/cancel"):

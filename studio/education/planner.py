@@ -455,7 +455,7 @@ def _build_hook_and_visual_scenes(
         s1 = SceneV3(
             scene_id="s1_hook_visual",
             purpose="Animated number-line integer jump",
-            narration=f"Start at {st} on our number line. <bookmark mark='show_nl'/> Step {abs(dl)} units to the {'right' if dl >= 0 else 'left'} to land on {res}.",
+            narration=f"Locate {st} relative to zero on our number line. <bookmark mark='show_nl'/> Because adding positive values moves right while negative values move left, step {abs(dl)} units {'right' if dl >= 0 else 'left'} to reach {res}.",
             composition="centered_focus",
             objects=[SceneObject(id="int_nl", kind="number_line", persist=False, x_range=[float(min(-10, st-1, res-1)), float(max(10, st+1, res+1))], color_role="secondary", label=f"Start {st}, move {dl:+d} -> {res}", sweep_keyframes=hop_kfs)],
             events=[AnimationEvent(op="animate_param", target_id="int_nl", param_range=[0.0, 1.0], anchor_mark="show_nl")],
@@ -464,7 +464,7 @@ def _build_hook_and_visual_scenes(
         s2 = SceneV3(
             scene_id="s2_worked_demo",
             purpose=f"Directed jump ({st}) + ({dl}) = {res}",
-            narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)}",
+            narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)} Following each signed unit jump from zero keeps the final sign exact.",
             composition="centered_focus",
             objects=[SceneObject(id="int_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps, color_role="primary")],
             events=[AnimationEvent(op="reveal", target_id="int_card"), AnimationEvent(op="scale", target_id="int_card", anchor_mark="steps", scale_factor=1.06)],
@@ -918,9 +918,13 @@ def generate_k12_lesson_plan(
     else:
         s3_nar = s3_full_narration
         answer_scene.narration = s4_full_narration
-        if req.grade <= 2 and full_est < target_s * 0.90:
-            answer_scene.narration += " Count each block one by one to double check your answer!"
-            solution_scene.narration += " Counting on carefully from the larger group keeps every sum exact."
+        if full_est < target_s * 0.90:
+            if req.grade <= 2:
+                answer_scene.narration += " Count each block one by one to double check your answer!"
+                solution_scene.narration += " Counting on carefully from the larger group keeps every sum exact."
+            else:
+                answer_scene.narration += " Trace the diagram step by step to verify why this answer holds."
+                solution_scene.narration += f" Remember: {cap.learning_objectives[0]}."
         elif full_est + 5.0 < target_s * 1.06:
             solution_scene.narration += f" Remember: {cap.learning_objectives[0]}."
 
