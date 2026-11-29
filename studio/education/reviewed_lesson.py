@@ -17,8 +17,7 @@ from studio.education.planner import (
     UnsupportedTopicError, _namespace_example_scene, generate_k12_lesson_plan,
 )
 from studio.education.profiles import LessonRequest
-from studio.education.workspace_store import digest
-from studio.provenance import current_git_commit, sha256_json
+from studio.provenance import current_git_commit, current_working_tree_state, sha256_json
 
 DRAFT_SCHEMA = 1
 MAX_MODULES = 3
@@ -132,6 +131,7 @@ def build_reviewed_draft(req: LessonRequest, *, seed: int = 42,
     return {
         "draft_schema": DRAFT_SCHEMA,
         "source_commit": current_git_commit(),
+        "source_tree": current_working_tree_state()[1],
         "request": req.model_dump(mode="json"),
         "topics": clean,
         "seed": seed,
@@ -150,7 +150,7 @@ def read_render_draft(payload: dict[str, Any]) -> tuple[LessonRequest, VideoPlan
     """Render only the stored server-generated plan, with no second provider call."""
     if payload.get("draft_schema") != DRAFT_SCHEMA:
         raise ValueError("Unsupported draft version; create a new preview.")
-    if payload.get("source_commit") != current_git_commit():
+    if payload.get("source_commit") != current_git_commit() or payload.get("source_tree") != current_working_tree_state()[1]:
         raise ValueError("The application revision changed since preview; create a new preview.")
     req = LessonRequest.model_validate(payload["request"])
     check_request(req, payload["topics"], payload["seed"])
