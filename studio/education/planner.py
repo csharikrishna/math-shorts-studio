@@ -742,8 +742,13 @@ def _visual_worked_demo(hook: SceneV3, demo: SceneV3, scene_id: str) -> SceneV3:
         return demo if scene_id == demo.scene_id else _namespace_example_scene(demo, scene_id)
     result = _namespace_example_scene(hook, scene_id)
     result.purpose = demo.purpose
-    # Preserve the hook's own narration and anchors; append verified solution.
-    result.narration += " " + demo.narration
+    # Replay the relevant mathematical state while explaining the actual solution.
+    result.narration = demo.narration
+    if "<bookmark mark='steps'/>" not in result.narration:
+        result.narration = "<bookmark mark='steps'/> " + result.narration
+    for event in result.events:
+        if event.anchor_mark or event.op in ("animate_param", "set_param", "iterate_states", "interpolate_values"):
+            event.anchor_mark = "steps"
     return result
 
 
@@ -855,8 +860,7 @@ def generate_k12_lesson_plan(
         ex2_visual = _namespace_example_scene(ex2_hook, "s2b_guided_example_two")
         ex2_visual.narration = "Try the same idea with fresh numbers. " + ex2_visual.narration
         scenes.append(ex2_visual)
-        # Avoid repeating the full introduction when the solution can stand alone.
-        ex2_solution = _namespace_example_scene(ex2_demo, "s2b_guided_solution_two")
+        ex2_solution = _visual_worked_demo(ex2_hook, ex2_demo, "s2b_guided_solution_two")
         scenes.append(ex2_solution)
         scenes.append(
             SceneV3(
@@ -924,7 +928,7 @@ def generate_k12_lesson_plan(
         + answer_scene.narration
     )
     scenes.append(answer_scene)
-    solution_scene = _namespace_example_scene(practice_demo, "s5_practice_solution")
+    solution_scene = _visual_worked_demo(practice_hook, practice_demo, "s5_practice_solution")
     solution_scene.narration += f" Remember: {cap.learning_objectives[0]}."
     scenes.append(solution_scene)
 
