@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from studio.ai.expr import compile_expr
 from studio.education.teaching_steps import linear_states
+from studio.education.director import choose_directive, apply_directive
 from studio.ai.v3_schema import (
     AnimationEvent,
     SceneObject,
@@ -80,6 +81,8 @@ class InstructionalPlan(BaseModel):
     fallback_used: bool = False
     topic_verified: bool = True
     grade_fit_warning: str = ""
+    director_decision: dict[str, Any] = Field(default_factory=dict)
+    provider_trace: list[dict[str, Any]] = Field(default_factory=list)
 
 
 def verify_narration_preserves_math(
@@ -1015,32 +1018,17 @@ def generate_k12_lesson_plan(
         grade_fit_warning=res.grade_fit_warning,
     )
 
-    # Natural Gemini teacher narration validated programmatically for mathematical preservation
-    if provider is not None:
-        class _NarrationPolish(BaseModel):
-            scene_narrations: dict[str, str]
-
-        nar_map = {sc.scene_id: sc.narration for sc in plan.scenes}
-        prompt = (
-            f"You are an engaging Class {req.grade} ({prof.band} grade band) teacher.\n"
-            f"Rewrite each scene narration warmly within ~{prof.max_sentence_words} words/sentence.\n"
-            f"Preserve EVERY <bookmark mark='...'/> tag, exact numerical answers ({worked.final_answer}, {question.correct_answer}), and zero raw brackets.\n"
-            f"Scenes: {nar_map}"
-        )
-        try:
-            polished, _ = provider.generate_structured(prompt, _NarrationPolish, temperature=0.3)
-            for sc in plan.scenes:
-                if any(ev.end_anchor_mark for ev in sc.events):
-                    polished.scene_narrations[sc.scene_id] = sc.narration
-            ok_math, _ = verify_narration_preserves_math(polished.scene_narrations or {}, plan.scenes, worked, question)
-            if ok_math:
-                for sc in plan.scenes:
-                    sc.narration = polished.scene_narrations[sc.scene_id].strip()
-                inst_plan.provider_used = getattr(provider, "name", "gemini")
-            else:
-                inst_plan.fallback_used = True
-        except Exception:
-            inst_plan.fallback_used = True
+    # Provider decisions affect real instructional sequencing and practice
+    # framing, but never supply the mathematical state or free-form narration.
+    directive, trace = choose_directive(req=req, cap=cap, plan=plan, provider=provider)
+    inst_plan.instructional_actions.extend(apply_directive(plan, directive))
+    inst_plan.director_decision = directive.model_dump(mode="json")
+    if trace is not None:
+        inst_plan.provider_trace = [trace]
+        plan.instructional_provenance = [trace]
+        inst_plan.fallback_used = not bool(trace.get("applied"))
+        if trace.get("applied"):
+            inst_plan.provider_used = str(trace["provider"])
 
     plan, _ = repair_scene_deterministically(plan)
     plan = apply_visual_intelligence_and_fit(plan, aspect_label=aspect)
