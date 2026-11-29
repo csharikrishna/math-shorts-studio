@@ -12,6 +12,7 @@ from studio.audio.tts import AudioTimeline, SyncedBeat, parse_script
 from studio.renderers.hyperframes.semantic_timeline import deadline_window, checkpoint
 from studio.design.spec import DesignSpec
 from studio.layout.solver import PixelBox, compute_adaptive_zones, resolve_composition_layout
+from studio.layout.teaching_panels import allocate_panels
 from studio.renderers.hyperframes.captions import build_hyperframes_captions
 from studio.renderers.hyperframes.components import compile_scene_object_element
 from studio.renderers.hyperframes.runtime import build_runtime_js
@@ -210,6 +211,7 @@ def compile_plan_to_html(
                     if (el["id"] == ev.target_id or el.get("axes_id") == ev.target_id) and el["hide_at"] > t_start:
                         el["hide_at"] = rem_t
 
+        panel_boxes = allocate_panels(sc.objects, (sc_zones.stage_box.x, sc_zones.stage_box.y, sc_zones.stage_box.w, sc_zones.stage_box.h), portrait=sz.aspect_label == "9:16", composition=comp) if plan.strategy == "k12_capability_lesson" else {}
         ann_idx_local = 0
         for obj in sc.objects:
             hide_at = round(t_total + 1.0, 4) if obj.persist else round(t_end, 4)
@@ -229,6 +231,7 @@ def compile_plan_to_html(
                 default_geom_yr=default_geom_yr,
                 sc_obstacles=sc_obstacles,
                 ann_idx_local=ann_idx_local,
+                panel_box=panel_boxes.get(obj.id),
             )
             elements_payload.append(el)
 
