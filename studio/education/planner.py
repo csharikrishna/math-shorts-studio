@@ -196,7 +196,8 @@ def _build_capability_claim(cap_id: str, worked: WorkedExample) -> StructuredCla
     expr_py = str(p.get("expr", "x^2")).replace("^", "**")
     import sympy as _sp
     xsym = _sp.Symbol("x", real=True)
-    deriv_s = str(_sp.diff(_sp.sympify(expr_py, locals={"x": xsym}), xsym))
+    from studio.education.safe_math import parse_school_expression
+    deriv_s = str(_sp.diff(parse_school_expression(expr_py, variable=xsym), xsym))
     return StructuredClaim(kind="derivative_equality", statement=f"d/dx ({expr_py}) = {deriv_s}", expr=expr_py, expected_expr=deriv_s)
 
 
@@ -1086,9 +1087,13 @@ def generate_k12_lesson_plan(
     # Provider decisions affect real instructional sequencing and practice
     # framing, but never supply the mathematical state or free-form narration.
     directive, trace = choose_directive(req=req, cap=cap, plan=plan, provider=provider)
-    inst_plan.instructional_actions.extend(apply_directive(plan, directive))
+    applied_actions = apply_directive(plan, directive)
+    inst_plan.instructional_actions.extend(applied_actions)
     inst_plan.director_decision = directive.model_dump(mode="json")
+    inst_plan.director_decision["support"] = next(a.split(":",1)[1] for a in applied_actions if a.startswith("support:"))
     if trace is not None:
+        trace["applied_actions"] = applied_actions
+        trace["effective_directive"] = inst_plan.director_decision
         inst_plan.provider_trace = [trace]
         plan.instructional_provenance = [trace]
         inst_plan.fallback_used = not bool(trace.get("applied"))
