@@ -82,8 +82,8 @@ def list_output_library() -> list[dict[str, Any]]:
     if not OUTPUT_DIR.exists():
         return items
     with _JOBS_LOCK:
-        jobs_by_path = {j.get("video_path"): jid for jid, j in _JOBS.items()
-                        if j.get("status") == "completed"}
+        jobs_by_path = {str(Path(j["video_path"]).resolve()): jid for jid, j in _JOBS.items()
+                        if j.get("status") == "completed" and j.get("video_path")}
     candidates = []
     for mp4 in OUTPUT_DIR.rglob("*.mp4"):
         try:
@@ -100,7 +100,11 @@ def list_output_library() -> list[dict[str, Any]]:
                 continue
         except (OSError, ValueError):
             continue
-        jid = jobs_by_path.get(str(mp4))
+        jid = jobs_by_path.get(str(mp4.resolve()))
+        # A cancelled or failed job may have produced an MP4 and manifest before
+        # its final evidence checks. Never advertise it as a released lesson.
+        if mp4.parent.name.startswith("prod_") and not jid:
+            continue
         items.append({
             "name": mp4.name, "path": str(mp4), "size_mb": round(size / 1048576, 2),
             "topic": man.get("topic") or mp4.stem,
@@ -150,6 +154,12 @@ def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> N
                 raise ValueError("Rendered output does not match its manifest.")
             if man.get("renderer_config", {}).get("reviewed_lesson_sha256") != draft_id:
                 raise ValueError("Production manifest does not bind the reviewed lesson.")
+            checks = {"REVIEW.json": man.get("renderer_config", {}).get("qa_evidence_sha256"),
+                      "caption_ir.json": man.get("caption_ir_sha256"), "REVIEW.md": man.get("qa_report_sha256")}
+            for name, expected in checks.items():
+                src = bdir / name
+                if not expected or not src.is_file() or sha256_file(src) != expected:
+                    raise ValueError(f"Production evidence failed integrity verification: {name}")
             # Export immutable lesson material and QA alongside the video, without exposing arbitrary paths.
             for name in ("reviewed_lesson.json", "plan.json", "instructional_plan.json",
                          "caption_ir.json", "REVIEW.md", "REVIEW.json"):
@@ -157,6 +167,12 @@ def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> N
                 if not src.is_file():
                     raise ValueError(f"Required production artifact missing: {name}")
                 shutil.copyfile(src, prod_dir / name)
+            for src in (*bdir.glob("*.srt"), *bdir.glob("*.vtt")):
+                if src.is_file():
+                    shutil.copyfile(src, prod_dir / src.name)
+            if cancel_ev.is_set():
+                _update_job(job_id, status="cancelled", progress="Cancelled; output not released.")
+                return
             _update_job(job_id, status="completed", progress=f"Rendered: {man.get('production_state', 'rendered')}.",
                         video_path=str(result.video_path), manifest_path=str(man_p),
                         production_state=man.get("production_state", "rendered"),
