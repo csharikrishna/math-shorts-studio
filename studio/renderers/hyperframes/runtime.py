@@ -476,11 +476,21 @@ def build_runtime_js(payload_json: str) -> str:
         const nlX0 = bx + 28, nlX1 = bx + bw - 28;
         g.appendChild(svgEl("line", {{ x1: nlX0, y1: cy, x2: nlX1, y2: cy, stroke: el.color, "stroke-width": 3 }}));
         const x0 = el.number_line.xr[0], x1 = el.number_line.xr[1];
-        for (let i = 0; i <= 4; i++) {{
-          const tx = nlX0 + ((nlX1 - nlX0) * i) / 4;
+        const spanN = x1 - x0;
+        if (!(spanN > 0)) throw new Error("Invalid number-line range");
+        const maxTicks = Math.max(2, Math.floor((nlX1-nlX0)/65));
+        const rawStep = spanN / maxTicks;
+        const pow = Math.pow(10, Math.floor(Math.log10(rawStep)));
+        const stepN = ([1, 2, 5, 10].find(v => v*pow >= rawStep) || 10) * pow;
+        const tickStep = Number.isInteger(x0) && Number.isInteger(x1) ? Math.max(1, Math.ceil(stepN)) : stepN;
+        const firstTick = Math.ceil(x0/tickStep)*tickStep;
+        for (let j=0; j<=maxTicks+2; j++) {{
+          const v = firstTick + j*tickStep;
+          if (v > x1 + 1e-9) break;
+          const tx = nlX0 + (v-x0)/spanN*(nlX1-nlX0);
           g.appendChild(svgEl("line", {{ x1: tx, y1: cy - 8, x2: tx, y2: cy + 8, stroke: el.color, "stroke-width": 2 }}));
-          const lbl = svgEl("text", {{ x: tx, y: cy + 28, fill: DATA.look.ink_muted, "font-size": 20, "text-anchor": "middle" }});
-          lbl.textContent = (x0 + ((x1 - x0) * i) / 4).toFixed(1).replace(/\\.0$/, "");
+          const lbl = svgEl("text", {{ x: tx, y: cy + 32, fill: DATA.look.ink_muted, "font-size": 24, "text-anchor": "middle" }});
+          lbl.textContent = Number(v.toPrecision(8)).toString();
           g.appendChild(lbl);
         }}
         const swiN = sweepIdxFor(el, t);
@@ -488,7 +498,8 @@ def build_runtime_js(payload_json: str) -> str:
           const kfN = el.sweep_frames_px[swiN];
           const valX = Number(kfN.param);
           const fracN = (valX - x0) / Math.max(1e-6, x1 - x0);
-          const dotX = nlX0 + Math.max(0, Math.min(1, fracN)) * (nlX1 - nlX0);
+          if (fracN < -1e-6 || fracN > 1+1e-6) throw new Error("Number-line state outside its declared range");
+          const dotX = nlX0 + fracN * (nlX1 - nlX0);
           g.appendChild(svgEl("circle", {{ cx: dotX, cy: cy, r: 10, fill: DATA.look.accent_primary, stroke: DATA.look.ground, "stroke-width": 2.5 }}));
           if (kfN.label) {{
             const nLbl = svgEl("text", {{ x: dotX, y: cy - 22, fill: DATA.look.ink_primary, "font-size": 22, "font-weight": "700", "text-anchor": "middle" }});
@@ -504,8 +515,8 @@ def build_runtime_js(payload_json: str) -> str:
         const {{ num, den, sub, label }} = el.frac_bar;
         const dynSub = kfF && kfF.param >= 1 ? Math.max(1, Math.round(kfF.param)) : sub;
         const dynLabel = (kfF && kfF.label) ? kfF.label : label;
-        const barW = Math.min(bw * 0.84, 720);
-        const barH = Math.min(104, bh * 0.36);
+        const barW = bw * 0.90;
+        const barH = Math.min(150, bh * 0.42);
         const x0 = bx + (bw - barW) * 0.5;
         const y0 = by + (bh - barH) * 0.5;
         const totalParts = den * dynSub;
@@ -514,7 +525,7 @@ def build_runtime_js(payload_json: str) -> str:
         for (let i = 0; i < totalParts; i++) {{
           const isFilled = i < filledParts;
           g.appendChild(svgEl("rect", {{
-            x: x0 + i * partW + 1.5, y: y0, width: Math.max(4, partW - 3), height: barH, rx: 4,
+            x: x0 + i * partW + 1.5, y: y0, width: Math.max(0.5, partW - Math.min(3, partW * 0.12)), height: barH, rx: Math.min(4, partW * 0.08),
             fill: isFilled ? el.color : DATA.look.surface, stroke: DATA.look.ink_primary, "stroke-width": 2.2
           }}));
         }}
@@ -532,7 +543,7 @@ def build_runtime_js(payload_json: str) -> str:
         const total = den * dynSub;
         const filled = num * dynSub;
         const cx = bx + bw * 0.5, cy = by + bh * 0.52;
-        const rad = Math.min(bw, bh) * 0.35;
+        const rad = Math.min(bw * 0.42, bh * 0.38);
         for (let i = 0; i < total; i++) {{
           const a0 = -Math.PI / 2 + (2 * Math.PI * i) / total;
           const a1 = -Math.PI / 2 + (2 * Math.PI * (i + 1)) / total;
@@ -549,7 +560,7 @@ def build_runtime_js(payload_json: str) -> str:
       }} else if (el.kind === "array_grid" && el.array_grid) {{
         const g = svgEl("g", {{ opacity: p, "data-hf-elem": el.id, "data-hf-role": "panel" }});
         const {{ rows, cols, count, label }} = el.array_grid;
-        const cell = Math.min(96, Math.min((bw * 0.78) / cols, (bh * 0.68) / rows));
+        const cell = Math.min(132, Math.min((bw * 0.88) / cols, (bh * 0.70) / rows));
         const gridW = cell * cols, gridH = cell * rows;
         const x0 = bx + (bw - gridW) * 0.5, y0 = by + (bh - gridH) * 0.52;
         let idx = 0;
@@ -576,8 +587,8 @@ def build_runtime_js(payload_json: str) -> str:
         const dynLabel = (kfG && kfG.label) ? kfG.label : label;
         const cols = Math.min(group_size, Math.max(1, count));
         const rows = Math.max(1, Math.ceil(count / Math.max(1, group_size)));
-        const step = Math.min(92, (bw * 0.80) / Math.max(1, cols), (bh * 0.66) / Math.max(1, rows));
-        const rad = Math.max(12, step * 0.36);
+        const step = Math.min(150, (bw * 0.88) / Math.max(1, cols), (bh * 0.68) / Math.max(1, rows));
+        const rad = step * 0.40;
         const x0 = bx + (bw - cols * step) * 0.5 + step * 0.5;
         const y0 = by + (bh - rows * step) * 0.52 + step * 0.5;
         for (let i = 0; i < count; i++) {{
