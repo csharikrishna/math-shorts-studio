@@ -88,4 +88,3 @@ This change targets the local single-process workflow. The JSON store is not a d
   - `v46_var_secant_s99`: `96.10s`, `3.82 MB`, `92.11s` render, `-15.2 LUFS / -2.8 dBFS`
 
 All 16 MP4s, manifests, reviewed drafts, plans, CaptionIR files, `REVIEW.json`/`REVIEW.md`, contact sheets, workspace UI screenshots, and `v46_audit_summary.json` are packaged in `output/V4_6_K12_samples_bundle.zip`.
-
