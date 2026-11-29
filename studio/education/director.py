@@ -20,6 +20,7 @@ class TeachingDirective(BaseModel):
     opening: Opening = "observe"
     sequence: Sequence = "baseline"
     practice: Practice = "solve"
+    support: Literal["standard", "hint_first", "retrieval"] = "standard"
 
 
 _STYLE_DIRECTIVES = {
@@ -82,7 +83,9 @@ def choose_directive(*, req: Any, cap: Any, plan: Any, provider: Any = None) -> 
                           "requested_style": req.teaching_style, "topic": req.topic,
                           "capability": cap.capability_id, "objectives": cap.learning_objectives,
                           "prerequisites": cap.prerequisites, "allowed_sequences": options,
-                          "opening_options": list(_OPENING_TEXT), "practice_options": list(_PRACTICE_TEXT)},
+                          "opening_options": list(_OPENING_TEXT), "practice_options": list(_PRACTICE_TEXT),
+                          "support_options": ["standard", "hint_first"] + (["retrieval"] if req.grade >= 6 else []),
+                          "support_meaning": "hint_first moves the verified hint before choices; retrieval omits the spoken hint for older students"},
                          ensure_ascii=False)
         )
         result, response = provider.generate_structured(prompt, TeachingDirective, temperature=0.2)
@@ -92,6 +95,8 @@ def choose_directive(*, req: Any, cap: Any, plan: Any, provider: Any = None) -> 
                       "prompt_tokens": int(getattr(response, "prompt_tokens", 0)),
                       "completion_tokens": int(getattr(response, "completion_tokens", 0)),
                       "latency_s": float(getattr(response, "latency_s", 0.0))})
+        if directive.support == "retrieval" and req.grade < 6:
+            raise ValueError("Retrieval without a hint is restricted to grades 6 and above")
         if directive.sequence not in options:
             raise ValueError("Provider chose an unavailable scene order")
         trace.update({"applied": True, "directive": directive.model_dump(mode="json")})
@@ -112,6 +117,19 @@ def apply_directive(plan: Any, directive: TeachingDirective) -> list[str]:
     practice = by_id["s3_practice_think"]
     if practice.narration.startswith("Your turn!"):
         practice.narration = _PRACTICE_TEXT[directive.practice] + practice.narration[len("Your turn!"):]
+    # The existing practice speech is compiler-authored. Reorder only its
+    # known hint and choices segments; never accept free-form provider math.
+    import re
+    match = re.search(r"(<bookmark mark='think_hint'/>\s*)(.*?)(Hint: .*?)(\s+Pause(?: here)?\b.*)$", practice.narration)
+    applied_support = "standard"
+    if match and directive.support != "standard":
+        marks, choices, hint, pause = match.groups()
+        if directive.support == "hint_first":
+            middle = hint.strip() + " " + choices.strip()
+        else:
+            middle = choices.strip()
+        practice.narration = practice.narration[:match.start()] + marks + middle + pause
+        applied_support = directive.support
     if directive.sequence == "principle_first":
         principle = by_id["s1b_why_it_works"]
         plan.scenes.remove(principle)
@@ -120,7 +138,7 @@ def apply_directive(plan: Any, directive: TeachingDirective) -> list[str]:
         misconception = by_id["s2c_misconception"]
         plan.scenes.remove(misconception)
         plan.scenes.insert(plan.scenes.index(by_id["s2b_guided_example_two"]), misconception)
-    return [f"opening:{directive.opening}", f"sequence:{directive.sequence}", f"practice:{directive.practice}"]
+    return [f"opening:{directive.opening}", f"sequence:{directive.sequence}", f"practice:{directive.practice}", f"support:{applied_support}"]
 
 
 # Concept families describe shared mathematical structure, rather than fixed
