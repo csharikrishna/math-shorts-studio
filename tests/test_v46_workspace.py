@@ -123,6 +123,7 @@ class TestReviewedLessons(unittest.TestCase):
             (self.req.model_copy(update={"grade": 1}), self.topics),
             (self.req.model_copy(update={"language": "Tamil"}), self.topics),
             (self.req, ["Add 2/3 + 1/5"]),
+            (self.req, ["Find area of 5 by 9 rectangle"]),
             (self.req, ["Decimal subtraction"]),
         ):
             with self.subTest(topics=topics), self.assertRaises(ValueError):
@@ -130,9 +131,9 @@ class TestReviewedLessons(unittest.TestCase):
 
     def test_unsupported_nearby_operations(self):
         for topic, grade in (("Decimal subtraction", 5), ("Multiplication of fractions", 5),
-                             ("HCF and LCM", 6), ("Percentage discount", 7),
+                             ("HCF and LCM", 6), ("Percentage discounts", 7),
                              ("Coordinate midpoint", 9), ("Trigonometric identities", 10),
-                             ("Negative exponents", 8)):
+                             ("Sine and cosine identities", 10), ("Negative exponents", 8)):
             with self.subTest(topic=topic):
                 self.assertFalse(resolve_topic_capability(topic, grade).supported)
 

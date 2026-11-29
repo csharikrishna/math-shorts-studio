@@ -514,7 +514,7 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
                             break
                         self.wfile.write(data)
                         remain -= len(data)
-            except (BrokenPipeError, ConnectionResetError):
+            except ConnectionError:
                 return
 
         def do_GET(self) -> None:
@@ -558,8 +558,14 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
                         ev = _CANCEL_EVENTS.get(jid)
                         if ev is None or _JOBS[jid].get("status") not in _ACTIVE:
                             self._send_json({"error":"No active job"}, 409); return
+                        was_queued = _JOBS[jid].get("status") == "queued"
                         ev.set()
                         _JOBS[jid]["cancel_requested"] = True
+                        if was_queued:
+                            _JOBS[jid]["status"] = "cancelled"
+                            _JOBS[jid]["progress"] = "Cancelled while queued."
+                        else:
+                            _JOBS[jid]["progress"] = "Cancellation requested..."
                         _persist_jobs_locked()
                     self._send_json({"job_id":jid,"cancel_requested":True}); return
                 if path.startswith("/api/jobs/") and path.endswith("/retry"):

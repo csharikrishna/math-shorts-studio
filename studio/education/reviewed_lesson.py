@@ -45,10 +45,14 @@ def check_request(req: LessonRequest, topics: list[str], seed: int) -> list[str]
     seconds = req.duration_minutes * 60
     if seconds < MIN_MODULE_SECONDS * len(clean) or seconds > MAX_SECONDS:
         raise ValueError(f"Allocate at least 90 seconds per objective and at most {MAX_SECONDS} seconds total.")
-    # The current seeded example generator cannot honor arbitrary user equations.
+    # The current seeded example generator cannot honor arbitrary user equations or fixed dimensions.
     # Do not silently replace a specific numerical problem with random numbers.
     for topic in clean:
-        if re.search(r"\d\s*(?:[+*/=×÷^]|-(?=\s*\d))|\b\d+\s+(?:percent|degrees|cm|metres|meters)\b", topic, re.I):
+        if re.search(
+            r"\d\s*(?:[+*/=×÷^]|-(?=\s*\d))|\b\d+\s+(?:percent|degrees|cm|metres|meters|by\s+\d+|x\s+\d+)\b|\b\d+\s*,\s*\d+|\b(?:sides?|width|height|base|length|opposite|adjacent)\s*(?:=|is|of)?\s*\d+\b",
+            topic,
+            re.I,
+        ):
             raise ValueError("This workspace generates seeded examples; exact user-supplied calculations are not supported yet.")
     seen: set[str] = set()
     for topic in clean:
@@ -124,7 +128,7 @@ def build_reviewed_draft(req: LessonRequest, *, seed: int = 42,
             "scene_ids": [s.scene_id if len(clean) == 1 else f"m{i+1:02d}__{s.scene_id}" for s in plan.scenes],
         })
     final = compose_modules(plans, req)
-    report = verify_v3_plan_detailed(final)
+    report = verify_v3_plan_detailed(final, require_claims=True)
     if report.get("issues") or report.get("failed"):
         raise ValueError("Generated lesson did not pass preflight: " + "; ".join(map(str, report.get("issues", []) + report.get("failed", [])))[:1600])
     body = final.model_dump(mode="json")
