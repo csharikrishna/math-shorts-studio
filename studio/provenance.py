@@ -548,6 +548,8 @@ def inspect_manifest_verification(
     for config_key, filename in (
         ("reviewed_lesson_sha256", "reviewed_lesson.json"),
         ("qa_evidence_sha256", "REVIEW.json"),
+        ("semantic_schedule_sha256", "semantic_schedule.json"),
+        ("semantic_evidence_sha256", "semantic_evidence.json"),
     ):
         expected = mf.renderer_config.get(config_key)
         if not expected:
