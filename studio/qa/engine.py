@@ -417,6 +417,8 @@ def audit_educational_quality(
     strict_pacing: bool = False,
     strict_motion: bool = False,
     renderer_layout_issues: list[str] | None = None,
+    semantic_schedule: list[dict] | None = None,
+    semantic_evidence: dict | None = None,
 ) -> object:
     """Comprehensive pre/post-render 10-category QA returning honest VideoReviewReport with strict publication gates."""
     import math as _math
@@ -724,6 +726,20 @@ def audit_educational_quality(
             cats["visual_layout_legibility"] = "failed"
             layout_ok = False
 
+    contract_count = sum(1 for scene in getattr(plan, "scenes", [])
+                         for event in scene.events if getattr(event, "end_anchor_mark", None))
+    if contract_count or semantic_schedule:
+        from studio.renderers.hyperframes.semantic_timeline import verify_evidence
+        cats["semantic_state_alignment"] = "not_evaluated"
+        if video_path is not None and video_path.exists():
+            semantic_issues = []
+            if contract_count != len(semantic_schedule or []):
+                semantic_issues.append("Semantic schedule does not cover all plan contracts.")
+            semantic_issues.extend(verify_evidence(semantic_schedule or [], semantic_evidence))
+            cats["semantic_state_alignment"] = "failed" if semantic_issues else "passed"
+            metrics.append(f"semantic_state_alignment: contracts={contract_count}, failures={len(semantic_issues)} (DOM capture-frame evidence)")
+            for finding in semantic_issues[:30]:
+                notes.append(VisualReviewNote(shot_id="semantic", severity="blocker", category="motion", finding=finding))
     blockers = sum(1 for n in notes if n.severity == "blocker")
     warnings = sum(1 for n in notes if n.severity == "warning")
     req_cats = (
@@ -735,7 +751,7 @@ def audit_educational_quality(
         "audio_quality_loudness",
         "animation_meaningfulness",
         "rendering_media_integrity",
-    ) + (("duration_pacing_accuracy",) if strict_pacing else ())
+    ) + (("duration_pacing_accuracy",) if strict_pacing else ()) + (("semantic_state_alignment",) if contract_count or semantic_schedule else ())
     failed_advisory = [k for k, v in cats.items() if v == "failed" and k not in req_cats]
     pacing_policy_lbl = "mandatory_12pct" if strict_pacing else "advisory_12pct"
     metrics.append(f"publication_policy: pacing={pacing_policy_lbl}, required_categories={len(req_cats)}, failed_advisory={failed_advisory}")
