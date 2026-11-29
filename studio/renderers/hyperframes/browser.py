@@ -140,6 +140,27 @@ def _start_loopback_server(root_dir: Path) -> tuple[socketserver.TCPServer, int]
     return server, port
 
 
+def close_process(proc: subprocess.Popen, *, timeout: float = 5.0) -> None:
+    """Reap the process and close its owned streams, even on startup failure."""
+    try:
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=timeout)
+        else:
+            proc.wait()
+    finally:
+        for stream in (proc.stdin, proc.stdout, proc.stderr):
+            if stream is not None and not stream.closed:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
+
+
 def _launch_chrome_cdp(url: str, width: int, height: int, user_data_dir: Path) -> tuple[subprocess.Popen[str], str]:
     chrome = find_chromium_binary()
     if not chrome:
@@ -158,7 +179,7 @@ def _launch_chrome_cdp(url: str, width: int, height: int, user_data_dir: Path) -
         f"--window-size={width},{height}",
         "about:blank",
     ]
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
     ws_url = ""
     deadline = time.time() + 15.0
     port_file = user_data_dir / "DevToolsActivePort"
@@ -172,23 +193,27 @@ def _launch_chrome_cdp(url: str, width: int, height: int, user_data_dir: Path) -
                 ws_url = f"ws://127.0.0.1:{lines[0]}{lines[1]}"
                 break
         if proc.poll() is not None:
-            err = proc.stderr.read() if proc.stderr else ""
-            raise RuntimeError(f"Chromium exited early ({proc.returncode}): {err}")
+            code = proc.returncode
+            close_process(proc)
+            raise RuntimeError(f"Chromium exited early ({code}).")
         time.sleep(0.05)
 
     if not ws_url:
-        proc.terminate()
+        close_process(proc)
         raise RuntimeError("Timed out waiting for Chromium DevToolsActivePort.")
 
     import urllib.request
 
     port = ws_url.split("://127.0.0.1:", 1)[1].split("/", 1)[0]
-    pages_json = urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5).read().decode("utf-8")
-    pages = json.loads(pages_json)
-    page_ws = next((p["webSocketDebuggerUrl"] for p in pages if p.get("type") == "page" and "webSocketDebuggerUrl" in p), "")
-    if not page_ws:
-        proc.terminate()
-        raise RuntimeError("No page WebSocket debugger URL exposed by Chromium.")
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5) as response:
+            pages = json.loads(response.read().decode("utf-8"))
+        page_ws = next((p["webSocketDebuggerUrl"] for p in pages if p.get("type") == "page" and "webSocketDebuggerUrl" in p), "")
+        if not page_ws:
+            raise RuntimeError("No page WebSocket debugger URL exposed by Chromium.")
+    except BaseException:
+        close_process(proc)
+        raise
     return proc, page_ws
 
 
