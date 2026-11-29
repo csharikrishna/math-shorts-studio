@@ -11,7 +11,7 @@ from collections import defaultdict
 from typing import Any
 
 SUPPORTED_KINDS = frozenset({"number_line", "counting_group", "fraction_bar",
-                             "fraction_circle", "equation_balance", "point", "line"})
+                             "fraction_circle", "equation_balance", "point", "line", "array_grid"})
 
 
 def deadline_window(marks: dict[str, float], start_mark: str, end_mark: str,
@@ -61,12 +61,24 @@ def checkpoint(*, scene_id: str, element: dict[str, Any], u: float,
         if not 0 <= expected_param <= element["counting_group"]["count"] or not float(expected_param).is_integer():
             raise ValueError("Count endpoint outside represented objects")
         expected = {"active": int(expected_param), "label": k["label"]}
+    elif kind == "array_grid":
+        grid = element["array_grid"]
+        capacity = grid["rows"] * grid["cols"]
+        if not float(expected_param).is_integer() or not 0 <= expected_param <= capacity:
+            raise ValueError("Grid endpoint outside represented cells")
+        expected = {"parts": capacity, "filled": int(expected_param), "label": k["label"]}
     elif kind in ("fraction_bar", "fraction_circle"):
         f = element["frac_bar" if kind == "fraction_bar" else "frac_circle"]
-        if expected_param < 1 or not float(expected_param).is_integer():
-            raise ValueError("Fraction subdivision must be a positive integer")
-        expected = {"parts": f["den"] * int(expected_param),
-                    "filled": f["num"] * int(expected_param), "label": k["label"]}
+        if f.get("mode") == "fill_count":
+            if not float(expected_param).is_integer() or not 0 <= expected_param <= f["num"]:
+                raise ValueError("Fraction fill endpoint outside represented pieces")
+            expected = {"parts": f["den"] * f.get("wholes", 1) * f["sub"],
+                        "filled": int(expected_param), "label": k["label"]}
+        else:
+            if expected_param < 1 or not float(expected_param).is_integer():
+                raise ValueError("Fraction subdivision must be a positive integer")
+            expected = {"parts": f["den"] * f.get("wholes", 1) * int(expected_param),
+                        "filled": f["num"] * int(expected_param), "label": k["label"]}
     elif kind == "equation_balance":
         expected = {name: k[name] for name in ("lhs", "rhs", "operation")}
         if not expected["lhs"] or not expected["rhs"]:
