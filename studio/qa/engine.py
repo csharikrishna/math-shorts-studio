@@ -416,6 +416,7 @@ def audit_educational_quality(
     renderer_meta_path: Path | None = None,
     strict_pacing: bool = False,
     strict_motion: bool = False,
+    renderer_layout_issues: list[str] | None = None,
 ) -> object:
     """Comprehensive pre/post-render 10-category QA returning honest VideoReviewReport with strict publication gates."""
     import math as _math
@@ -711,6 +712,17 @@ def audit_educational_quality(
             layout_ok = False
             cats["visual_layout_legibility"] = "failed"
             notes.append(VisualReviewNote(shot_id="storyboard", severity="blocker", category="layout", finding=sb_chk.detail))
+
+    if renderer_layout_issues:
+        unique_layout = list(dict.fromkeys(renderer_layout_issues))
+        metrics.append(f"browser_layout_issues: {len(unique_layout)}")
+        # The browser detects actual DOM overflow and panel intersections. Preserve this
+        # evidence instead of silently dropping it from the publication decision.
+        for issue in unique_layout[:30]:
+            notes.append(VisualReviewNote(shot_id="browser", severity="warning", category="layout", finding=issue))
+        if strict_motion:
+            cats["visual_layout_legibility"] = "failed"
+            layout_ok = False
 
     blockers = sum(1 for n in notes if n.severity == "blocker")
     warnings = sum(1 for n in notes if n.severity == "warning")

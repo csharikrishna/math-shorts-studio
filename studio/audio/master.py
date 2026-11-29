@@ -139,7 +139,7 @@ def master_video(
         audio_mix,
     )
 
-    filter_complex = f"{audio_mix},{ln_filter}[master_a]"
+    filter_complex = f"{audio_mix},{ln_filter},alimiter=limit=-2.0dB:level=false:attack=3:release=50[master_a]"
 
     video_chain = cinematic_video_filter(look, lut_path)
     # Pad trailing static frame up to 2s and use -shortest so CFR video matches audio duration (< 35ms drift)

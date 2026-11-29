@@ -455,16 +455,16 @@ def _build_hook_and_visual_scenes(
         s1 = SceneV3(
             scene_id="s1_hook_visual",
             purpose="Animated number-line integer jump",
-            narration=f"Start at {st} on our number line. <bookmark mark='show_nl'/> Step {abs(dl)} units to the {'right' if dl >= 0 else 'left'} to land on {res}.",
+            narration=f"Locate {st} relative to zero on our number line. <bookmark mark='show_nl'/> Because adding positive values moves right while negative values move left, step {abs(dl)} units {'right' if dl >= 0 else 'left'} to reach {res}.",
             composition="centered_focus",
-            objects=[SceneObject(id="int_nl", kind="number_line", persist=False, x_range=[-10.0, 10.0], color_role="secondary", label=f"Start {st}, move {dl:+d} -> {res}", sweep_keyframes=hop_kfs)],
+            objects=[SceneObject(id="int_nl", kind="number_line", persist=False, x_range=[float(min(-10, st-1, res-1)), float(max(10, st+1, res+1))], color_role="secondary", label=f"Start {st}, move {dl:+d} -> {res}", sweep_keyframes=hop_kfs)],
             events=[AnimationEvent(op="animate_param", target_id="int_nl", param_range=[0.0, 1.0], anchor_mark="show_nl")],
             claims=[claim],
         )
         s2 = SceneV3(
             scene_id="s2_worked_demo",
             purpose=f"Directed jump ({st}) + ({dl}) = {res}",
-            narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)}",
+            narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)} Following each signed unit jump from zero keeps the final sign exact.",
             composition="centered_focus",
             objects=[SceneObject(id="int_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps, color_role="primary")],
             events=[AnimationEvent(op="reveal", target_id="int_card"), AnimationEvent(op="scale", target_id="int_card", anchor_mark="steps", scale_factor=1.06)],
@@ -768,42 +768,12 @@ def generate_k12_lesson_plan(
 ) -> tuple[LessonSpec, VideoPlanV3, InstructionalPlan]:
     """V4.4 Instructional Director: capability resolution + seeded problem gen + Gemini planning + math check."""
     res = resolve_topic_capability(req.topic, req.grade, allow_out_of_band=allow_out_of_band)
-    selected_cap_ids: list[str] = []
-    director_actions: list[str] = []
-    director_provider = "deterministic_capability_engine"
-
-    # Optional Gemini Instructional Director interprets topic/difficulty & composes capabilities
-    if provider is not None:
-        class _DirectorSpec(BaseModel):
-            primary_capability_id: str
-            secondary_capability_ids: list[str] = Field(default_factory=list)
-            explanation_strategy: str = "concrete_to_abstract"
-            instructional_actions: list[str] = Field(default_factory=list)
-            is_math_supported: bool = True
-
-        cap_summary = {k: {"title": c.title, "bands": c.supported_grade_bands, "objectives": c.learning_objectives} for k, c in MATH_CAPABILITIES.items()}
-        dir_prompt = (
-            f"As a Class {req.grade} Mathematics Instructional Director, interpret the student request:\n"
-            f"Topic={req.topic!r}, Difficulty={req.difficulty}, Duration={req.duration_minutes}min, Style={req.teaching_style}\n"
-            f"Available capabilities: {cap_summary}\n"
-            f"Select ONLY genuinely matching capabilities or set is_math_supported=false if unsupported."
-        )
-        try:
-            d_out, _ = provider.generate_structured(dir_prompt, _DirectorSpec, temperature=0.2)
-            director_provider = getattr(provider, "name", "gemini")
-            if d_out.primary_capability_id in MATH_CAPABILITIES and d_out.is_math_supported:
-                if res.supported and res.capability and d_out.primary_capability_id == res.capability.capability_id:
-                    selected_cap_ids = [d_out.primary_capability_id] + [s for s in d_out.secondary_capability_ids if s in res.capability.composable_with]
-                    director_actions = list(d_out.instructional_actions or [])
-        except Exception:
-            pass
-
+    # The compiler executes one verified capability at a time. Optional provider
+    # calls are reserved for narration polishing, not discarded planning proposals.
     if not res.supported or res.capability is None:
         raise UnsupportedTopicError(res)
 
     cap: MathCapability = res.capability
-    if not selected_cap_ids:
-        selected_cap_ids = [cap.capability_id] + [c.capability_id for c in res.secondary_capabilities]
 
     spec = build_lesson_spec(req)
     # Only the primary capability is currently executed.
@@ -948,9 +918,13 @@ def generate_k12_lesson_plan(
     else:
         s3_nar = s3_full_narration
         answer_scene.narration = s4_full_narration
-        if req.grade <= 2 and full_est < target_s * 0.90:
-            answer_scene.narration += " Count each block one by one to double check your answer!"
-            solution_scene.narration += " Counting on carefully from the larger group keeps every sum exact."
+        if (req.grade <= 2 and full_est < target_s * 0.90) or (req.grade > 2 and full_est < target_s * 0.84):
+            if req.grade <= 2:
+                answer_scene.narration += " Count each block one by one to double check your answer!"
+                solution_scene.narration += " Counting on carefully from the larger group keeps every sum exact."
+            else:
+                answer_scene.narration += " Trace the diagram step by step to verify why this answer holds."
+                solution_scene.narration += f" Remember: {cap.learning_objectives[0]}."
         elif full_est + 5.0 < target_s * 1.06:
             solution_scene.narration += f" Remember: {cap.learning_objectives[0]}."
 

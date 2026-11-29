@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 import sympy as sp
 
 from studio.ai.expr import compile_expr
+from studio.education.safe_math import choice_key, numeric_value, parse_school_expression
 
 
 class WorkedExample(BaseModel):
@@ -40,26 +41,13 @@ class PracticeQuestion(BaseModel):
 
 
 def safe_numeric_from_sympy_str(expr_str: str) -> float:
-    """Safely evaluate a numeric SymPy root/fraction string without Python eval()."""
-    val = sp.N(sp.sympify(str(expr_str), locals={}))
-    return float(val)
+    """Evaluate a bounded real arithmetic expression without string evaluation."""
+    return numeric_value(expr_str)
 
 
 def _canonical_choice_key(raw: str) -> str:
-    """Canonicalize mathematical strings so equivalent choices like '1/2', '2/4', '0.5' collide cleanly."""
-    s = str(raw or "").strip()
-    m_x = s.replace("x =", "").replace("=", "").strip()
-    try:
-        if "/" in m_x and all(part.lstrip("+-").isdigit() for part in m_x.split("/", 1)):
-            f = Fraction(m_x)
-            return f"num:{float(f):.8g}"
-        return f"num:{float(Fraction(m_x)):.8g}"
-    except Exception:
-        try:
-            expr = sp.sympify(m_x.replace("^", "**"))
-            return f"sym:{sp.simplify(expr)}"
-        except Exception:
-            return f"str:{s.lower()}"
+    """Compare exact numeric answers and unordered root sets."""
+    return choice_key(raw)
 
 
 def _distinct_randomized_choices(ans: str, distractors: list[str], *, seed: int = 42) -> tuple[list[str], int]:
@@ -427,7 +415,7 @@ def calculus_secant_to_tangent(expr_str: str, x0: float, h_values: list[float] |
     """Compute exact derivative at x0 and secant chords/slopes for shrinking h without raw dict strings."""
     hs = h_values or [1.5, 0.8, 0.35, 0.05]
     x = sp.Symbol("x", real=True)
-    sym_expr = sp.sympify(expr_str.replace("^", "**"), locals={"x": x})
+    sym_expr = parse_school_expression(expr_str, variable=x)
     deriv_expr = sp.diff(sym_expr, x)
     exact_slope = float(deriv_expr.subs(x, x0))
     fn = compile_expr(expr_str, ("x",))
@@ -460,7 +448,7 @@ def calculus_secant_to_tangent(expr_str: str, x0: float, h_values: list[float] |
 
 def exact_definite_integral(expr_str: str, a: float, b: float) -> dict[str, Any]:
     x = sp.Symbol("x", real=True)
-    sym_expr = sp.sympify(expr_str.replace("^", "**"), locals={"x": x})
+    sym_expr = parse_school_expression(expr_str, variable=x)
     exact_area = float(sp.integrate(sym_expr, (x, a, b)))
     fn = compile_expr(expr_str, ("x",))
     def _riemann(n: int) -> float:

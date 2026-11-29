@@ -382,6 +382,8 @@ def compile_plan_to_html(
     )
 
     safe_title = html.escape(plan.title)
+    # JSON is embedded in a script element; JSON escaping alone does not escape HTML end tags.
+    payload_json = payload_json.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     runtime_js = build_runtime_js(payload_json)
     html_doc = f"""<!doctype html>
 <html lang="en">

@@ -435,6 +435,31 @@ def resolve_topic_capability(
             available_capability_ids=all_ids,
         )
 
+    # Reject common operations that share keywords with a capability but are not
+    # implemented by its actual example generator. These are scope guards, not
+    # a general natural-language mathematics parser.
+    unsupported_scopes = (
+        (r"\bfractions?\b", r"\b(?:subtract\w*|multipli\w*|multiply\w*|divid\w*|division)\b", "Fraction addition and equivalence are supported; other fraction operations are not."),
+        (r"\bdecimals?\b", r"\b(?:subtract\w*|multipli\w*|multiply\w*|divid\w*|division)\b", "Decimal addition is supported; other decimal operations are not."),
+        (r"\b(?:hcf|lcm|gcd|prime factorization|prime factorisation|highest common factor|least common multiple)\b", r".", "Factor listing is supported; a dedicated HCF, LCM or prime factorization lesson is not."),
+        (r"\b(?:discounts?|profits?|losses|interests?|tax(?:es)?|markups?)\b", r".", "The percentage capability currently computes part/whole percentages, not commercial arithmetic."),
+        (r"\b(?:coordinate|cartesian|ordered pair)\w*\b", r"\b(?:distances?|midpoints?|section formulas?)\b", "Coordinate plotting and slope are supported, not distance or section formulas."),
+        (r"\b(?:trigonometr\w*|trig|sine|cosine|tangent)\b", r"\b(?:identit\w*|equations?|inverse|radians?)\b", "Right-triangle ratios are supported, not trigonometric identities or equations."),
+        (r"\b(?:integers?|negative numbers?)\b", r"\b(?:multipli\w*|multiply\w*|divid\w*|division)\b", "Integer number-line addition is supported, not integer multiplication or division."),
+        (r"\b(?:exponents?|powers?|indices)\b", r"\b(?:negative|fractional|rational|laws)\b", "Repeated multiplication with positive integer powers is supported."),
+        (r"\b(?:addition|adding|subtraction|subtracting)\s+and\s+(?:addition|adding|subtraction|subtracting)\b|\b(?:multiplication|multiplying|division|dividing)\s+and\s+(?:multiplication|multiplying|division|dividing)\b", r".", "Choose separate learning objectives for distinct arithmetic operations."),
+    )
+    for domain_pattern, operation_pattern, reason in unsupported_scopes:
+        if re.search(domain_pattern, t_clean) and re.search(operation_pattern, t_clean):
+            return CapabilityResolution(
+                supported=False,
+                requested_topic=topic,
+                requested_grade=grade,
+                reason=reason,
+                grade_appropriate=False,
+                available_capability_ids=all_ids,
+            )
+
     scored: list[tuple[int, MathCapability]] = []
     for cap in MATH_CAPABILITIES.values():
         if any(ak in t_clean for ak in cap.anti_keywords):

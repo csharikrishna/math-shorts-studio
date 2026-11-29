@@ -205,8 +205,12 @@ class _CDPClient:
         self._msg_id += 1
         cid = self._msg_id
         self._ws.send(json.dumps({"id": cid, "method": method, "params": params or {}}))
+        deadline = time.monotonic() + 30.0
         while True:
-            raw = self._ws.recv()
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError(f"CDP {method} timed out.")
+            raw = self._ws.recv(timeout=remaining)
             msg = json.loads(raw)
             if msg.get("method") == "Fetch.requestPaused":
                 rid = msg["params"]["requestId"]
@@ -221,7 +225,11 @@ class _CDPClient:
             if msg.get("id") == cid:
                 if "error" in msg:
                     raise RuntimeError(f"CDP {method} failed: {msg['error']}")
-                return msg.get("result", {})
+                result = msg.get("result", {})
+                if "exceptionDetails" in result:
+                    details = result["exceptionDetails"]
+                    raise RuntimeError(f"CDP JavaScript exception: {details.get('exception', {}).get('description') or details.get('text')}")
+                return result
 
     def close(self) -> None:
         self._ws.close()

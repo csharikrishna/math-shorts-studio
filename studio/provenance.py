@@ -542,6 +542,25 @@ def inspect_manifest_verification(
         elif mf.qa_report_sha256 and sha256_file(rp) != mf.qa_report_sha256:
             identity_issues.append(f"Review report SHA-256 mismatch: {mf.qa_review_path}")
 
+    # V4.6 reviewed productions bind the complete teacher-reviewed draft and
+    # machine-readable QA report, not just a brief human-readable score.
+    # Legacy productions without these config entries remain compatible.
+    for config_key, filename in (
+        ("reviewed_lesson_sha256", "reviewed_lesson.json"),
+        ("qa_evidence_sha256", "REVIEW.json"),
+    ):
+        expected = mf.renderer_config.get(config_key)
+        if not expected:
+            continue
+        candidates = [target_mp4.parent / filename]
+        if mf.qa_review_path:
+            candidates.append(rp.parent / filename)
+        existing = next((p for p in candidates if p.is_file()), None)
+        if existing is None:
+            identity_issues.append(f"Missing linked production evidence: {filename}")
+        elif sha256_file(existing) != expected:
+            identity_issues.append(f"Production evidence SHA-256 mismatch: {filename}")
+
     if mf.production_state != "publication_approved" or not mf.qa_approved or mf.qa_overall_score < 82.0:
         cert_issues.append(
             f"Not production_certified (state={mf.production_state}, qa_approved={mf.qa_approved}, score={mf.qa_overall_score})"
