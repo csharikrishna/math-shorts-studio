@@ -173,6 +173,7 @@ class SceneObject(BaseModel):
     count: Optional[int] = None
     group_size: Optional[int] = None
     steps_list: list[str] = Field(default_factory=list)
+    card_mode: Literal["steps", "practice"] = "steps"
     lhs_text: Optional[str] = None
     rhs_text: Optional[str] = None
 
