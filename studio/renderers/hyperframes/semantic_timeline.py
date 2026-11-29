@@ -132,6 +132,9 @@ def verify_evidence(checkpoints: list[dict[str, Any]], evidence: dict[str, Any] 
         return []
     if not isinstance(evidence, dict):
         return ["Semantic capture evidence missing"]
+    fps = evidence.get("fps")
+    if isinstance(fps, bool) or not isinstance(fps, int) or fps <= 0:
+        return ["Invalid semantic evidence frame rate"]
     records = evidence.get("observations")
     if not isinstance(records, list):
         return ["Semantic observations missing"]
@@ -148,7 +151,41 @@ def verify_evidence(checkpoints: list[dict[str, Any]], evidence: dict[str, Any] 
     for key, cp in expected.items():
         record = actual[key]
         t = record.get("time_s")
-        if not isinstance(t, (int, float)) or not cp["completed_at_s"] - 1e-5 <= t <= cp["deadline_s"] + 1e-5:
+        frame = record.get("frame")
+        expected_frame = math.floor(cp["deadline_s"] * fps + 1e-7)
+        if type(frame) is not int or frame != expected_frame or not isinstance(t, (int, float)) or not math.isclose(t, frame/fps, abs_tol=1e-7, rel_tol=0) or not cp["completed_at_s"] - 1e-5 <= t <= cp["deadline_s"] + 1e-5:
             issues.append(f"{key}: observation outside deadline window")
         issues.extend(f"{key}: {msg}" for msg in compare_observation(cp["expected"], record.get("observed")))
+    return issues
+
+
+def verify_plan_schedule(plan: Any, schedule: list[dict[str, Any]], timeline: Any = None) -> list[str]:
+    """Require the same object, result mark, value and spoken timestamp as the frozen plan."""
+    expected = {}
+    for scene in plan.scenes:
+        for event in scene.events:
+            if event.end_anchor_mark:
+                key = (scene.scene_id, event.target_id, event.end_anchor_mark)
+                if key in expected:
+                    return ["Duplicate semantic endpoint in lesson plan"]
+                expected[key] = event.expected_end_param
+    try:
+        actual = {(cp["scene_id"], cp["object_id"], cp["mark"]): cp for cp in schedule}
+    except (KeyError, TypeError):
+        return ["Malformed semantic schedule"]
+    if len(actual) != len(schedule) or actual.keys() != expected.keys():
+        return ["Semantic schedule does not cover the exact frozen-plan contracts"]
+    issues = []
+    for key, value in expected.items():
+        cp = actual[key]
+        if cp.get("expected_param") != value:
+            issues.append(f"{key}: compiled endpoint differs from frozen mathematical expectation")
+        if timeline is not None:
+            try:
+                beat = timeline.by_id(key[0])
+                mark = float(beat.marks[key[2]])
+                if not math.isclose(mark, float(cp["deadline_s"]), abs_tol=1e-4, rel_tol=0):
+                    issues.append(f"{key}: compiled deadline differs from aligned speech bookmark")
+            except (KeyError, AttributeError, TypeError, ValueError):
+                issues.append(f"{key}: aligned speech bookmark unavailable")
     return issues
