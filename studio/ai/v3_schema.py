@@ -441,4 +441,5 @@ class VideoPlanV3(BaseModel):
     strategy: str = ""
     target_duration_s: float = 55.0
     math_models: list[LinkedMathModelSpec] = Field(default_factory=list)
+    instructional_provenance: Annotated[list[dict[str, Any]], SkipJsonSchema()] = Field(default_factory=list)
     scenes: list[SceneV3]
