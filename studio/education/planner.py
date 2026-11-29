@@ -212,7 +212,10 @@ def _build_hook_and_visual_scenes(
         s1 = SceneV3(
             scene_id="s1_hook_visual",
             purpose=f"Concrete block groups for {a} + {b}",
-            narration=f"Let us add {a} blue blocks and {b} green blocks. <bookmark mark='add_b'/> Watch how both groups sit side by side before we combine them.",
+                narration=(
+                    f"Let us count carefully together: first count {a} blue blocks on the left, one by one. "
+                    f"<bookmark mark='add_b'/> Now count the {b} green blocks on the right. Notice each block stands for one unit. How many blocks will we have altogether when we put both groups together?"
+                ),
             composition=comp_split,  # type: ignore[arg-type]
             objects=[
                 SceneObject(id="grp_a", kind="counting_group", persist=False, count=a, group_size=5, text="icon=block", panel_slot="left", color_role="primary", label=f"{a} blue blocks"),
@@ -228,7 +231,10 @@ def _build_hook_and_visual_scenes(
         s2 = SceneV3(
             scene_id="s2_worked_demo",
             purpose=f"Combine blocks and count to {tot}",
-            narration=f"Now combine all blocks and count along our number line! <bookmark mark='combine'/> Start at {a}, count {b} steps forward, and we reach {a} + {b} = {tot}.",
+            narration=(
+                f"Now let us join all the blocks into one big group and hop along our number line! "
+                f"<bookmark mark='combine'/> Begin at {a}, count forward {b} careful steps, and we land right on {a} + {b} = {tot}."
+            ),
             composition=comp_split,  # type: ignore[arg-type]
             objects=[
                 SceneObject(id="grp_sum", kind="counting_group", persist=False, count=tot, group_size=5, text="icon=block", panel_slot="left", color_role="success", label=f"{a} + {b} = {tot}", sweep_keyframes=count_kfs),
@@ -542,7 +548,7 @@ def _build_hook_and_visual_scenes(
                 SceneObject(id="co_line", kind="line", persist=False, coords=[float(x1), float(y1)], end_coords=[float(x2), float(y2)], axes_id="co_ax", color_role="primary", label=f"Slope = {sl_r['slope']}"),
                 SceneObject(id="co_info", kind="concept_card", persist=False, panel_slot="right", label="Rise over Run", steps_list=sl_r["steps"], color_role="highlight"),
             ],
-            events=[AnimationEvent(op="create", target_id="co_ax"), AnimationEvent(op="draw", target_id="co_line", anchor_mark="draw_sl"), AnimationEvent(op="reveal", target_id="co_info")],
+            events=[AnimationEvent(op="create", target_id="co_ax"), AnimationEvent(op="draw", target_id="co_line", anchor_mark="draw_sl"), AnimationEvent(op="reveal", target_id="co_info"), AnimationEvent(op="scale", target_id="co_info", scale_factor=1.05)],
             claims=[claim],
         )
         s2 = SceneV3(
@@ -593,7 +599,7 @@ def _build_hook_and_visual_scenes(
         s1 = SceneV3(
             scene_id="s1_hook_visual",
             purpose=f"Right triangle opp={opp:g}, adj={adj:g}, hyp={tr['hyp_display']}",
-            narration=f"Draw a right triangle with adjacent base {adj:g}, vertical opposite side {opp:g}, and hypotenuse {tr['hyp_display']}. <bookmark mark='show_tri'/> The interior vertical line makes a half-size triangle with the same angle theta. Similar triangles have the same sine, cosine, and tangent ratios.",
+            narration=f"Draw a right triangle: base {adj:g}, height {opp:g}, hypotenuse {tr['hyp_display']}. <bookmark mark='show_tri'/> The inner half-size triangle shares angle theta, keeping sine, cosine, and tangent identical.",
             composition=comp_split,  # type: ignore[arg-type]
             objects=[
                 SceneObject(id="tr_ax", kind="axes", persist=False, equal_aspect=True, x_range=[-0.8, adj + 1.8], y_range=[-0.8, opp + 1.8], x_label=f"Adjacent = {adj:g}", y_label=f"Opposite = {opp:g}", panel_slot="left", color_role="secondary"),
@@ -604,13 +610,13 @@ def _build_hook_and_visual_scenes(
                 SceneObject(id="tr_hyp_line", kind="line", persist=False, coords=[0.0, 0.0], end_coords=[adj, opp], axes_id="tr_ax", color_role="highlight", label=f"Hypotenuse = {tr['hyp_display']}"),
                 SceneObject(id="tr_ratios", kind="concept_card", persist=False, panel_slot="right", label=f"Ratios ({opp:g}, {adj:g}, {tr['hyp_display']})", steps_list=[f"sin(theta) = {tr['sin_frac']}", f"cos(theta) = {tr['cos_frac']}", f"tan(theta) = {tr['tan_frac']}", "Same ratios for the half-size triangle."], color_role="highlight"),
             ],
-            events=[AnimationEvent(op="create", target_id="tr_ax"), AnimationEvent(op="draw", target_id="tr_poly"), AnimationEvent(op="draw", target_id="tr_hyp_line"), AnimationEvent(op="draw", target_id="tr_similar_leg", anchor_mark="show_tri"), AnimationEvent(op="reveal", target_id="tr_ratios")],
+            events=[AnimationEvent(op="create", target_id="tr_ax"), AnimationEvent(op="draw", target_id="tr_poly"), AnimationEvent(op="draw", target_id="tr_hyp_line"), AnimationEvent(op="draw", target_id="tr_similar_leg", anchor_mark="show_tri"), AnimationEvent(op="reveal", target_id="tr_ratios"), AnimationEvent(op="scale", target_id="tr_ratios", scale_factor=1.05)],
             claims=[claim],
         )
         s2 = SceneV3(
             scene_id="s2_worked_demo",
             purpose="Worked trigonometry calculation",
-            narration=f"<bookmark mark='steps'/> {' '.join(worked.steps)} Therefore sin(theta) equals {worked.final_answer}.",
+            narration=f"<bookmark mark='steps'/> With opposite {opp:g} and adjacent {adj:g}, Pythagoras gives hypotenuse {tr['hyp_display']}. So sin(theta) = {worked.final_answer}.",
             composition="centered_focus",
             objects=[SceneObject(id="tr_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps + [f"sin(theta) = {worked.final_answer}"], color_role="primary")],
             events=[AnimationEvent(op="reveal", target_id="tr_card"), AnimationEvent(op="scale", target_id="tr_card", anchor_mark="steps", scale_factor=1.06)],
@@ -634,7 +640,7 @@ def _build_hook_and_visual_scenes(
                 SceneObject(id="int_curve", kind="function_plot", persist=False, expr=ex_py, axes_id="int_ax", color_role="primary", label=f"y = {ex_s}"),
                 SceneObject(id="int_info", kind="concept_card", persist=False, panel_slot="right", label="Riemann Sums -> Integral", steps_list=[f"4 slices -> {integ['riemann_n4']:g}", f"8 slices -> {integ['riemann_n8']:g}", f"Exact Integral -> {integ['area_exact']:g}"], color_role="highlight"),
             ],
-            events=[AnimationEvent(op="create", target_id="int_ax"), AnimationEvent(op="draw", target_id="int_curve", anchor_mark="show_int"), AnimationEvent(op="reveal", target_id="int_info")],
+            events=[AnimationEvent(op="create", target_id="int_ax"), AnimationEvent(op="draw", target_id="int_curve", anchor_mark="show_int"), AnimationEvent(op="reveal", target_id="int_info"), AnimationEvent(op="scale", target_id="int_info", scale_factor=1.05)],
             claims=[claim],
         )
         s2 = SceneV3(
@@ -831,7 +837,7 @@ def generate_k12_lesson_plan(
                 purpose="Introduce goal and verify prerequisite foundations",
                 narration=(
                     f"Welcome to Class {req.grade} Mathematics! Today we are exploring {req.topic} in clear visual detail. "
-                    f"Our goal is clear: {objs}. <bookmark mark='prereq'/> "
+                    f"Our learning focus is {cap.title}, building visual understanding step by step. <bookmark mark='prereq'/> "
                     f"Before solving anything new, let us warm up with the building blocks you already know: {prereqs}. "
                     f"Keeping those ideas fresh makes every step feel logical rather than memorized. Let us examine our visual apparatus."
                 ),
@@ -876,7 +882,7 @@ def generate_k12_lesson_plan(
                     SceneObject(id="misc_card", kind="concept_card", persist=False, panel_slot="top" if aspect == "9:16" else "left", label="Common Trap", steps_list=[worked.common_mistake], color_role="danger"),
                     SceneObject(id="rule_card", kind="concept_card", persist=False, panel_slot="bottom" if aspect == "9:16" else "right", label="Verified Check", steps_list=[worked.problem, f"Exact Answer: {worked.final_answer}"], color_role="success"),
                 ],
-                events=[AnimationEvent(op="reveal", target_id="misc_card"), AnimationEvent(op="reveal", target_id="rule_card", anchor_mark="misc")],
+                events=[AnimationEvent(op="reveal", target_id="misc_card"), AnimationEvent(op="reveal", target_id="rule_card", anchor_mark="misc"), AnimationEvent(op="scale", target_id="rule_card", scale_factor=1.06)],
             )
         )
         question = generate_practice_question(cap.capability_id, grade=req.grade, difficulty=req.difficulty, seed=practice_seed + 303, worked=ex2)
@@ -884,18 +890,78 @@ def generate_k12_lesson_plan(
         scenes.append(s2)
 
     choices_spoken = ", ".join(f"Option {chr(65 + i)}: {ch}" for i, ch in enumerate(question.choices))
-    think_s = 5.0 if req.grade <= 2 else 8.0 if req.grade <= 5 else 12.0 if req.grade <= 8 else 18.0
+    think_s = 10.0 if req.grade <= 2 else 8.0 if req.grade <= 5 else 12.0 if req.grade <= 8 else 18.0
     if req.difficulty == "challenge":
         think_s += 5.0
+
+    target_s = req.duration_minutes * 60.0
+    ans_letter = chr(65 + question.correct_index)
+    practice_example = generate_worked_example(
+        cap.capability_id, grade=req.grade, difficulty=req.difficulty,
+        seed=question.seed + 17, **question.params,
+    )
+    if practice_example.problem != question.question or practice_example.final_answer != question.correct_answer:
+        raise ValueError("Practice visual example does not match its verified question and answer.")
+    practice_hook, practice_demo = _build_hook_and_visual_scenes(
+        cap.capability_id, spec, practice_example, aspect,
+    )
+    answer_scene = _namespace_example_scene(practice_hook, "s4_answer_recap")
+    solution_scene = _visual_worked_demo(practice_hook, practice_demo, "s5_practice_solution")
+
+    def _concise_answer_narration(raw_scene: SceneV3) -> str:
+        marks_ordered: list[str] = []
+        for ev in raw_scene.events:
+            if ev.anchor_mark and ev.anchor_mark not in marks_ordered:
+                marks_ordered.append(ev.anchor_mark)
+        mark_tags = " ".join(f"<bookmark mark='{m}'/>" for m in marks_ordered)
+        if cap.capability_id == "secant_to_tangent":
+            cue = "Watch the secant chord approach the exact tangent slope on screen."
+        elif cap.capability_id in ("equivalent_fractions", "fraction_addition"):
+            cue = "Watch the fraction bars subdivide into equal parts to confirm the value."
+        else:
+            cue = "Compare the verified visual result on screen."
+        return f"Time is up. Option {ans_letter}, {question.correct_answer}, is correct! {mark_tags} {cue}".strip()
+
+    s3_full_narration = (
+        f"Your turn! {question.question} <bookmark mark='think_hint'/> "
+        f"Choices: {choices_spoken}. Hint: {question.hint} "
+        f"Pause here and work it out before the countdown finishes."
+    )
+    s3_compact_narration = (
+        f"Your turn! {question.question} <bookmark mark='think_hint'/> "
+        f"Check Options A to D on screen. Hint: {question.hint} Pause and solve."
+    )
+    s4_full_narration = (
+        f"Time is up. Option {ans_letter}, {question.correct_answer}, is correct! "
+        + answer_scene.narration
+    )
+    s4_compact_narration = _concise_answer_narration(answer_scene)
+
+    # Estimate duration using empirical Kokoro rate (~3.0 wps for Grade 1-2 short numbers, ~2.35 wps for G3-12)
+    est_wps = 3.0 if req.grade <= 2 else 2.35
+    base_s = sum(max(2.5, len(sc.narration.split()) / est_wps + max(0.3, sc.think_pause_s)) for sc in scenes)
+    s3_full_est = max(2.5, len(s3_full_narration.split()) / est_wps + think_s)
+    s4_full_est = max(2.5, len(s4_full_narration.split()) / est_wps + 0.3)
+    s5_base_est = max(2.5, len(solution_scene.narration.split()) / est_wps + 0.3)
+    full_est = base_s + s3_full_est + s4_full_est + s5_base_est
+
+    if full_est > target_s * 1.05 and spec.production_mode in ("quick_explanation", "derived_short"):
+        s3_nar = s3_compact_narration
+        answer_scene.narration = s4_compact_narration
+    else:
+        s3_nar = s3_full_narration
+        answer_scene.narration = s4_full_narration
+        if req.grade <= 2 and full_est < target_s * 0.90:
+            answer_scene.narration += " Count each block one by one to double check your answer!"
+            solution_scene.narration += " Counting on carefully from the larger group keeps every sum exact."
+        elif full_est + 5.0 < target_s * 1.06:
+            solution_scene.narration += f" Remember: {cap.learning_objectives[0]}."
+
     scenes.append(
         SceneV3(
             scene_id="s3_practice_think",
             purpose="Independent practice prompt with explicit thinking pause",
-            narration=(
-                f"Your turn! {question.question} <bookmark mark='think_hint'/> "
-                f"Choices: {choices_spoken}. Hint: {question.hint} "
-                f"Pause here and work it out before the countdown finishes."
-            ),
+            narration=s3_nar,
             composition="centered_focus",
             think_pause_s=think_s,
             countdown_timer=True,
@@ -912,24 +978,7 @@ def generate_k12_lesson_plan(
             events=[AnimationEvent(op="reveal", target_id="prac_q_card"), AnimationEvent(op="scale", target_id="prac_q_card", anchor_mark="think_hint", scale_factor=1.06)],
         )
     )
-    ans_letter = chr(65 + question.correct_index)
-    practice_example = generate_worked_example(
-        cap.capability_id, grade=req.grade, difficulty=req.difficulty,
-        seed=question.seed + 17, **question.params,
-    )
-    if practice_example.problem != question.question or practice_example.final_answer != question.correct_answer:
-        raise ValueError("Practice visual example does not match its verified question and answer.")
-    practice_hook, practice_demo = _build_hook_and_visual_scenes(
-        cap.capability_id, spec, practice_example, aspect,
-    )
-    answer_scene = _namespace_example_scene(practice_hook, "s4_answer_recap")
-    answer_scene.narration = (
-        f"Time is up. Option {ans_letter}, {question.correct_answer}, is correct! "
-        + answer_scene.narration
-    )
     scenes.append(answer_scene)
-    solution_scene = _visual_worked_demo(practice_hook, practice_demo, "s5_practice_solution")
-    solution_scene.narration += f" Remember: {cap.learning_objectives[0]}."
     scenes.append(solution_scene)
 
     plan = VideoPlanV3(

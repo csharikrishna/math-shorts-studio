@@ -86,6 +86,34 @@ class TestV45K12(unittest.TestCase):
             scene = next(sc for sc in plan.scenes if sc.scene_id == sid)
             self.assertTrue(any(o.kind == "fraction_bar" for o in scene.objects))
 
+    def test_standard_lesson_strict_qa_across_dynamic_capabilities(self):
+        from studio.qa.engine import audit_educational_quality
+
+        for grade, topic in [
+            (6, "Integers on a number line"),
+            (8, "Slope between coordinate points"),
+            (10, "Trigonometric ratios in right triangles"),
+            (12, "Derivatives and tangent lines"),
+            (12, "Definite integral area under a curve"),
+        ]:
+            with self.subTest(topic=topic):
+                req = LessonRequest(grade=grade, topic=topic, duration_minutes=3.0)
+                _, plan, _ = generate_k12_lesson_plan(req, practice_seed=42)
+                rep = audit_educational_quality(
+                    topic=plan.topic,
+                    title=plan.title,
+                    plan=plan,
+                    look_name="editorial_light",
+                    format_name="widescreen_hd",
+                    backend="hyperframes",
+                    target_duration_s=plan.target_duration_s,
+                    strict_pacing=True,
+                    strict_motion=True,
+                )
+                self.assertEqual(rep.notes, [], rep.notes)
+                self.assertEqual(rep.category_statuses.get("math_accuracy"), "passed")
+                self.assertEqual(rep.category_statuses.get("animation_meaningfulness"), "passed")
+
 
 if __name__ == "__main__":
     unittest.main()
