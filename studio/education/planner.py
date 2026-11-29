@@ -836,10 +836,9 @@ def generate_k12_lesson_plan(
                 scene_id="s0_objectives_prereqs",
                 purpose="Introduce goal and verify prerequisite foundations",
                 narration=(
-                    f"Welcome to Class {req.grade} Mathematics! Today we are exploring {req.topic} in clear visual detail. "
-                    f"Our learning focus is {cap.title}, building visual understanding step by step. <bookmark mark='prereq'/> "
-                    f"Before solving anything new, let us warm up with the building blocks you already know: {prereqs}. "
-                    f"Keeping those ideas fresh makes every step feel logical rather than memorized. Let us examine our visual apparatus."
+                    f"Welcome to Class {req.grade} Mathematics! Today we are exploring {req.topic} visually with focus on {cap.title}. "
+                    f"<bookmark mark='prereq'/> Before solving new problems, let us warm up with the building blocks you already know: {prereqs}. "
+                    f"Keeping those ideas fresh makes every step clear and logical."
                 ),
                 composition="centered_focus",
                 objects=[SceneObject(id="goal_card", kind="concept_card", persist=False, label=f"Class {req.grade}: {cap.title}", steps_list=[f"Goal: {spec.curriculum_ref.learning_objectives[0]}", f"Prerequisites: {prereqs}"], color_role="primary")],
@@ -851,10 +850,8 @@ def generate_k12_lesson_plan(
                 scene_id="s1b_why_it_works",
                 purpose="Explain why the mathematical principle always holds",
                 narration=(
-                    f"Why does this method work every single time, not just on our first numbers? <bookmark mark='principle'/> "
-                    f"Remember the core invariant behind {cap.title}: {' '.join(cap.assumptions)} "
-                    f"Whenever we transform a representation while keeping quantities fair and properly scaled, the mathematical truth never changes. "
-                    f"Now let us step carefully through our worked example and verify every piece."
+                    f"Why does this method always hold across any valid numbers? <bookmark mark='principle'/> "
+                    f"Remember the key principle: {' '.join(cap.assumptions)} Keeping quantities balanced and fairly scaled guarantees every step works reliably."
                 ),
                 composition="centered_focus",
                 objects=[SceneObject(id="why_card", kind="concept_card", persist=False, label=f"Core Principle: {cap.title}", steps_list=list(cap.assumptions) + list(cap.learning_objectives)[:2], color_role="secondary")],
