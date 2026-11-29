@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from studio.ai.env import PROJECT_ROOT
+from studio.education.workspace_store import atomic_json
 from studio.audio.bgm import generate_ambient_bgm
 from studio.audio.master import _pick_encoder, build_audio_mix_graph, measure_loudnorm_filter
 from studio.audio.sfx import SfxLibrary
@@ -51,6 +52,11 @@ class HyperFramesBackend(RenderBackend):
         video_only: bool = False,
         cancel_event: object | None = None,
     ) -> BackendRenderResult:
+        def check_cancelled() -> None:
+            if cancel_event is not None and cancel_event.is_set():
+                raise RuntimeError("Production cancelled.")
+
+        check_cancelled()
         t0 = time.perf_counter()
         prof = FORMATS.get(format_name, FORMATS["widescreen_hd"])
         resolved_look = resolve_look(look_name).name
@@ -85,6 +91,7 @@ class HyperFramesBackend(RenderBackend):
                 speaker_voices=sp_voices,
             )
 
+        check_cancelled()
         from studio.captions import CaptionIR
         from studio.timeline import MasterTimeline
 
@@ -169,6 +176,7 @@ class HyperFramesBackend(RenderBackend):
                 str(out_mp4),
             ]
 
+        check_cancelled()
         server, port = _start_loopback_server(site_dir)
         tmp_profile = Path(tempfile.mkdtemp(prefix="hf_chrome_"))
         try:
@@ -185,6 +193,7 @@ class HyperFramesBackend(RenderBackend):
             server.server_close()
             shutil.rmtree(tmp_profile, ignore_errors=True)
 
+        check_cancelled()
         dt = time.perf_counter() - t0
         from studio.longform import _probe_duration
         from studio.provenance import build_and_write_manifest
@@ -213,6 +222,7 @@ class HyperFramesBackend(RenderBackend):
                 target_duration_s=plan.target_duration_s if plan.strategy == "k12_capability_lesson" else None,
                 strict_pacing=plan.strategy == "k12_capability_lesson",
                 strict_motion=plan.strategy == "k12_capability_lesson",
+                renderer_layout_issues=layout_issues,
             )
             rev_lines = [
                 f"# QA Review — {plan.title or plan.topic}",
@@ -221,7 +231,22 @@ class HyperFramesBackend(RenderBackend):
                 "",
                 "## Notes",
             ] + [f"- [{n.severity}] {n.category}: {n.finding}" for n in rep_obj.notes]
+            rev_lines += ["", "## Category results"] + [f"- {k}: {v}" for k, v in rep_obj.category_statuses.items()]
+            rev_lines += ["", "## Metrics"] + [f"- {m}" for m in rep_obj.metrics]
             rev_md_p.write_text("\n".join(rev_lines), encoding="utf-8")
+            evidence_p = bdir / "REVIEW.json"
+            atomic_json(evidence_p, rep_obj.model_dump(mode="json"))
+            from studio.provenance import sha256_file, sha256_json
+            import json
+
+            config = {"tts_engine": tts_engine, "voice": voice, "rate": rate, "qa_evidence_sha256": sha256_file(evidence_p)}
+            draft_p = bdir / "reviewed_lesson.json"
+            if draft_p.exists():
+                draft = json.loads(draft_p.read_text(encoding="utf-8"))
+                if draft.get("plan_sha256") != sha256_json(plan.model_dump(mode="json")):
+                    raise ValueError("Rendered plan differs from the reviewed lesson draft.")
+                config["reviewed_lesson_sha256"] = sha256_file(draft_p)
+            check_cancelled()
             build_and_write_manifest(
                 slug=slug,
                 topic=plan.topic,
@@ -238,7 +263,7 @@ class HyperFramesBackend(RenderBackend):
                 caption_ir_path=cap_ir_file if cap_ir_file.exists() else None,
                 review_report=rep_obj,
                 review_path=rev_md_p if rev_md_p.exists() else None,
-                renderer_config={"tts_engine": tts_engine, "voice": voice, "rate": rate},
+                renderer_config=config,
                 telemetry_summary={
                     "render_time_s": round(dt, 3),
                     "captured_frames": captured_frames,
