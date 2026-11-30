@@ -274,6 +274,12 @@ def build_runtime_js(payload_json: str) -> str:
       }}
       if (capText.childNodes.length > 0) {{
         capText.style.display = "";
+        capText.style.fontSize = "";
+        let capFs = parseFloat(getComputedStyle(capText).fontSize) || 40;
+        while (capText.scrollHeight > capText.clientHeight + 1 && capFs > 26) {{
+          capFs -= 2;
+          capText.style.fontSize = capFs + "px";
+        }}
       }}
     }} else if (DATA.caption_style === "off") {{
       spBadge.style.display = "none";

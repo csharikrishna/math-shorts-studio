@@ -97,10 +97,11 @@ def compute_adaptive_zones(
 
     norm_cap = normalize_caption_style(caption_style)
     preset = CAPTION_PRESETS[norm_cap]
-    cap_ratio = preset.reserve_band_ratio_portrait if is_vert else preset.reserve_band_ratio_landscape
+    base_cap_ratio = preset.reserve_band_ratio_portrait if is_vert else preset.reserve_band_ratio_landscape
+    cap_ratio = base_cap_ratio if (is_vert or norm_cap == "off") else max(base_cap_ratio, 0.135)
     cap_band = h * cap_ratio
     bot_pad = h * (prof.bottom_safe_ratio * 0.25 if norm_cap == "off" else 0.0)
-    caption_h = max(0.0 if norm_cap == "off" else 76.0, cap_band)
+    caption_h = max(0.0 if norm_cap == "off" else (140.0 if not is_vert else 172.0), cap_band)
 
     if has_header_banner:
         top_band = h * (0.21 if is_vert else 0.16)

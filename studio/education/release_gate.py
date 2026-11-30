@@ -24,8 +24,10 @@ _SAMPLE = re.compile(r"[a-zA-Z0-9_-]{1,100}\Z")
 MAX_JSON = 16 * 1024 * 1024
 MAX_VIDEO = 512 * 1024 * 1024
 MIN_JOBS = 100
+MIN_RENDER_JOBS = 10
 MIN_SUCCESS_RATE = .99
 MIN_REVIEW = 8.5
+HD_STREAM_DIMS = {"widescreen_hd": (1920, 1080), "shorts_hd": (1080, 1920)}
 DIMENSIONS = {
     "generalization": ("input_fidelity","parameter_robustness","objective_fidelity","scope_and_composition"),
     "direction": ("instructional_sequence","mathematical_visual_reasoning","narration_and_pacing","practice_and_feedback"),
@@ -119,6 +121,13 @@ def audit_bundle(path: Path, commit: str) -> dict[str,Any]:
                     raise ValueError("Sample is not from the exact clean evaluated revision")
                 if man.get("qa_approved") is not True or man.get("production_state")!="publication_approved":
                     raise ValueError("Sample has not passed publication QA")
+                fmt_name = man.get("format_name")
+                if fmt_name not in HD_STREAM_DIMS:
+                    raise ValueError(f"Production acceptance requires 1080p/60fps HD format, got {fmt_name!r}")
+                sinfo = man.get("stream_info") or {}
+                exp_w, exp_h = HD_STREAM_DIMS[fmt_name]
+                if sinfo.get("width") != exp_w or sinfo.get("height") != exp_h or float(sinfo.get("fps") or 0) < 59.9:
+                    raise ValueError(f"HD stream_info mismatch for {fmt_name}: {sinfo}")
                 mp4=f"videos/{sid}.mp4"
                 if _hash(z,mp4,MAX_VIDEO)!=man["final_mp4_sha256"] or z.getinfo(mp4).file_size!=man["file_size_bytes"]:
                     raise ValueError("MP4 identity mismatch")
@@ -206,22 +215,45 @@ def audit_bundle(path: Path, commit: str) -> dict[str,Any]:
             log=z.read(log_name).decode("utf-8",errors="replace")
             if not re.search(r"Ran\s+[1-9]\d*\s+tests?\b",log) or not re.search(r"(?m)^OK\s*$",log) or re.search(r"(?m)^FAILED|ResourceWarning:",log):
                 issues.append("Full regression log must report tests, OK, no skipped tests or resource warnings")
-            jobs=release.get("jobs")
+            jobs=release.get("planning_jobs") if "planning_jobs" in release else release.get("jobs")
             if not isinstance(jobs,list) or len(jobs)<MIN_JOBS:
-                issues.append(f"Require at least {MIN_JOBS} consecutive valid workload jobs")
+                issues.append(f"Require at least {MIN_JOBS} consecutive valid planning workload jobs")
             else:
                 ids=set()
                 success=0
                 for job in jobs:
                     jid=job.get("job_id") if isinstance(job,dict) else None
                     if not isinstance(jid,str) or not jid or jid in ids or job.get("commit")!=commit or type(job.get("success")) is not bool or not _number(job.get("duration_s")) or job["duration_s"]<=0 or not _number(job.get("peak_rss_mb")) or job["peak_rss_mb"]<=0:
-                        issues.append("Malformed, duplicate or unmeasured workload record"); break
+                        issues.append("Malformed, duplicate or unmeasured planning workload record"); break
                     ids.add(jid)
                     success+=job["success"]
                 rate=success/len(jobs)
                 result["workload_success_rate"]=rate
                 if rate<MIN_SUCCESS_RATE:
-                    issues.append(f"Workload success {rate:.2%} below {MIN_SUCCESS_RATE:.0%}")
+                    issues.append(f"Planning workload success {rate:.2%} below {MIN_SUCCESS_RATE:.0%}")
+            rjobs=release.get("render_jobs")
+            if not isinstance(rjobs,list) or len(rjobs)<MIN_RENDER_JOBS:
+                issues.append(f"Require at least {MIN_RENDER_JOBS} genuine MP4 rendering workload jobs")
+            else:
+                rids=set()
+                rsuccess=0
+                for job in rjobs:
+                    jid=job.get("job_id") if isinstance(job,dict) else None
+                    mp4_h=job.get("mp4_sha256") if isinstance(job,dict) else None
+                    fsize=job.get("file_size_bytes") if isinstance(job,dict) else None
+                    if (
+                        not isinstance(jid,str) or not jid or jid in rids or job.get("commit")!=commit
+                        or type(job.get("success")) is not bool or not _number(job.get("duration_s")) or job["duration_s"]<=0
+                        or not _number(job.get("peak_rss_mb")) or job["peak_rss_mb"]<=0
+                        or (job.get("success") and (not isinstance(mp4_h,str) or len(mp4_h)!=64 or not _number(fsize) or fsize<=0))
+                    ):
+                        issues.append("Malformed, duplicate or unbacked rendering workload record"); break
+                    rids.add(jid)
+                    rsuccess+=job["success"]
+                rrate=rsuccess/len(rjobs)
+                result["render_workload_success_rate"]=rrate
+                if rrate<MIN_SUCCESS_RATE:
+                    issues.append(f"Rendering workload success {rrate:.2%} below {MIN_SUCCESS_RATE:.0%}")
             ratings, review_issues=review_scores(release.get("reviewers"),samples)
             result["minimum_reviewer_scores"]=ratings
             issues.extend(review_issues)

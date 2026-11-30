@@ -579,8 +579,8 @@ html, body {{
 }}
 #caption-text {{
   font-family: {tp.body_font};
-  font-size: {tp.caption_px}px;
-  line-height: 1.24;
+  font-size: {max(28, int(round(tp.caption_px * min(1.0, min(sz.width, sz.height) / 1080.0))))}px;
+  line-height: 1.22;
   font-weight: {600 if cap_style in ("editorial", "minimal") else 700};
   color: {lk.ink_primary};
   background: {cap_bg};
@@ -589,7 +589,7 @@ html, body {{
   padding: {cap_pad};
   text-shadow: {cap_shadow};
   max-width: {int(stage_w * 0.92)}px;
-  max-height: {max(68, int(zones.caption_band_px) - 8)}px;
+  max-height: {max(96, int(zones.caption_band_px) - 4)}px;
   overflow: hidden;
 }}
 .cap-line {{ display: block; }}
