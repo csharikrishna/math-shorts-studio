@@ -157,6 +157,9 @@ def compile_scene_object_element(
                     "vec_end_px": list(_to_px(kf.vector_end, ax_sw, xr_sw, yr_sw)) if len(kf.vector_end) >= 2 else [],
                     "polyline_px": [list(_to_px(q[:2], ax_sw, xr_sw, yr_sw)) for q in kf.curve_pts] if (kf.curve_pts and obj.model_output in ("winding_curve", "phase_orbit", "trajectory", "loss_curve")) else [],
                     "bar_values": [round(float(v), 5) for v in (getattr(kf, "bar_values", None) or [])],
+                    "bar_highlight_indices": kf.bar_highlight_indices,
+                    "bar_reference_value": kf.bar_reference_value,
+                    "bar_reference_label": kf.bar_reference_label,
                     "rectangles_px": [
                         [min(p[0], q[0]), min(p[1], q[1]), abs(q[0]-p[0]), abs(q[1]-p[1])]
                         for p, q in [(_to_px(r[:2], ax_sw, xr_sw, yr_sw),
