@@ -132,6 +132,22 @@ async function loadCapabilities() {
     }
   } catch(e) { status(e.message); }
 }
+function showPublication(copy, parent) {
+  if(!copy) return;
+  const panel=make("div",null,parent,"publication-copy");
+  make("h3","Publication copy",panel);
+  make("p",copy.title,panel,"problem");
+  make("p",copy.hook,panel);
+  const caption=make("textarea",null,panel);
+  caption.readOnly=true;caption.rows=5;caption.setAttribute("aria-label","Suggested post caption and hashtags");
+  caption.value=copy.hook+"\n\n"+copy.caption+"\n\n"+copy.hashtags.join(" ");
+  const button=make("button","Copy post text",panel,"secondary");
+  button.onclick=async()=>{
+    try {await navigator.clipboard.writeText(caption.value);button.textContent="Copied";}
+    catch(e){caption.select();status("Select and copy the post text manually.");}
+  };
+  make("p","Suggested editorial copy · review before publishing",panel,"help");
+}
 function showDraft(data) {
   const w=$("workspace"); w.replaceChildren();
   make("h2", "Reviewed lesson draft", w);
@@ -162,6 +178,7 @@ function showDraft(data) {
   if(data.semantic_scope) { const cov=data.semantic_scope;
     make("p","Planned semantic endpoints: "+cov.declared_endpoints+" · Uncontracted visual scenes: "+cov.uncontracted_visual_scenes+" · Capture evidence pending.",w);
   }
+  showPublication(data.publication,w);
   make("h2","Frozen storyboard and narration",w);
   for(const s of data.plan.scenes) {
     const card=make("div",null,w,"card");
@@ -211,6 +228,16 @@ async function refreshLibrary() {
             make("li",key.replaceAll("_"," ")+": "+value,list);
           for(const note of qa.notes||[]) make("p",note.finding,details);
         } catch(e) { make("p",e.message,details); }
+      });
+    }
+    if(it.publication_url) {
+      const details=make("details",null,card,"qa-summary");
+      make("summary","Publication copy",details);
+      details.addEventListener("toggle",async()=>{
+        if(!details.open || details.dataset.loaded) return;
+        details.dataset.loaded="1";
+        try { showPublication(await request(it.publication_url),details); }
+        catch(e) { details.dataset.loaded=""; status(e.message); }
       });
     }
     if(Object.keys(it.caption_urls||{}).length) {
