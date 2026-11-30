@@ -365,9 +365,9 @@ def _warm_target(width: int, height: int) -> tuple[_CDPClient, str, str]:
 
 
 @contextmanager
-def browser_lease(url: str, width: int, height: int, profile: Path):
+def browser_lease(url: str, width: int, height: int, profile: Path, *, force_cold: bool = False):
     """Yield a page socket, disposing all per-job state; never reuse a failed process."""
-    if os.environ.get("STUDIO_CHROME_WARM", "0") == "1":
+    if not force_cold and os.environ.get("STUDIO_CHROME_WARM", "0") == "1":
         with _WARM_LOCK:
             try:
                 browser, context, ws = _warm_target(width, height)
