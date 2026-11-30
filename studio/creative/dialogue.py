@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import os
 from dataclasses import dataclass
 
 from studio.creative.models import NarrationMode, SpeakerRole
@@ -167,6 +168,11 @@ def format_dialogue_instructions(mode: NarrationMode) -> str:
     )
 
 
+def is_kokoro_voice(value: str | None) -> bool:
+    """Recognize Kokoro English voice identifiers, not Edge neural voice names."""
+    return isinstance(value, str) and re.fullmatch(r"[ab][fm]_[a-z0-9_]+", value) is not None
+
+
 def resolve_speaker_voices(
     narration_mode: NarrationMode | str = "single_educator",
     voice_override: str | None = None,
@@ -177,6 +183,10 @@ def resolve_speaker_voices(
     `single_educator`/`socratic` voices with later profiles (`documentary`/`technical_instructor`).
     """
     prof = DIALOGUE_PROFILES.get(narration_mode, DIALOGUE_PROFILES["single_educator"])  # type: ignore[arg-type]
+    kokoro_override = voice_override if is_kokoro_voice(voice_override) else os.environ.get("STUDIO_KOKORO_VOICE")
+    if kokoro_override and not is_kokoro_voice(kokoro_override):
+        raise ValueError("STUDIO_KOKORO_VOICE must be an English Kokoro voice ID, e.g. af_heart.")
+    edge_override = None if is_kokoro_voice(voice_override) else voice_override
     mapping: dict[str, tuple[str, str]] = {}
     # Seed lower-priority fallbacks first, then overlay the active profile's speakers cleanly
     for fallback_prof in DIALOGUE_PROFILES.values():
@@ -186,15 +196,15 @@ def resolve_speaker_voices(
                 mapping[key] = (sp.kokoro_voice, sp.edge_voice)
                 mapping[sp.role] = (sp.kokoro_voice, sp.edge_voice)
     for sp in prof.speakers:
-        pair = (sp.kokoro_voice, voice_override or sp.edge_voice)
+        pair = (kokoro_override or sp.kokoro_voice, edge_override or sp.edge_voice)
         mapping[sp.role.lower()] = pair
         mapping[sp.role] = pair
         if sp.label:
             mapping[sp.label.lower()] = pair
     # Normalize common narrator synonyms cleanly without falling back to wrong profile
-    default_pair = (prof.speakers[0].kokoro_voice, voice_override or prof.speakers[0].edge_voice) if prof.speakers else ("am_michael", "en-US-AndrewNeural")
+    default_pair = (kokoro_override or prof.speakers[0].kokoro_voice, edge_override or prof.speakers[0].edge_voice) if prof.speakers else (kokoro_override or "am_michael", edge_override or "en-US-AndrewNeural")
     for alias in ("narrator", "host", "default"):
-        if alias not in mapping:
+        if alias not in mapping or kokoro_override:
             mapping[alias] = default_pair
     return mapping
 
