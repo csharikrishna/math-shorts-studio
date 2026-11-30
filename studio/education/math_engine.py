@@ -465,10 +465,24 @@ def exact_definite_integral(expr_str: str, a: float, b: float) -> dict[str, Any]
     exact_expr = sp.integrate(sym_expr, (x, sp.Rational(str(a)), sp.Rational(str(b))))
     exact_area = float(exact_expr)
     exact_text = str(exact_expr)
-    fn = compile_expr(expr_str, ("x",))
-    def _riemann(n: int) -> float:
-        dx = (b - a) / n
-        return round(sum(float(fn(x=a + (i + 0.5) * dx)) * dx for i in range(n)), 4)
+    lower, upper = sp.Rational(str(a)), sp.Rational(str(b))
+    def _riemann_exact(n: int):
+        dx = (upper-lower)/n
+        return sp.simplify(sum(sym_expr.subs(x, lower+(i+sp.Rational(1,2))*dx)*dx for i in range(n)))
+    q4,q8=_riemann_exact(4),_riemann_exact(8)
+    r4,r8=round(float(q4),6),round(float(q8),6)
+    midpoint_exact=bool(sp.simplify(q4-exact_expr)==0 and sp.simplify(q8-exact_expr)==0)
+    linear=sp.Poly(sym_expr,x).degree()<=1
+    exact_kind="for this linear function" if linear else "for this interval"
+    steps=(
+        [f"Midpoint rectangles already give the exact area {r4:g} {exact_kind}.",
+         f"Doubling to eight rectangles preserves the exact value {r8:g}.",
+         f"The exact definite integral is {exact_text}."]
+        if midpoint_exact else
+        [f"Slice the interval [{a:g}, {b:g}] into 4 midpoint rectangles giving an approximation of {r4:g}.",
+         f"Refine to 8 rectangles giving an approximation of {r8:g}.",
+         f"The exact definite integral is {exact_text}."]
+    )
     return {
         "expr": expr_str,
         "a": a,
@@ -478,13 +492,11 @@ def exact_definite_integral(expr_str: str, a: float, b: float) -> dict[str, Any]
         "area_exact": round(exact_area, 4),
         "integral_exact_text": exact_text,
         "integral_numeric": exact_area,
-        "riemann_n4": _riemann(4),
-        "riemann_n8": _riemann(8),
-        "steps": [
-            f"Slice the interval [{a:g}, {b:g}] into 4 midpoint rectangles giving an approximation of {_riemann(4):g}.",
-            f"Refine to 8 rectangles giving an approximation of {_riemann(8):g}.",
-            f"The exact definite integral is {exact_text}.",
-        ],
+        "midpoint_exact": midpoint_exact,
+        "midpoint_linear": bool(linear),
+        "riemann_n4": r4,
+        "riemann_n8": r8,
+        "steps": steps,
     }
 
 
@@ -884,7 +896,7 @@ def generate_worked_example(
             goal="Compute the definite integral.",
             steps=r["steps"],
             final_answer=r["integral_exact_text"],
-            common_mistake="Stopping at the rough 4-rectangle estimate instead of the exact limit.",
+            common_mistake=("Assuming midpoint sums are always exact for every curve." if r["midpoint_exact"] else "Stopping at a rectangle approximation instead of the exact integral."),
             params={"expr": expr_s, "a": a, "b": b},
             seed=seed,
         )
