@@ -37,7 +37,14 @@ input[type="checkbox"] { width: auto; margin: 0 6px 0 0; vertical-align: middle;
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .fields { display: grid; gap: 8px; }
 .fields.two { grid-template-columns: repeat(2,minmax(0,1fr)); }
-.fields.settings { grid-template-columns: minmax(0,1.3fr) minmax(0,.9fr) 58px; }
+.exact-module { border: 0; border-top: 1px solid var(--border); padding: 12px 0 4px; margin: 16px 0 0; min-width: 0; }
+.exact-module legend { font-size: 13px; font-weight: 650; padding-right: 8px; }
+.job-progress { display: block; width: 100%; height: 7px; accent-color: var(--accent); margin: 8px 0; }
+.artifact-links { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 8px 0; }
+.artifact-links a { color: var(--accent); }
+.qa-summary { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
+.qa-summary summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.qa-summary ul { font-size: 12px; }
 .help, .capability-list { color: var(--muted); font-size: 12px; }
 .capability { margin: 0 0 6px; }
 button { margin-top: 10px; width: 100%; padding: 10px 12px; border: 1px solid transparent; border-radius: 5px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
