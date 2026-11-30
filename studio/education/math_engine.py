@@ -373,16 +373,22 @@ def exact_statistics_mean_median(values: list[int]) -> dict[str, Any]:
     s_vals = sorted(int(v) for v in values)
     n = len(s_vals)
     mean_f = Fraction(sum(s_vals), n)
+    # Preserve the exact mean; use a decimal only when it terminates.
+    den = mean_f.denominator
+    for factor in (2, 5):
+        while den % factor == 0:
+            den //= factor
+    mean_text = format(Decimal(mean_f.numerator) / Decimal(mean_f.denominator), "f") if den == 1 else str(mean_f)
     med = s_vals[n // 2] if n % 2 == 1 else Fraction(s_vals[n // 2 - 1] + s_vals[n // 2], 2)
     return {
         "values": values,
         "sorted": s_vals,
-        "mean": str(round(float(mean_f), 3)).rstrip("0").rstrip("."),
+        "mean": mean_text,
         "median": str(med),
         "range": s_vals[-1] - s_vals[0],
         "steps": [
             f"Sort the data in order: {s_vals}.",
-            f"Sum all {n} values ({sum(s_vals)}) and divide by {n} to get mean {float(mean_f):g}; middle number is median {med}.",
+            f"Sum all {n} values ({sum(s_vals)}) and divide by {n} to get mean {mean_text}; median is {med}.",
         ],
     }
 
