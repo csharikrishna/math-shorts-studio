@@ -156,6 +156,29 @@ def verify_v3_plan_detailed(plan: VideoPlanV3, require_claims: bool = False) -> 
                         or r[0] >= r[2] or r[1] > r[3] for r in kf.rectangles
                     ):
                         issues.append(f"{where} obj {obj.id}: malformed rectangle geometry.")
+                # If a function and interval are declared, check the actual
+                # world-space geometry against the midpoint construction,
+                # independently of the visual compiler's pixel expectations.
+                if obj.expr:
+                    try:
+                        if not obj.x_range or len(obj.x_range) != 2 or obj.x_range[1] <= obj.x_range[0]:
+                            raise ValueError("midpoint rectangles need an increasing interval")
+                        a, b = obj.x_range
+                        fn_rect = compile_expr(obj.expr, ("x",))
+                        for kf in obj.sweep_keyframes:
+                            n = len(kf.rectangles)
+                            if not n:
+                                continue
+                            dx = (b-a)/n
+                            for i, rect in enumerate(kf.rectangles):
+                                left, right = a+i*dx, a+(i+1)*dx
+                                height = float(fn_rect(x=(left+right)/2))
+                                expected = [left,min(0.0,height),right,max(0.0,height)]
+                                if len(rect) != 4 or not all(math.isclose(actual,wanted,rel_tol=1e-8,abs_tol=1e-8)
+                                                             for actual,wanted in zip(rect,expected)):
+                                    raise ValueError("rectangle does not represent the declared midpoint function")
+                    except (ValueError, TypeError, ArithmeticError, ExprError) as exc:
+                        issues.append(f"{where} obj {obj.id}: {exc}")
             elif obj.kind == "bar_chart":
                 if not obj.values or any(not np.isfinite(v) for v in obj.values):
                     issues.append(f"{where} obj {obj.id}: bar_chart requires finite non-empty values.")
