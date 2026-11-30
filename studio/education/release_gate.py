@@ -49,7 +49,10 @@ def _hash(z: zipfile.ZipFile, name: str, limit: int = MAX_JSON) -> str:
 
 
 def _number(value: Any) -> bool:
-    return type(value) in (int,float) and math.isfinite(value)
+    try:
+        return type(value) in (int,float) and math.isfinite(value)
+    except OverflowError:
+        return False
 
 
 def review_scores(reviewers: Any, samples: set[str]) -> tuple[dict[str,float], list[str]]:
