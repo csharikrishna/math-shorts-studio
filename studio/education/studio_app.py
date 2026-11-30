@@ -12,6 +12,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from studio.education.capabilities import MATH_CAPABILITIES
+from studio.education.worked_inputs import input_contract
 from studio.education.planner import UnsupportedTopicError
 from studio.education.profiles import CBSE_MATH_INDEX, LessonRequest
 from studio.education.reviewed_lesson import build_reviewed_draft, read_render_draft
@@ -443,7 +444,7 @@ def _parse_lesson_request(body: dict[str, Any]) -> tuple[LessonRequest, int]:
     seed = body.get("seed", 42)
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise ValueError("Seed must be an integer.")
-    data = {k: v for k, v in body.items() if k not in ("seed", "topics")}
+    data = {k: v for k, v in body.items() if k not in ("seed", "topics", "worked_inputs")}
     return LessonRequest.model_validate(data), seed
 
 
@@ -528,7 +529,7 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
             if path == "/api/library":
                 self._send_json({"items": list_output_library()}); return
             if path == "/api/capabilities":
-                self._send_json({"capabilities": [c.model_dump() for c in MATH_CAPABILITIES.values()]}); return
+                self._send_json({"capabilities": [{**c.model_dump(), "worked_input_contract": input_contract(c.capability_id)} for c in MATH_CAPABILITIES.values()]}); return
             if path == "/api/curriculum":
                 self._send_json({"entries": [v.model_dump() for v in CBSE_MATH_INDEX.values()]}); return
             if path == "/api/jobs":
@@ -597,7 +598,8 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
                     try:
                         req, seed = _parse_lesson_request(body)
                         prov = get_provider("gemini") if use_llm else None
-                        payload = build_reviewed_draft(req, seed=seed, topics=body.get("topics"), provider=prov)
+                        payload = build_reviewed_draft(req, seed=seed, topics=body.get("topics"), provider=prov,
+                                                         worked_inputs=body.get("worked_inputs"))
                         draft_id = _draft_store().put(payload)
                     finally:
                         _PREVIEW_SEMAPHORE.release()
