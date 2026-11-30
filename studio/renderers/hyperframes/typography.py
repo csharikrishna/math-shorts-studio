@@ -132,3 +132,16 @@ def _pretty_math_label(tex: str) -> str:
     out = re.sub(r"\\([A-Za-z]+)", r"\1", out)
     out = re.sub(r"\s{2,}", " ", out)
     return out.strip()
+
+
+def display_math_text(text: str) -> str:
+    """Format mathematical typography for display only; preserve source/claims."""
+    superscript = str.maketrans("0123456789+-", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻")
+    text = re.sub(r"(?<=[\w)])(?:\*\*|\^)([-+]?\d+)\b",
+                  lambda m: m.group(1).translate(superscript), text)
+    text = text.replace("->", "→").replace("<=", "≤").replace(">=", "≥").replace("!=", "≠")
+    text = re.sub(r"(?<=[\w)])\s*\*\s*(?=[\w(])", " × ", text)
+    text = re.sub(r"(?<=\d)\s+[xX]\s+(?=\d)", " × ", text)
+    text = re.sub(r"(?<=[\d)])\s*-\s*(?=\d)", " − ", text)
+    text = re.sub(r"(?<![\w\d])-(?=\d)", "−", text)
+    return text
