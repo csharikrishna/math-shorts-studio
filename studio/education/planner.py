@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from studio.ai.expr import compile_expr
 from studio.education.teaching_steps import linear_states
-from studio.education.visual_progressions import sharing_states, row_counts, percent_model
+from studio.education.visual_progressions import sharing_states, row_counts, percent_model, midpoint_rectangles
 from studio.education.director import choose_directive, apply_directive
 from studio.ai.v3_schema import (
     AnimationEvent,
@@ -710,18 +710,35 @@ def _build_hook_and_visual_scenes(
         a_b, b_b = float(p["a"]), float(p["b"])
         integ = exact_definite_integral(ex_s, a_b, b_b)
         fn = compile_expr(ex_s, ("x",))
-        ym = max(4.0, float(fn(x=b_b)) * 1.2)
+        rectangles = {n: midpoint_rectangles(lambda x: fn(x=x), a_b, b_b, n) for n in (4, 8)}
+        ys = [0.0] + [float(fn(x=a_b + (b_b-a_b)*i/64)) for i in range(65)]
+        ymin, ymax = min(ys), max(ys)
+        margin = max(.4, (ymax-ymin)*.15)
         s1 = SceneV3(
             scene_id="s1_hook_visual",
             purpose=f"Area under {ex_s} on [{a_b:g}, {b_b:g}]",
-            narration=f"Consider the region under f(x) = {ex_s} from {a_b:g} to {b_b:g}. <bookmark mark='show_int'/> Midpoint sums with 4 and 8 slices approximate the integral. Its exact value is {integ['integral_exact_text']}.",
+            narration=f"Consider f(x) = {ex_s} from {a_b:g} to {b_b:g}. <bookmark mark='show_int'/> Divide the interval into four equal slices and use the height at each midpoint. <bookmark mark='four_ready'/> The first sum is {integ['riemann_n4']:g}. <bookmark mark='refine_int'/> Double the number of slices to eight, using narrower rectangles. <bookmark mark='eight_ready'/> The refined sum is {integ['riemann_n8']:g}. The exact definite integral is {integ['integral_exact_text']}.",
             composition=comp_split,  # type: ignore[arg-type]
             objects=[
-                SceneObject(id="int_ax", kind="axes", persist=False, x_range=[-0.4, b_b + 0.8], y_range=[-0.4, ym], x_label="x", y_label="f(x)", panel_slot="left", color_role="secondary"),
+                SceneObject(id="int_ax", kind="axes", persist=False, x_range=[min(0.0, a_b)-.4, max(0.0, b_b)+.8], y_range=[ymin-margin, ymax+margin], x_label="x", y_label="f(x)", panel_slot="left", color_role="secondary"),
+                SceneObject(id="int_rects", kind="rectangle_set", persist=False, axes_id="int_ax",
+                    color_role="secondary", sweep_keyframes=[
+                        SweepKeyframe(param=0, u=0),
+                        SweepKeyframe(param=4, u=.5, rectangles=rectangles[4]),
+                        SweepKeyframe(param=8, u=1, rectangles=rectangles[8]),
+                    ]),
                 SceneObject(id="int_curve", kind="function_plot", persist=False, expr=ex_py, axes_id="int_ax", color_role="primary", label=f"y = {ex_s}"),
                 SceneObject(id="int_info", kind="concept_card", persist=False, panel_slot="right", label="Riemann Sums -> Integral", steps_list=[f"4 slices (approx.) -> {integ['riemann_n4']:g}", f"8 slices (approx.) -> {integ['riemann_n8']:g}", f"Exact integral -> {integ['integral_exact_text']}"], color_role="highlight"),
             ],
-            events=[AnimationEvent(op="create", target_id="int_ax"), AnimationEvent(op="draw", target_id="int_curve", anchor_mark="show_int"), AnimationEvent(op="reveal", target_id="int_info"), AnimationEvent(op="scale", target_id="int_info", scale_factor=1.05)],
+            events=[
+                AnimationEvent(op="create", target_id="int_ax"),
+                AnimationEvent(op="draw", target_id="int_curve", anchor_mark="show_int"),
+                AnimationEvent(op="animate_param", target_id="int_rects", anchor_mark="show_int",
+                    end_anchor_mark="four_ready", expected_end_param=4, param_range=[0,.5]),
+                AnimationEvent(op="animate_param", target_id="int_rects", anchor_mark="refine_int",
+                    end_anchor_mark="eight_ready", expected_end_param=8, param_range=[.5,1]),
+                AnimationEvent(op="reveal", target_id="int_info", anchor_mark="eight_ready"),
+            ],
             claims=[claim],
         )
         s2 = SceneV3(
