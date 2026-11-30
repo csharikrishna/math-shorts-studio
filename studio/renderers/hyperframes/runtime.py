@@ -389,6 +389,8 @@ def build_runtime_js(payload_json: str) -> str:
       }} else if (el.kind === "bar_chart" && el.bars) {{
         const g = svgEl("g", {{ opacity: p, "data-hf-elem": el.id, "data-hf-role": "bar_chart" }});
         const swiB = sweepIdxFor(el, t);
+        const stateB = swiB >= 0 ? el.sweep_frames_px[swiB] : null;
+        const selectedB = stateB?.bar_highlight_indices || [];
         const liveVals = (swiB >= 0 && el.sweep_frames_px[swiB] && el.sweep_frames_px[swiB].bar_values && el.sweep_frames_px[swiB].bar_values.length === el.bars.length)
           ? el.sweep_frames_px[swiB].bar_values
           : null;
@@ -412,7 +414,7 @@ def build_runtime_js(payload_json: str) -> str:
           const barH = el.semantic_sweep ? Math.min(maxH, fracUse*maxH) : Math.max(3, Math.min(maxH, fracUse * maxH * (swiB >= 0 ? 1 : p)));
           const colCx = bx + padX + (i + 0.5) * colW;
           const x = colCx - 0.5 * barW;
-          g.appendChild(svgEl("rect", {{ x: x, y: baseY - barH, width: barW, height: barH, fill: el.color, rx: 5, opacity: 0.92, "data-hf-bar": i }}));
+          g.appendChild(svgEl("rect", {{ x: x, y: baseY - barH, width: barW, height: barH, fill: el.color, stroke: selectedB.includes(i) ? DATA.look.ink_primary : "none", "stroke-width": selectedB.includes(i) ? 4 : 0, rx: 5, opacity: 0.92, "data-hf-bar": i }}));
           if (n <= 8 && Number.isFinite(rawVal)) {{
             const vTxt = svgEl("text", {{ x: colCx, y: baseY - barH - 8, fill: DATA.look.ink_primary, "font-size": 17, "font-weight": "600", "text-anchor": "middle", "font-variant-numeric": "tabular-nums" }});
             vTxt.setAttribute("data-hf-bar-value",i);
@@ -425,6 +427,17 @@ def build_runtime_js(payload_json: str) -> str:
             g.appendChild(txt);
           }}
         }});
+        if (stateB && Number.isFinite(stateB.bar_reference_value)) {{
+          const refY = baseY - maxH * stateB.bar_reference_value / maxLive;
+          g.appendChild(svgEl("line", {{ x1: bx+padX, x2: bx+padX+plotW,
+            y1: refY, y2: refY, stroke: DATA.look.ink_primary, "stroke-width": 2.5,
+            "stroke-dasharray": "8 5", "data-hf-bar-reference": "line" }}));
+          const refText = svgEl("text", {{ x: bx+padX, y: by+20,
+            fill: DATA.look.ink_primary, "font-size": 18, "font-weight": "600",
+            "data-hf-bar-reference": "label" }});
+          refText.textContent = stateB.bar_reference_label;
+          g.appendChild(refText);
+        }}
         svgTarget.appendChild(g);
       }} else if (el.kind === "vector_field" && el.field_arrows) {{
         const g = svgEl("g", {{ opacity: p * 0.85, "data-hf-elem": el.id }});
@@ -894,6 +907,12 @@ def build_runtime_js(payload_json: str) -> str:
       }} else if(el.kind==="bar_chart") {{
         const bars=Array.from(node.querySelectorAll("[data-hf-bar]"));
         observed.bar_count=bars.length;
+        observed.bar_highlight_indices=bars.filter(b=>num(b,"stroke-width")>=3 && b.getAttribute("stroke")!=="none").map(b=>Number(b.getAttribute("data-hf-bar")));
+        const reference=node.querySelector('[data-hf-bar-reference="line"]');
+        if(reference) {{
+          observed.bar_reference_y=num(reference,"y1");
+          observed.bar_reference_label=node.querySelector('[data-hf-bar-reference="label"]')?.textContent||"";
+        }}
         for(const bar of bars) {{
           const i=bar.getAttribute("data-hf-bar");
           observed["bar_height_"+i]=num(bar,"height");
