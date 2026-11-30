@@ -6,6 +6,7 @@ import logging
 import re
 import shutil
 import threading
+import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -150,6 +151,9 @@ def list_output_library() -> list[dict[str, Any]]:
             "format": man.get("format_name", "widescreen_hd"),
             "theme": man.get("look_name", "light"),
             "media_url": f"/api/media/{jid}" if jid else None,
+            "review_url": f"/api/artifacts/{jid}/review" if jid else None,
+            "caption_urls": {ext: f"/api/artifacts/{jid}/{ext}" for ext in ("srt", "vtt")
+                             if jid and mp4.with_name(mp4.stem.rsplit("_", 2)[0] + "." + ext).is_file()},
         })
     return items
 
@@ -186,10 +190,36 @@ def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> N
             atomic_json(bdir / "reviewed_lesson.json", payload)
             atomic_json(bdir / "plan.json", payload["plan"])
             atomic_json(bdir / "instructional_plan.json", {"modules": payload["modules"]})
+            capture_started = 0.0
+
+            def report_progress(stage: str, current: int, total: int) -> None:
+                nonlocal capture_started
+                now = time.monotonic()
+                labels = {
+                    "audio": "Preparing narration and assets",
+                    "compile": "Compiling timed lesson",
+                    "capture": "Capturing and encoding frames",
+                    "finalize": "Finalizing video and audio",
+                    "retry": "Encoder interrupted; retrying once",
+                    "qa": "Checking video quality and evidence",
+                }
+                eta = None
+                if stage == "capture":
+                    if current == 0:
+                        capture_started = now
+                    elif capture_started and current < total and now - capture_started >= 3:
+                        eta = round((now - capture_started) * (total - current) / current)
+                with _JOBS_LOCK:
+                    job = _JOBS[job_id]
+                    if job.get("status") == "rendering" and not cancel_ev.is_set():
+                        # Live telemetry is ephemeral; do not fsync on every frame.
+                        job.update(progress=labels[stage], stage=stage,
+                                   frames_done=current, frames_total=total, capture_eta_s=eta)
+
             result = get_backend("hyperframes").render(
                 plan, slug=stem, format_name=req.format_name, look_name=req.theme,
                 out_path=out_mp4, build_dir=bdir, tts_engine="kokoro",
-                allow_edge_fallback=False, cancel_event=cancel_ev,
+                allow_edge_fallback=False, cancel_event=cancel_ev, progress=report_progress,
             )
             if cancel_ev.is_set():
                 _update_job(job_id, status="cancelled", progress="Cancelled; output not released.")
@@ -225,7 +255,8 @@ def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> N
             if cancel_ev.is_set():
                 _update_job(job_id, status="cancelled", progress="Cancelled; output not released.")
                 return
-            _finish_job(job_id, cancel_ev, progress=f"Rendered: {man.get('production_state', 'rendered')}.",
+            _finish_job(job_id, cancel_ev, stage="completed", capture_eta_s=None,
+                        progress=f"Rendered: {man.get('production_state', 'rendered')}.",
                         video_path=str(result.video_path), manifest_path=str(man_p),
                         production_state=man.get("production_state", "rendered"),
                         qa_overall_score=man.get("qa_overall_score", 0), duration_s=result.duration_s)
@@ -305,6 +336,24 @@ _UI_ASSETS = {
     "/assets/studio.css": ("studio.css", "text/css; charset=utf-8"),
     "/assets/studio.js": ("studio.js", "application/javascript; charset=utf-8"),
 }
+
+
+def _artifact_path(job_id: str, kind: str) -> Path:
+    video = _media_path(job_id)
+    if kind == "review":
+        candidate = video.parent / "REVIEW.json"
+    elif kind in ("srt", "vtt"):
+        candidate = video.with_name(video.stem.rsplit("_", 2)[0] + "." + kind)
+    else:
+        raise FileNotFoundError("Unknown artifact.")
+    if (not candidate.resolve().is_relative_to(video.parent.resolve())
+            or not candidate.is_file() or candidate.stat().st_size > 8 * 1024 * 1024):
+        raise FileNotFoundError("Completed artifact not found.")
+    if kind == "review":
+        manifest = json.loads(video.with_suffix(".manifest.json").read_text(encoding="utf-8"))
+        if sha256_file(candidate) != manifest.get("renderer_config", {}).get("qa_evidence_sha256"):
+            raise ValueError("QA evidence does not match manifest.")
+    return candidate
 
 
 def _parse_lesson_request(body: dict[str, Any]) -> tuple[LessonRequest, int]:
@@ -401,6 +450,23 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
             except (ConnectionError, OSError):
                 return
 
+        def _send_artifact(self, job_id: str, kind: str) -> None:
+            try:
+                artifact = _artifact_path(job_id, kind)
+                raw = artifact.read_bytes()
+            except (OSError, ValueError, TypeError, AttributeError):
+                self._send_json({"error": "Completed artifact not available"}, 404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8" if kind == "review" else "text/plain; charset=utf-8")
+            if kind != "review":
+                self.send_header("Content-Disposition", f'attachment; filename="captions.{kind}"')
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(raw)
+
         def do_GET(self) -> None:
             if not self._is_local():
                 self.close_connection = True
@@ -422,6 +488,9 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
                 self._send_json(job or {"error":"Job not found"}, status=200 if job else 404); return
             if path.startswith("/api/media/"):
                 self._send_video(path.rsplit("/",1)[-1]); return
+            match = re.fullmatch(r"/api/artifacts/([0-9a-f]{32})/(review|srt|vtt)", path)
+            if match:
+                self._send_artifact(*match.groups()); return
             if path in _UI_ASSETS:
                 name, content_type = _UI_ASSETS[path]
                 raw = (_UI_DIR / name).read_bytes()
