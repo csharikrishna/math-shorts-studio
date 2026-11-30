@@ -314,7 +314,7 @@ MATH_CAPABILITIES: dict[str, MathCapability] = {
         compatible_visuals=["bar_chart", "number_line"],
         supported_animations=["bar_scale"],
         composable_with=["division_sharing"],
-        topic_keywords=["mean", "median", "average", "statistics", "central tendency"],
+        topic_keywords=["mean", "median", "average", "statistics", "central tendency", "range of data", "data range"],
         anti_keywords=["normal distribution", "standard deviation calculus"],
     ),
     "quadratic_equation": MathCapability(
