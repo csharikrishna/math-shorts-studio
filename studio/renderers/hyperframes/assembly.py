@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 import json
 import tempfile
 import time
@@ -67,30 +68,44 @@ class HyperFramesBackend(RenderBackend):
         out_mp4 = out_path or (PROJECT_ROOT / "output" / f"HF_{slug}_{format_name}.mp4")
         out_mp4.parent.mkdir(parents=True, exist_ok=True)
 
-        if audio_timeline is None:
-            from studio.creative.dialogue import resolve_speaker_voices
+        site_dir = bdir / "site"
+        site_dir.mkdir(parents=True, exist_ok=True)
+        def prepare_assets():
+            stage_fonts_to_site(site_dir)
+            stage_katex_to_site(site_dir)
+        # Asset copies and design setup do not depend on aligned speech.
+        # Compile the final timed scene graph only after actual audio is available.
+        prep_start = time.perf_counter()
+        with ThreadPoolExecutor(max_workers=1, thread_name_prefix="hf-assets") as executor:
+            assets = executor.submit(prepare_assets)
+            design = default_design_spec(format_name=format_name, look_name=resolved_look)
+            if audio_timeline is None:
+                from studio.creative.dialogue import resolve_speaker_voices
 
-            sp_voices = resolve_speaker_voices(voice_override=voice if voice != "en-US-AndrewNeural" else None)
-            beats = [
-                BeatSpec(
-                    id=s.scene_id,
-                    narration=s.narration,
-                    caption=s.purpose,
-                    pause_after=max(0.30, float(getattr(s, "think_pause_s", 0.30))),
-                    speaker=s.speaker,
+                sp_voices = resolve_speaker_voices(voice_override=voice if voice != "en-US-AndrewNeural" else None)
+                beats = [
+                    BeatSpec(
+                        id=s.scene_id,
+                        narration=s.narration,
+                        caption=s.purpose,
+                        pause_after=max(0.30, float(getattr(s, "think_pause_s", 0.30))),
+                        speaker=s.speaker,
+                    )
+                    for s in plan.scenes
+                ]
+                audio_timeline = build_voice_timeline(
+                    beats,
+                    build_dir=bdir,
+                    voice=voice,
+                    rate=rate,
+                    pitch=pitch,
+                    engine=tts_engine,
+                    allow_edge_fallback=allow_edge_fallback,
+                    speaker_voices=sp_voices,
                 )
-                for s in plan.scenes
-            ]
-            audio_timeline = build_voice_timeline(
-                beats,
-                build_dir=bdir,
-                voice=voice,
-                rate=rate,
-                pitch=pitch,
-                engine=tts_engine,
-                allow_edge_fallback=allow_edge_fallback,
-                speaker_voices=sp_voices,
-            )
+
+            assets.result()
+        audio_assets_s = time.perf_counter() - prep_start
 
         check_cancelled()
         from studio.captions import CaptionIR
@@ -103,7 +118,7 @@ class HyperFramesBackend(RenderBackend):
             )
         shared_cap_ir = CaptionIR.model_validate_json(cap_ir_file.read_text(encoding="utf-8")) if cap_ir_file.exists() else None
 
-        design = default_design_spec(format_name=format_name, look_name=resolved_look)
+        compile_start = time.perf_counter()
         html_doc, _total_dur = compile_plan_to_html(
             plan,
             design,
@@ -115,11 +130,8 @@ class HyperFramesBackend(RenderBackend):
         )
         semantic_schedule = json.loads((bdir / "semantic_schedule.json").read_text(encoding="utf-8"))["checkpoints"]
         semantic_evidence_path = bdir / "semantic_evidence.json"
-        site_dir = bdir / "site"
-        site_dir.mkdir(parents=True, exist_ok=True)
-        stage_fonts_to_site(site_dir)
-        stage_katex_to_site(site_dir)
         (site_dir / "index.html").write_text(html_doc, encoding="utf-8")
+        compile_s = time.perf_counter() - compile_start
 
         fps = prof.fps
         ffmpeg_bin = find_ffmpeg()
@@ -281,6 +293,10 @@ class HyperFramesBackend(RenderBackend):
                 telemetry_summary={
                     "render_time_s": round(dt, 3),
                     "captured_frames": captured_frames,
+                    "audio_and_asset_prep_s": round(audio_assets_s,3),
+                    "compile_s": round(compile_s,3),
+                    "encoder": enc_name,
+                    "fps": fps,
                     "total_frames": total_frames,
                 },
             )
