@@ -127,6 +127,8 @@ def build_reviewed_draft(req: LessonRequest, *, seed: int = 42,
                          topics: list[str] | None = None, provider: Any = None,
                          worked_inputs: list[dict[str, Any] | None] | None = None,
                          objective_variants: list[str | None] | None = None) -> dict[str, Any]:
+    source_commit=current_git_commit()
+    source_tree=current_working_tree_state()[1]
     clean = check_request(req, topics if topics is not None else [req.topic], seed, objective_variants=objective_variants)
     # Validate ALL authored examples before invoking any provider.
     if worked_inputs is None:
@@ -172,10 +174,12 @@ def build_reviewed_draft(req: LessonRequest, *, seed: int = 42,
     if report.get("issues") or report.get("failed"):
         raise ValueError("Generated lesson did not pass preflight: " + "; ".join(map(str, report.get("issues", []) + report.get("failed", [])))[:1600])
     body = final.model_dump(mode="json")
+    if source_commit!=current_git_commit() or source_tree!=current_working_tree_state()[1]:
+        raise ValueError("Application revision changed during planning; generate a new preview.")
     return {
         "draft_schema": DRAFT_SCHEMA,
-        "source_commit": current_git_commit(),
-        "source_tree": current_working_tree_state()[1],
+        "source_commit": source_commit,
+        "source_tree": source_tree,
         "request": req.model_dump(mode="json"),
         "topics": clean,
         "worked_inputs": inputs,
