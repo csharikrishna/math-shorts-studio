@@ -728,6 +728,9 @@ def audit_educational_quality(
 
     contract_count = sum(1 for scene in getattr(plan, "scenes", [])
                          for event in scene.events if getattr(event, "end_anchor_mark", None))
+    cats["semantic_state_alignment"] = "not_evaluated"
+    metrics.append(f"semantic_contract_coverage: planned_endpoints={contract_count}; "
+                   "scope=declared endpoints only, not all visual or mathematical claims")
     if contract_count or semantic_schedule:
         from studio.renderers.hyperframes.semantic_timeline import verify_evidence, verify_plan_schedule
         cats["semantic_state_alignment"] = "not_evaluated"
@@ -756,6 +759,12 @@ def audit_educational_quality(
     uneval_req = sum(1 for k in req_cats if cats.get(k) != "passed")
     unsupported_pen = min(25.0, float(cov.unsupported) * 4.0 + float(cov.human_review_required) * 2.5)
     score = max(0.0, 100.0 - blockers * 20.0 - warnings * 6.0 - uneval_req * 10.0 - unsupported_pen)
+
+    if getattr(plan, "strategy", "") == "k12_capability_lesson" and not contract_count:
+        # Zero coverage is not equivalent to a verified semantic alignment.
+        # Static lessons remain publishable under the existing policy.
+        score = min(score, 90.0)
+        metrics.append("semantic_coverage_limit: no declared endpoints; score capped at 90")
 
     if video_path is None or not video_path.exists():
         if blockers > 0 or cov.failed > 0 or len(plan_issues) > 0:
