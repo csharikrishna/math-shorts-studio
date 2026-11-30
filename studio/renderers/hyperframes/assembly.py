@@ -331,6 +331,9 @@ class HyperFramesBackend(RenderBackend):
                 if draft.get("plan_sha256") != sha256_json(plan.model_dump(mode="json")):
                     raise ValueError("Rendered plan differs from the reviewed lesson draft.")
                 config["reviewed_lesson_sha256"] = sha256_file(draft_p)
+                if draft.get("publication"):
+                    atomic_json(bdir / "PUBLICATION.json", draft["publication"])
+                    config["publication_sha256"] = sha256_file(bdir / "PUBLICATION.json")
             check_cancelled()
             build_and_write_manifest(
                 slug=slug,
