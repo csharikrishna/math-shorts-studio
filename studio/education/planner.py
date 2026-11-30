@@ -979,7 +979,43 @@ def _namespace_example_scene(scene: SceneV3, scene_id: str) -> SceneV3:
     return result
 
 
-def _visual_worked_demo(hook: SceneV3, demo: SceneV3, scene_id: str) -> SceneV3:
+def _compact_replay(worked: WorkedExample) -> str | None:
+    """Concise verification speech for repeated complex demonstrations.
+
+    All spoken result anchors remain explicit and in their original order.
+    This is not free-form summarization of a contracted scene.
+    """
+    p=worked.params
+    if worked.capability_id == "definite_integral_area":
+        r=exact_definite_integral(p["expr"],p["a"],p["b"])
+        label="exact" if r["midpoint_exact"] else "approximately"
+        return (f"<bookmark mark='show_int'/> Four midpoint rectangles give "
+                f"<bookmark mark='four_ready'/> {label} {r['riemann_n4_text']}. "
+                f"<bookmark mark='refine_int'/> Eight narrower rectangles give "
+                f"<bookmark mark='eight_ready'/> {label} {r['riemann_n8_text']}. "
+                f"The integral is exactly {r['integral_exact_text']}.")
+    if worked.capability_id == "coordinate_points":
+        r=exact_coordinate_slope(**p)
+        nar="<bookmark mark='draw_sl'/> Connect the two plotted points. <bookmark mark='line_ready'/> "
+        if r["dy"]:
+            nar+=(f"<bookmark mark='run_start'/> Move horizontally. <bookmark mark='run_ready'/> Run {r['dx']}. "
+                  f"<bookmark mark='rise_start'/> Move vertically. <bookmark mark='rise_ready'/> Rise {r['dy']}. ")
+        else:
+            nar+=f"Run {r['dx']}, zero rise. "
+        return nar+f"<bookmark mark='slope_ready'/> Rise divided by run gives {r['slope']}."
+    if worked.capability_id == "statistics_mean_median":
+        r=exact_statistics_mean_median(p["values"])
+        middle="Average the middle pair." if len(p["values"])%2==0 else "Select the middle value."
+        nar=(f"<bookmark mark='show_ratio'/> Check ascending order. <bookmark mark='sorted_ready'/> "
+             f"<bookmark mark='median_start'/> {middle} <bookmark mark='median_ready'/> Median {r['median']}. "
+             f"<bookmark mark='mean_start'/> Divide the total by the count. <bookmark mark='mean_ready'/> Mean {r['mean']}.")
+        if worked.objective_variant=="range":
+            nar+=f" <bookmark mark='range_start'/> Compare the extremes. <bookmark mark='range_ready'/> Range {r['range']}."
+        return nar
+    return None
+
+
+def _visual_worked_demo(hook: SceneV3, demo: SceneV3, scene_id: str, *, worked: WorkedExample | None = None, compact: bool = False) -> SceneV3:
     """Retain mathematical context rather than replacing it with a text card."""
     if any(obj.kind != "concept_card" for obj in demo.objects):
         return demo if scene_id == demo.scene_id else _namespace_example_scene(demo, scene_id)
@@ -989,9 +1025,13 @@ def _visual_worked_demo(hook: SceneV3, demo: SceneV3, scene_id: str) -> SceneV3:
         # Prefer a different, deliberately authored explanation with every
         # required bookmark. Otherwise preserve the original timing contract.
         required = {mark for event in result.events for mark in (event.anchor_mark, event.end_anchor_mark) if mark}
-        present = set(re.findall(r"<bookmark\s+mark=[\x27\x22](\w+)[\x27\x22]\s*/>", demo.narration))
-        if required <= present:
-            result.narration = demo.narration
+        candidate = _compact_replay(worked) if compact and worked is not None else None
+        candidate = candidate or demo.narration
+        mark_pattern = r"<bookmark\s+mark=[\x27\x22](\w+)[\x27\x22]\s*/>"
+        present = re.findall(mark_pattern, candidate)
+        original = re.findall(mark_pattern, hook.narration)
+        if required <= set(present) and [m for m in present if m in required] == [m for m in original if m in required]:
+            result.narration = candidate
         return result
     # Replay the relevant mathematical state while explaining the actual solution.
     result.narration = demo.narration
@@ -1054,7 +1094,8 @@ def generate_k12_lesson_plan(
     aspect = "9:16" if req.format_name.startswith("shorts") else "16:9"
     comp_split = "stacked_comparison" if aspect == "9:16" else "side_by_side_comparison"
     s1, s2 = _build_hook_and_visual_scenes(cap.capability_id, spec, worked, aspect)
-    s2 = _visual_worked_demo(s1, s2, s2.scene_id)
+    compact_replays = req.duration_minutes <= 2.0
+    s2 = _visual_worked_demo(s1, s2, s2.scene_id, worked=worked, compact=compact_replays)
     scenes: list[SceneV3] = [s1]
     actions_used = ["introduce_concrete", "construct_visual", "solve_worked", "independent_practice", "reveal_summarize"]
 
@@ -1137,7 +1178,7 @@ def generate_k12_lesson_plan(
         cap.capability_id, spec, practice_example, aspect,
     )
     answer_scene = _namespace_example_scene(practice_hook, "s4_answer_recap")
-    solution_scene = _visual_worked_demo(practice_hook, practice_demo, "s5_practice_solution")
+    solution_scene = _visual_worked_demo(practice_hook, practice_demo, "s5_practice_solution", worked=practice_example, compact=compact_replays)
     if cap.capability_id == "linear_equation":
         obj = answer_scene.objects[0]
         obj.lhs_text = "x"
