@@ -67,14 +67,29 @@ def _load_persisted_jobs() -> None:
 _load_persisted_jobs()
 
 
+def _update_job_locked(job_id: str, **changes: Any) -> None:
+    """Update and persist under the same lock; no published state on write failure."""
+    old = dict(_JOBS[job_id])
+    _JOBS[job_id].update(changes)
+    try:
+        _persist_jobs_locked()
+    except OSError as exc:
+        _JOBS[job_id] = {**old, "persistence_error": str(exc)}
+        raise
+
+
 def _update_job(job_id: str, **changes: Any) -> None:
     with _JOBS_LOCK:
-        _JOBS[job_id].update(changes)
-        try:
-            _persist_jobs_locked()
-        except OSError as exc:
-            _JOBS[job_id]["persistence_error"] = str(exc)
-            raise
+        _update_job_locked(job_id, **changes)
+
+
+def _finish_job(job_id: str, cancel_ev: threading.Event, **result: Any) -> None:
+    """Cancellation and publication compete under one lock, never both win."""
+    with _JOBS_LOCK:
+        if cancel_ev.is_set() or _JOBS[job_id].get("cancel_requested"):
+            _update_job_locked(job_id, status="cancelled", progress="Cancelled; output not released.")
+        else:
+            _update_job_locked(job_id, status="completed", **result)
 
 
 def list_output_library() -> list[dict[str, Any]]:
@@ -120,14 +135,26 @@ def list_output_library() -> list[dict[str, Any]]:
 
 
 def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> None:
+    acquired = False
     try:
-        with _RENDER_SEMAPHORE:
+        while not cancel_ev.is_set():
+            if _RENDER_SEMAPHORE.acquire(timeout=0.1):
+                acquired = True
+                break
+        if not acquired:
+            _update_job(job_id, status="cancelled", progress="Cancelled before rendering.")
+            return
+        if acquired:
             if cancel_ev.is_set():
                 _update_job(job_id, status="cancelled", progress="Cancelled before rendering.")
                 return
             payload = _draft_store().get(draft_id)
             req, plan = read_render_draft(payload)
-            _update_job(job_id, status="rendering", progress="Rendering the reviewed lesson; no replanning.")
+            with _JOBS_LOCK:
+                if cancel_ev.is_set() or _JOBS[job_id].get("cancel_requested"):
+                    _update_job_locked(job_id, status="cancelled", progress="Cancelled before rendering.")
+                    return
+                _update_job_locked(job_id, status="rendering", progress="Rendering the reviewed lesson; no replanning.")
             slug = re.sub(r"[^a-z0-9]+", "_", plan.topic.lower()).strip("_")[:32] or "lesson"
             stem = f"k12_c{req.grade}_{slug}"
             prod_dir = OUTPUT_DIR / f"prod_{job_id}"
@@ -176,7 +203,7 @@ def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> N
             if cancel_ev.is_set():
                 _update_job(job_id, status="cancelled", progress="Cancelled; output not released.")
                 return
-            _update_job(job_id, status="completed", progress=f"Rendered: {man.get('production_state', 'rendered')}.",
+            _finish_job(job_id, cancel_ev, progress=f"Rendered: {man.get('production_state', 'rendered')}.",
                         video_path=str(result.video_path), manifest_path=str(man_p),
                         production_state=man.get("production_state", "rendered"),
                         qa_overall_score=man.get("qa_overall_score", 0), duration_s=result.duration_s)
@@ -187,6 +214,8 @@ def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> N
         except OSError:
             pass  # _update_job already records the persistence error for local inspection.
     finally:
+        if acquired:
+            _RENDER_SEMAPHORE.release()
         with _JOBS_LOCK:
             _CANCEL_EVENTS.pop(job_id, None)
 
@@ -197,7 +226,12 @@ def _enqueue(draft_id: str, *, retry_of: str | None = None) -> dict[str, Any]:
     jid = uuid.uuid4().hex
     cancel_ev = threading.Event()
     with _JOBS_LOCK:
-        if sum(j.get("status") in _ACTIVE for j in _JOBS.values()) >= MAX_ACTIVE_JOBS:
+        # Concurrent submissions of the same frozen draft share the active job.
+        # Completed jobs may be deliberately rendered again.
+        for existing_id, existing in _JOBS.items():
+            if existing.get("draft_id") == draft_id and existing.get("status") in _ACTIVE and not existing.get("cancel_requested"):
+                return {"job_id": existing_id, "status": existing["status"], "draft_id": draft_id, "deduplicated": True}
+        if len(_CANCEL_EVENTS) >= MAX_ACTIVE_JOBS:
             raise RuntimeError("Production queue is full. Wait for or cancel an existing job.")
         entry = {"job_id": jid, "draft_id": draft_id, "status": "queued", "progress": "Queued",
                  "topic": req.topic, "grade": req.grade, "seed": payload["seed"],
@@ -214,9 +248,11 @@ def _enqueue(draft_id: str, *, retry_of: str | None = None) -> dict[str, Any]:
     try:
         thread.start()
     except RuntimeError:
-        _update_job(jid, status="failed", error="Could not start production worker.")
-        with _JOBS_LOCK:
-            _CANCEL_EVENTS.pop(jid, None)
+        try:
+            _update_job(jid, status="failed", error="Could not start production worker.")
+        finally:
+            with _JOBS_LOCK:
+                _CANCEL_EVENTS.pop(jid, None)
         raise
     return {"job_id": jid, "status": "queued", "draft_id": draft_id}
 
@@ -653,13 +689,11 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
                             self._send_json({"error":"No active job"}, 409); return
                         was_queued = _JOBS[jid].get("status") == "queued"
                         ev.set()
-                        _JOBS[jid]["cancel_requested"] = True
+                        changes = {"cancel_requested": True,
+                                   "progress": "Cancelled while queued." if was_queued else "Cancellation requested..."}
                         if was_queued:
-                            _JOBS[jid]["status"] = "cancelled"
-                            _JOBS[jid]["progress"] = "Cancelled while queued."
-                        else:
-                            _JOBS[jid]["progress"] = "Cancellation requested..."
-                        _persist_jobs_locked()
+                            changes["status"] = "cancelled"
+                        _update_job_locked(jid, **changes)
                     self._send_json({"job_id":jid,"cancel_requested":True}); return
                 if path.startswith("/api/jobs/") and path.endswith("/retry"):
                     jid = path.split("/")[-2]
