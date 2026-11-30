@@ -109,6 +109,13 @@ class TestTeachingIntegration(unittest.TestCase):
                     if kind=="rectangle_set":
                         self.assertEqual([cp["expected"]["rectangle_count"] for cp in checks],[4,8])
 
+    def test_tampered_world_space_integral_geometry_is_rejected(self):
+        _, plan, _ = generate_k12_lesson_plan(LessonRequest(grade=12,topic="Definite integrals"))
+        rectangle = next(o for s in plan.scenes for o in s.objects if o.kind=="rectangle_set")
+        rectangle.sweep_keyframes[1].rectangles[0][3] += 2
+        report=verify_v3_plan_detailed(plan)
+        self.assertTrue(any("declared midpoint function" in issue for issue in report["issues"]))
+
     def test_slope_horizontal_and_negative_run(self):
         req=LessonRequest(grade=8, topic="Coordinate geometry")
         spec, _, _=generate_k12_lesson_plan(req)
