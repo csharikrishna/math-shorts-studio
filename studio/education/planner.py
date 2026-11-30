@@ -646,6 +646,7 @@ def _build_hook_and_visual_scenes(
                 AnimationEvent(op="create", target_id=obj_l.id),
                 AnimationEvent(op="animate_param", target_id=obj_l.id, anchor_mark="show_ratio",
                     end_anchor_mark="sorted_ready", expected_end_param=last, param_range=[0,sort_u]),
+                AnimationEvent(op="reveal", target_id=obj_r.id, anchor_mark="sorted_ready"),
                 AnimationEvent(op="animate_param", target_id=obj_l.id, anchor_mark="median_start",
                     end_anchor_mark="median_ready", expected_end_param=last+1, param_range=[sort_u,median_u]),
                 AnimationEvent(op="animate_param", target_id=obj_l.id, anchor_mark="mean_start",
@@ -654,7 +655,6 @@ def _build_hook_and_visual_scenes(
             if range_goal:
                 s1.events.append(AnimationEvent(op="animate_param",target_id=obj_l.id,anchor_mark="range_start",
                     end_anchor_mark="range_ready",expected_end_param=last+3,param_range=[mean_u,1]))
-            s1.events.append(AnimationEvent(op="reveal",target_id=obj_r.id,anchor_mark="sorted_ready"))
         if cap_id == "exponents_powers":
             s1.events = [AnimationEvent(op="animate_param",target_id=obj_l.id,param_range=[0,1],anchor_mark="show_ratio",end_anchor_mark="powers_ready",expected_end_param=ex), AnimationEvent(op="reveal",target_id=obj_r.id,anchor_mark="powers_ready")]
         s2 = SceneV3(
@@ -875,9 +875,9 @@ def _build_hook_and_visual_scenes(
                 AnimationEvent(op="draw", target_id="int_curve", anchor_mark="show_int"),
                 AnimationEvent(op="animate_param", target_id="int_rects", anchor_mark="show_int",
                     end_anchor_mark="four_ready", expected_end_param=4, param_range=[0,.5]),
+                AnimationEvent(op="reveal", target_id="int_info", anchor_mark="four_ready"),
                 AnimationEvent(op="animate_param", target_id="int_rects", anchor_mark="refine_int",
                     end_anchor_mark="eight_ready", expected_end_param=8, param_range=[.5,1]),
-                AnimationEvent(op="reveal", target_id="int_info", anchor_mark="four_ready"),
             ],
             claims=[claim],
         )
