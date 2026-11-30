@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 
 from studio.education.capabilities import MATH_CAPABILITIES
 from studio.education.worked_inputs import input_contract
+from studio.education.objective_variants import VARIANTS
 from studio.education.planner import UnsupportedTopicError
 from studio.education.profiles import CBSE_MATH_INDEX, LessonRequest
 from studio.education.reviewed_lesson import build_reviewed_draft, read_render_draft
@@ -312,6 +313,7 @@ STUDIO_HTML = """<!doctype html>
     <label for="exact_cap">Mathematical capability (selected grade)</label>
     <select id="exact_cap"></select>
     <div id="exact_fields"></div>
+    <div id="variant_fields"></div>
     <p id="exact_restriction" style="font-size:12px"></p>
     <p style="font-size:12px">Edit the example values below. Independent practice is generated separately. Exact mode currently supports one objective in the browser.</p>
   </div>
@@ -390,6 +392,13 @@ function syncExactCapabilities() {
 function renderExactFields() {
   const wrap=$("exact_fields"); wrap.replaceChildren();
   const c=capabilityCatalog.find(c=>c.capability_id===$("exact_cap").value);
+  const variants=$("variant_fields"); variants.replaceChildren();
+  if(c?.objective_variants?.length) {
+    const lab=make("label","Assessment goal",variants);lab.htmlFor="exact_variant";
+    const select=make("select",null,variants);select.id="exact_variant";
+    for(const v of c.objective_variants){const o=make("option",v,select);o.value=v;}
+    select.addEventListener("input",invalidate);
+  }
   const contract=c?.worked_input_contract;
   $("exact_restriction").textContent=contract?.restriction || "";
   if (!contract) return;
@@ -427,7 +436,7 @@ function exactPayload() {
       out[f.name]=v;
     }
   }
-  return {topics:[c.capability_id],worked_inputs:[out]};
+  return {topics:[c.capability_id],worked_inputs:[out],objective_variants:[$("exact_variant")?.value || null]};
 }
 function status(msg) { $("status-box").style.display = "block"; $("status-box").textContent = msg; }
 function invalidate() { previewVersion++; draft = null; $("render-btn").disabled = true; }
@@ -564,7 +573,7 @@ def _parse_lesson_request(body: dict[str, Any]) -> tuple[LessonRequest, int]:
     seed = body.get("seed", 42)
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise ValueError("Seed must be an integer.")
-    data = {k: v for k, v in body.items() if k not in ("seed", "topics", "worked_inputs")}
+    data = {k: v for k, v in body.items() if k not in ("seed", "topics", "worked_inputs", "objective_variants")}
     return LessonRequest.model_validate(data), seed
 
 
@@ -649,7 +658,7 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
             if path == "/api/library":
                 self._send_json({"items": list_output_library()}); return
             if path == "/api/capabilities":
-                self._send_json({"capabilities": [{**c.model_dump(), "worked_input_contract": input_contract(c.capability_id)} for c in MATH_CAPABILITIES.values()]}); return
+                self._send_json({"capabilities": [{**c.model_dump(), "worked_input_contract": input_contract(c.capability_id), "objective_variants": list(VARIANTS.get(c.capability_id, ()))} for c in MATH_CAPABILITIES.values()]}); return
             if path == "/api/curriculum":
                 self._send_json({"entries": [v.model_dump() for v in CBSE_MATH_INDEX.values()]}); return
             if path == "/api/jobs":
@@ -717,7 +726,8 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
                         req, seed = _parse_lesson_request(body)
                         prov = get_provider("gemini") if use_llm else None
                         payload = build_reviewed_draft(req, seed=seed, topics=body.get("topics"), provider=prov,
-                                                         worked_inputs=body.get("worked_inputs"))
+                                                         worked_inputs=body.get("worked_inputs"),
+                                                         objective_variants=body.get("objective_variants"))
                         draft_id = _draft_store().put(payload)
                     finally:
                         _PREVIEW_SEMAPHORE.release()
