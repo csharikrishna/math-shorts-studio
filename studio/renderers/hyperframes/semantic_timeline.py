@@ -11,7 +11,7 @@ from collections import defaultdict
 from typing import Any
 
 SUPPORTED_KINDS = frozenset({"number_line", "counting_group", "fraction_bar",
-                             "fraction_circle", "equation_balance", "point", "line", "array_grid", "bar_chart"})
+                             "fraction_circle", "equation_balance", "point", "line", "array_grid", "bar_chart", "rectangle_set"})
 
 
 def deadline_window(marks: dict[str, float], start_mark: str, end_mark: str,
@@ -79,6 +79,16 @@ def checkpoint(*, scene_id: str, element: dict[str, Any], u: float,
                 raise ValueError("Fraction subdivision must be a positive integer")
             expected = {"parts": f["den"] * f.get("wholes", 1) * int(expected_param),
                         "filled": f["num"] * int(expected_param), "label": k["label"]}
+    elif kind == "rectangle_set":
+        rects = k.get("rectangles_px", [])
+        if not 1 <= len(rects) <= 64 or len(rects) != expected_param:
+            raise ValueError("Rectangle checkpoint requires the declared number of rectangles (1..64)")
+        expected = {"rectangle_count": len(rects)}
+        for i, rect in enumerate(rects):
+            if len(rect) != 4 or not all(map(math.isfinite, rect)) or rect[2] <= 0 or rect[3] < 0:
+                raise ValueError("Invalid rectangle geometry")
+            for name, value in zip(("x", "y", "width", "height"), rect):
+                expected[f"rect_{i}_{name}"] = value
     elif kind == "bar_chart":
         values = k.get("bar_values", [])
         if len(values) != len(element["bars"]) or any(not math.isfinite(v) or v < 0 for v in values):
@@ -128,7 +138,7 @@ def compare_observation(expected: dict[str, Any], observed: Any) -> list[str]:
         actual = observed.get(name)
         if isinstance(value, (int, float)) and not isinstance(value, bool):
             # Pixel coordinates use a small tolerance; discrete counts are exact.
-            tol = 0.5 if name in ("cx", "cy", "x1", "x2", "y1", "y2") or name.startswith("bar_height_") else 0.0
+            tol = 0.5 if name in ("cx", "cy", "x1", "x2", "y1", "y2") or name.startswith(("bar_height_", "rect_")) else 0.0
             ok = isinstance(actual, (int, float)) and not isinstance(actual, bool) and math.isclose(actual, value, abs_tol=tol, rel_tol=0)
         else:
             ok = actual == value
