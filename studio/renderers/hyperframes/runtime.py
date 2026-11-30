@@ -93,6 +93,24 @@ def build_runtime_js(payload_json: str) -> str:
     return Math.min(el.sweep_frames_px.length - 1, Math.round(u * (el.sweep_frames_px.length - 1)));
   }}
 
+  // Only animate true adjacent permutations. Keep the exact data values intact.
+  function barSwapAt(el,t) {{
+    if(el.kind!=="bar_chart" || !el.semantic_sweep) return null;
+    const frames=el.sweep_frames_px||[], u=sweepUFor(el,t);
+    for(let k=1;k<frames.length;k++) {{
+      const a=frames[k-1], b=frames[k];
+      if(!(a.u+1e-7<u && u<b.u-1e-7)) continue;
+      const av=a.bar_values||[], bv=b.bar_values||[];
+      if(av.length!==bv.length || av.length!==el.bars.length ||
+         a.bar_highlight_indices?.length || b.bar_highlight_indices?.length ||
+         Number.isFinite(a.bar_reference_value)||Number.isFinite(b.bar_reference_value)) return null;
+      const dif=av.map((v,i)=>v!==bv[i]?i:-1).filter(i=>i>=0);
+      if(dif.length!==2 || dif[1]!==dif[0]+1 || av[dif[0]]!==bv[dif[1]] || av[dif[1]]!==bv[dif[0]]) return null;
+      return {{from:a,i:dif[0],j:dif[1],progress:easeInOutCubic((u-a.u)/(b.u-a.u))}};
+    }}
+    return null;
+  }}
+
   function cameraViewBoxAt(t) {{
     const zEvs = DATA.zoom_events || [];
     let vx = 0, vy = 0, vw = DATA.width, vh = DATA.height;
@@ -164,6 +182,7 @@ def build_runtime_js(payload_json: str) -> str:
       }}
       if(el.kind==="equation_balance" && el.sweep_segments) extra += ":pending"+el.sweep_segments.findIndex(s=>t>=s.t0&&t<s.t1);
       if(el.step_times) extra += ":steps"+el.step_times.filter(at=>t>=at).length;
+      if(el.kind==="bar_chart") {{ const swap=barSwapAt(el,t); if(swap) extra+=":swap"+swap.i+":"+swap.progress.toFixed(5); }}
       // Transforms must participate in static-frame signatures; otherwise an animated
       // scale/translation can freeze after its initial entrance.
       for(const tr of el.transforms || []) {{
@@ -415,10 +434,11 @@ def build_runtime_js(payload_json: str) -> str:
       }} else if (el.kind === "bar_chart" && el.bars) {{
         const g = svgEl("g", {{ opacity: p, "data-hf-elem": el.id, "data-hf-role": "bar_chart" }});
         const swiB = sweepIdxFor(el, t);
-        const stateB = swiB >= 0 ? el.sweep_frames_px[swiB] : null;
+        const swap=barSwapAt(el,t);
+        const stateB = swap ? swap.from : (swiB >= 0 ? el.sweep_frames_px[swiB] : null);
         const selectedB = stateB?.bar_highlight_indices || [];
-        const liveVals = (swiB >= 0 && el.sweep_frames_px[swiB] && el.sweep_frames_px[swiB].bar_values && el.sweep_frames_px[swiB].bar_values.length === el.bars.length)
-          ? el.sweep_frames_px[swiB].bar_values
+        const liveVals = (stateB?.bar_values?.length === el.bars.length)
+          ? stateB.bar_values
           : null;
         const maxLive = liveVals ? Math.max(...liveVals.map(v => Math.abs(v)), el.bars_max_val || 1e-6) : (el.bars_max_val || 1);
         const n = el.bars.length;
@@ -438,7 +458,8 @@ def build_runtime_js(payload_json: str) -> str:
           const rawVal = liveVals ? liveVals[i] : b.val;
           const fracUse = liveVals ? (Math.abs(liveVals[i]) / maxLive) : b.frac;
           const barH = el.semantic_sweep ? Math.min(maxH, fracUse*maxH) : Math.max(3, Math.min(maxH, fracUse * maxH * (swiB >= 0 ? 1 : p)));
-          const colCx = bx + padX + (i + 0.5) * colW;
+          const baseCx = bx + padX + (i + 0.5) * colW;
+          const colCx=baseCx+(swap?(i===swap.i?swap.progress*colW:i===swap.j?-swap.progress*colW:0):0);
           const x = colCx - 0.5 * barW;
           g.appendChild(svgEl("rect", {{ x: x, y: baseY - barH, width: barW, height: barH, fill: el.color, stroke: selectedB.includes(i) ? DATA.look.ink_primary : "none", "stroke-width": selectedB.includes(i) ? 4 : 0, rx: 5, opacity: 0.92, "data-hf-bar": i }}));
           if (n <= 8 && Number.isFinite(rawVal)) {{
@@ -448,7 +469,7 @@ def build_runtime_js(payload_json: str) -> str:
             g.appendChild(vTxt);
           }}
           if (i % Math.max(1, Math.ceil(n / 8)) === 0) {{
-            const txt = svgEl("text", {{ x: colCx, y: baseY + 24, fill: DATA.look.ink_muted, "font-size": 18, "text-anchor": "middle" }});
+            const txt = svgEl("text", {{ x: baseCx, y: baseY + 24, fill: DATA.look.ink_muted, "font-size": 18, "text-anchor": "middle" }});
             txt.textContent = b.label;
             g.appendChild(txt);
           }}
@@ -806,8 +827,23 @@ def build_runtime_js(payload_json: str) -> str:
           if(row.choice&&row.first) y+=8;
           if(row.step<shown) {{
             if(el.step_times && row.step===shown-1) g.appendChild(svgEl("rect",{{x:cx0+pad-7,y:y+1,width:available+14,height:fit.rowH,rx:7,fill:el.color,"fill-opacity":.10}}));
-            const txt = svgEl("text", {{x: cx0 + pad, y: y + fit.body, fill: row.key ? el.color : DATA.look.ink_primary, "font-size": fit.body, "font-weight": row.key ? "700" : "500"}});
-            txt.textContent = row.line; g.appendChild(txt);
+            const color=row.key?el.color:DATA.look.ink_primary, weight=row.key?"700":"500";
+            const frac = row.key ? row.line.match(/^(.*?)([−-]?\\d+)\\/(\\d+)$/) : null;
+            const prefix = frac ? frac[1] : "";
+            const fw=frac?Math.max(measure(frac[2],fit.body*.58,weight),measure(frac[3],fit.body*.58,weight))+8:0;
+            if(frac && measure(prefix,fit.body,weight)+fw<=available) {{
+              const left=cx0+pad+measure(prefix,fit.body,weight);
+              const t0=svgEl("text",{{x:cx0+pad,y:y+fit.body,fill:color,"font-size":fit.body,"font-weight":weight}});
+              t0.textContent=prefix;g.appendChild(t0);
+              const top=svgEl("text",{{x:left+fw/2,y:y+fit.body*.56,fill:color,"font-size":fit.body*.58,"font-weight":weight,"text-anchor":"middle"}});
+              const bottom=svgEl("text",{{x:left+fw/2,y:y+fit.body*1.22,fill:color,"font-size":fit.body*.58,"font-weight":weight,"text-anchor":"middle"}});
+              top.textContent=frac[2];bottom.textContent=frac[3];g.appendChild(top);
+              g.appendChild(svgEl("line",{{x1:left+1,x2:left+fw-1,y1:y+fit.body*.67,y2:y+fit.body*.67,stroke:color,"stroke-width":1.6}}));
+              g.appendChild(bottom);
+            }} else {{
+              const txt=svgEl("text",{{x:cx0+pad,y:y+fit.body,fill:color,"font-size":fit.body,"font-weight":weight}});
+              txt.textContent=row.line;g.appendChild(txt);
+            }}
           }}
           y+=fit.rowH;
         }});
