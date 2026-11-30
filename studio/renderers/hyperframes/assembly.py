@@ -13,8 +13,7 @@ from typing import TYPE_CHECKING, Callable
 from studio.ai.env import PROJECT_ROOT
 from studio.education.workspace_store import atomic_json
 from studio.audio.bgm import generate_ambient_bgm
-from studio.audio.master import _pick_encoder, _libx264_flags, build_audio_mix_graph, measure_loudnorm_filter
-from studio.audio.sfx import SfxLibrary
+from studio.audio.master import _pick_encoder, _libx264_flags, frame_budget, prepare_synchronized_audio
 from studio.audio.tts import AudioTimeline, BeatSpec, build_voice_timeline, find_ffmpeg
 from studio.captions import normalize_caption_style
 from studio.config import FORMATS
@@ -207,6 +206,7 @@ class HyperFramesBackend(RenderBackend):
         compile_s = time.perf_counter() - compile_start
 
         fps = prof.fps
+        frames, samples = frame_budget(audio_timeline.total_duration, fps)
         ffmpeg_bin = find_ffmpeg()
         enc_name, codec_flags = _pick_encoder()
         if enc_name == "h264_nvenc" and not video_only:
@@ -235,47 +235,28 @@ class HyperFramesBackend(RenderBackend):
                 "-an",
                 *codec_flags,
                 "-fps_mode", "cfr",
-                "-t", f"{audio_timeline.total_duration:.4f}",
                 str(out_mp4),
             ]
         else:
-            SfxLibrary(bdir / "sfx").ensure_all()
-            bgm_wav = generate_ambient_bgm(bdir / "bgm.wav", duration=audio_timeline.total_duration + 3.0)
             from studio.audio.demo_signals import apply_plan_audio_demos
-
             voice_wav_use = apply_plan_audio_demos(plan, audio_timeline, bdir)
-            audio_mix_pass1 = build_audio_mix_graph(0, 1, sfx_idx=None)
-            audio_mix = build_audio_mix_graph(1, 2, sfx_idx=None)
-            ln_filter = measure_loudnorm_filter(
-                ffmpeg_bin,
-                ["-i", str(voice_wav_use), "-i", str(bgm_wav)],
-                audio_mix_pass1,
+            # The music fades within the actual lesson, not in a discarded tail.
+            bgm_wav = generate_ambient_bgm(bdir / "bgm.wav", duration=samples / 48000,
+                                           tail_padding_s=0.0)
+            if progress is not None:
+                progress("mix", 0, 0)
+            master_audio = prepare_synchronized_audio(
+                ffmpeg_bin, voice_wav_use, bgm_wav, bdir / "master_audio.wav",
+                samples=samples, speech_focus=plan.strategy == "k12_capability_lesson",
             )
-            filter_complex = (
-                f"{audio_mix},{ln_filter},alimiter=limit=-2.0dB:level=false:attack=3:release=50[master_a];"
-                "[0:v]tpad=stop_mode=clone:stop_duration=2.0,format=yuv420p[master_v]"
-            )
-
+            # Read every submitted image; -shortest/-t can close the pipe early.
+            # Audio is already mixed, limited and aligned to the same frame clock.
             ff_cmd = [
-                ffmpeg_bin,
-                "-y",
-                "-f", "image2pipe",
-                "-vcodec", "mjpeg",
-                "-framerate", str(fps),
-                "-i", "-",
-                "-i", str(voice_wav_use),
-                "-i", str(bgm_wav),
-                "-filter_complex", filter_complex,
-                "-map", "[master_v]",
-                "-map", "[master_a]",
-                *codec_flags,
-                "-fps_mode", "cfr",
-                "-shortest",
-                "-c:a", "aac",
-                "-ar", "48000",
-                "-b:a", "160k",
-                "-movflags", "+faststart",
-                str(out_mp4),
+                ffmpeg_bin, "-y", "-f", "image2pipe", "-vcodec", "mjpeg",
+                "-framerate", str(fps), "-i", "-", "-i", str(master_audio),
+                "-map", "0:v:0", "-map", "1:a:0", *codec_flags,
+                "-fps_mode", "cfr", "-c:a", "aac", "-ar", "48000",
+                "-b:a", "160k", "-movflags", "+faststart", str(out_mp4),
             ]
 
         check_cancelled()
@@ -379,6 +360,8 @@ class HyperFramesBackend(RenderBackend):
                     "encoder_flags": codec_flags,
                     "fps": fps,
                     "total_frames": total_frames,
+                    "planned_frames": frames,
+                    "master_audio_samples": samples if not video_only else None,
                 },
             )
         return BackendRenderResult(
