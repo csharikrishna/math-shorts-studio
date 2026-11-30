@@ -376,7 +376,7 @@ MATH_CAPABILITIES: dict[str, MathCapability] = {
         input_schema={"expr": "non-negative polynomial in x", "a": "float", "b": "float > a"},
         output_fields=["area_exact", "riemann_n4", "riemann_n8", "steps"],
         valid_input_ranges="a < b with finite non-negative curve",
-        assumptions=["Refining Riemann rectangles narrows the gap between discrete area sum and exact integral"],
+        assumptions=["Refining midpoint rectangles can improve approximation; linear functions are already exact under the midpoint rule"],
         learning_objectives=["Approximate area under y = f(x) using rectangles and connect to definite integration"],
         prerequisites=["Functions, area of rectangles, and limits"],
         compatible_visuals=["axes", "function_plot", "rectangle_set"],
