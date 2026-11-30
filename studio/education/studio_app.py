@@ -36,6 +36,14 @@ _ACTIVE = {"queued", "rendering", "planning"}
 _RETRYABLE = {"failed", "cancelled", "interrupted_recoverable"}
 
 
+class _UnavailableProvider:
+    name = "gemini"
+    free_only = True
+
+    def generate_structured(self, *args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("Free provider could not be initialized; using offline direction.")
+
+
 def _draft_store() -> DraftStore:
     return DraftStore(JOBS_STORE_PATH.parent / "lesson_drafts")
 
@@ -283,6 +291,7 @@ STUDIO_HTML = """<!doctype html>
   h1 { font-size:18px; margin-bottom:12px; }
   h2 { font-size:15px; margin:14px 0 8px; color:var(--accent); }
   label { display:block; font-size:12px; font-weight:600; color:var(--muted); margin:10px 0 4px; }
+  input[type="checkbox"] { width:auto; margin-right:6px; }
   input, select, textarea { width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px; background:#fff; }
   button { margin-top:10px; padding:10px 14px; border:none; border-radius:8px; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; width:100%; }
   button.secondary { background:#0f172a; }
@@ -724,7 +733,12 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
                         self._send_json({"error":"Another preview is being generated."},429); return
                     try:
                         req, seed = _parse_lesson_request(body)
-                        prov = get_provider("gemini") if use_llm else None
+                        prov = None
+                        if use_llm:
+                            try:
+                                prov = get_provider("gemini")
+                            except Exception:
+                                prov = _UnavailableProvider()
                         payload = build_reviewed_draft(req, seed=seed, topics=body.get("topics"), provider=prov,
                                                          worked_inputs=body.get("worked_inputs"),
                                                          objective_variants=body.get("objective_variants"))
