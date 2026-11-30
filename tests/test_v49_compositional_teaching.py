@@ -80,9 +80,16 @@ class TestGeometryPrimitives(unittest.TestCase):
         good={"visible":True, **cp["expected"]}
         self.assertEqual(compare_observation(cp["expected"], good), [])
         for field,value in (("bar_highlight_indices",[0]),("bar_reference_y",0),
-                            ("bar_reference_label","Mean = 3")):
+                            ("bar_reference_label","Mean = 3"),("bar_reference_y2",0),
+                            ("bar_reference_present",False)):
             faulty=dict(good, **{field:value})
             self.assertTrue(compare_observation(cp["expected"], faulty))
+        el["sweep_frames_px"][0]["bar_highlight_indices"] = []
+        initial = checkpoint(scene_id="s", element=el, u=0, expected_param=0,
+                             deadline=5, mark="initial", completed_at=4.9)
+        self.assertFalse(initial["expected"]["bar_reference_present"])
+        early = {"visible":True, **initial["expected"], "bar_reference_present":True}
+        self.assertTrue(compare_observation(initial["expected"], early))
 
 
 class TestTeachingIntegration(unittest.TestCase):
