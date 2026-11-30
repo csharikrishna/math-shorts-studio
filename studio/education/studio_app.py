@@ -27,6 +27,7 @@ _LOG = logging.getLogger(__name__)
 _JOBS: dict[str, dict[str, Any]] = {}
 _CANCEL_EVENTS: dict[str, threading.Event] = {}
 _JOBS_LOCK = threading.Lock()
+_JOB_STORE_ERROR: str | None = None
 _RENDER_SEMAPHORE = threading.BoundedSemaphore(1)
 _PREVIEW_SEMAPHORE = threading.BoundedSemaphore(1)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -51,10 +52,13 @@ def _draft_store() -> DraftStore:
 
 
 def _persist_jobs_locked() -> None:
+    if _JOB_STORE_ERROR is not None:
+        raise OSError(_JOB_STORE_ERROR)
     atomic_json(JOBS_STORE_PATH, _JOBS)
 
 
 def _load_persisted_jobs() -> None:
+    global _JOB_STORE_ERROR
     if not JOBS_STORE_PATH.exists():
         return
     try:
@@ -72,10 +76,11 @@ def _load_persisted_jobs() -> None:
         with _JOBS_LOCK:
             for jid, data in restored.items():
                 _JOBS.setdefault(jid, data)
+        _JOB_STORE_ERROR = None
     except (OSError, ValueError) as exc:
-        # Never silently discard a corrupt durable job index.
-        import warnings
-        warnings.warn(f"Could not restore studio jobs: {exc}", RuntimeWarning)
+        # Preserve the original index; never overwrite it with an empty queue.
+        _JOB_STORE_ERROR = "Job index could not be restored. Back up and repair studio_jobs.json, then restart."
+        _LOG.error("%s Cause: %s", _JOB_STORE_ERROR, exc)
 
 
 _load_persisted_jobs()
@@ -406,7 +411,7 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
             if path == "/api/jobs":
                 with _JOBS_LOCK:
                     jobs = [dict(j) for j in _JOBS.values()]
-                self._send_json({"jobs": jobs}); return
+                self._send_json({"jobs": jobs, "storage_error": _JOB_STORE_ERROR}); return
             if path.startswith("/api/jobs/"):
                 with _JOBS_LOCK:
                     job = dict(_JOBS.get(path.rsplit("/",1)[-1], {}))
