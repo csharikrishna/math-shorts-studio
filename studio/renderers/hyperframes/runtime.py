@@ -153,7 +153,7 @@ def build_runtime_js(payload_json: str) -> str:
         extra = `:${{Math.max(2, Math.floor(el.polyline.length * p))}}:${{swi}}`;
       }} else if (el.kind === "point" && el.sweep_frames_px && el.sweep_frames_px.length) {{
         extra = `:sw${{sweepIdxFor(el, t)}}`;
-      }} else if ((el.kind === "vector" || el.kind === "line" || el.kind === "annotation" || el.kind === "mechanical_body" || el.kind === "bar_chart" || el.kind === "fraction_bar" || el.kind === "fraction_circle" || el.kind === "counting_group" || el.kind === "number_line" || el.kind === "array_grid" || el.kind === "equation_balance") && el.sweep_frames_px && el.sweep_frames_px.length) {{
+      }} else if ((el.kind === "vector" || el.kind === "line" || el.kind === "annotation" || el.kind === "mechanical_body" || el.kind === "bar_chart" || el.kind === "fraction_bar" || el.kind === "fraction_circle" || el.kind === "counting_group" || el.kind === "number_line" || el.kind === "array_grid" || el.kind === "equation_balance" || el.kind === "rectangle_set") && el.sweep_frames_px && el.sweep_frames_px.length) {{
         extra = `:sw${{sweepIdxFor(el, t)}}`;
       }} else if (el.kind === "point" && el.orbit && el.orbit.length > 1) {{
         const oIdx = Math.min(el.orbit.length - 1, Math.floor((el.orbit.length - 1) * easeInOutCubic((t - el.show_at) / Math.max(0.5, el.hide_at - el.show_at))));
@@ -376,6 +376,16 @@ def build_runtime_js(payload_json: str) -> str:
         const attrs = {{ x1: segX1, y1: segY1, x2: x2, y2: y2, stroke: el.color, "stroke-width": 4.0, "data-hf-elem": el.id }};
         if (el.segment.arrow) attrs["marker-end"] = "url(#hf-arrow)";
         svgTarget.appendChild(svgEl("line", attrs));
+      }} else if (el.kind === "rectangle_set" && el.sweep_frames_px) {{
+        const g = svgEl("g", {{ opacity: p, "data-hf-elem": el.id }});
+        const i = Math.max(0, sweepIdxFor(el, t));
+        const rects = el.sweep_frames_px[i].rectangles_px || [];
+        rects.forEach((r, j) => {{
+          g.appendChild(svgEl("rect", {{ x: r[0], y: r[1], width: r[2], height: r[3],
+            fill: el.color, "fill-opacity": .22, stroke: el.color, "stroke-width": 1.8,
+            "data-hf-rect": j }}));
+        }});
+        svgTarget.appendChild(g);
       }} else if (el.kind === "bar_chart" && el.bars) {{
         const g = svgEl("g", {{ opacity: p, "data-hf-elem": el.id, "data-hf-role": "bar_chart" }});
         const swiB = sweepIdxFor(el, t);
@@ -874,6 +884,13 @@ def build_runtime_js(payload_json: str) -> str:
       }} else if(el.kind==="fraction_bar"||el.kind==="fraction_circle"||el.kind==="array_grid") {{
         const parts=Array.from(node.children).filter(n=>n.localName===(el.kind==="fraction_circle"?"path":"rect"));
         observed.parts=parts.length;observed.filled=parts.filter(n=>n.getAttribute("fill")===el.color).length;observed.label=label();
+      }} else if(el.kind==="rectangle_set") {{
+        const rectangles=Array.from(node.querySelectorAll("[data-hf-rect]"));
+        observed.rectangle_count=rectangles.length;
+        for(const r of rectangles) {{
+          const i=r.getAttribute("data-hf-rect");
+          for(const k of ["x","y","width","height"]) observed["rect_"+i+"_"+k]=num(r,k);
+        }}
       }} else if(el.kind==="bar_chart") {{
         const bars=Array.from(node.querySelectorAll("[data-hf-bar]"));
         observed.bar_count=bars.length;
