@@ -991,6 +991,19 @@ def _visual_worked_demo(hook: SceneV3, demo: SceneV3, scene_id: str) -> SceneV3:
     return result
 
 
+def _independent_practice(capability: str, req: LessonRequest, seed: int,
+                          examples: list[WorkedExample], variant: str) -> PracticeQuestion:
+    """Bounded deterministic retries; never repeat any guided problem verbatim."""
+    seen = {example.problem for example in examples}
+    for attempt in range(32):
+        question = generate_practice_question(capability, grade=req.grade,
+            difficulty=req.difficulty, seed=seed+attempt*1009, worked=examples[-1],
+            objective_variant=variant or None)
+        if question.question not in seen:
+            return question
+    raise ValueError("No independent practice example is available within the bounded search.")
+
+
 def generate_k12_lesson_plan(
     req: LessonRequest,
     provider: LLMProvider | None = None,
@@ -1024,7 +1037,7 @@ def generate_k12_lesson_plan(
     worked = generate_worked_example(cap.capability_id, grade=req.grade, difficulty=req.difficulty, seed=worked_seed, objective_variant=variant, **exact_inputs)
     if worked_inputs is not None and worked.params != exact_inputs:
         raise ValueError("The worked example did not preserve the exact teacher inputs.")
-    question = generate_practice_question(cap.capability_id, grade=req.grade, difficulty=req.difficulty, seed=practice_seed, worked=worked)
+    question = _independent_practice(cap.capability_id,req,practice_seed,[worked],variant)
 
     aspect = "9:16" if req.format_name.startswith("shorts") else "16:9"
     comp_split = "stacked_comparison" if aspect == "9:16" else "side_by_side_comparison"
@@ -1036,7 +1049,7 @@ def generate_k12_lesson_plan(
     if spec.production_mode in ("standard_lesson", "detailed_lesson"):
         prereqs = ", ".join(spec.curriculum_ref.prerequisites)
         objs = "; ".join(spec.curriculum_ref.learning_objectives)
-        q2_helper = generate_practice_question(cap.capability_id, grade=req.grade, difficulty=req.difficulty, seed=practice_seed + 101, worked=worked)
+        q2_helper = _independent_practice(cap.capability_id,req,practice_seed+101,[worked],variant)
         ex2 = generate_worked_example(cap.capability_id, grade=req.grade, difficulty=req.difficulty, seed=worked_seed + 101, objective_variant=variant, **q2_helper.params)
         actions_used = ["establish_prerequisites", *actions_used, "contrast_misconception"]
         scenes.insert(
@@ -1091,7 +1104,7 @@ def generate_k12_lesson_plan(
                 events=[AnimationEvent(op="reveal", target_id="misc_card"), AnimationEvent(op="reveal", target_id="rule_card", anchor_mark="misc"), AnimationEvent(op="scale", target_id="rule_card", scale_factor=1.06)],
             )
         )
-        question = generate_practice_question(cap.capability_id, grade=req.grade, difficulty=req.difficulty, seed=practice_seed + 303, worked=ex2)
+        question = _independent_practice(cap.capability_id,req,practice_seed+303,[worked,ex2],variant)
     else:
         scenes.append(s2)
 
@@ -1170,7 +1183,7 @@ def generate_k12_lesson_plan(
         answer_scene.narration = s4_full_narration
         if (req.grade <= 2 and full_est < target_s * 0.90) or (req.grade > 2 and full_est < target_s * 0.84):
             if req.grade <= 2:
-                answer_scene.narration += " Count each block one by one to double check your answer!"
+                answer_scene.narration += " Check the answer using the visual example."
                 solution_scene.narration += f" Remember: {cap.learning_objectives[0]}."
             else:
                 answer_scene.narration += " Trace the diagram step by step to verify why this answer holds."
@@ -1241,6 +1254,8 @@ def generate_k12_lesson_plan(
     inst_plan.instructional_actions.extend(applied_actions)
     inst_plan.director_decision = directive.model_dump(mode="json")
     inst_plan.director_decision["support"] = next(a.split(":",1)[1] for a in applied_actions if a.startswith("support:"))
+    if req.practice_support != "auto" and inst_plan.director_decision["support"] != req.practice_support:
+        raise ValueError("Teacher-selected practice support could not be compiled.")
     if trace is not None:
         trace["applied_actions"] = applied_actions
         trace["effective_directive"] = inst_plan.director_decision
