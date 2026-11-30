@@ -49,3 +49,24 @@ def midpoint_rectangles(fn, a: float, b: float, n: int) -> list[list[float]]:
             raise ValueError("Nonfinite rectangle height")
         out.append([left, min(0.0, height), right, max(0.0, height)])
     return out
+
+
+def sorting_states(values: list[int]) -> list[list[int]]:
+    """Stable adjacent swaps; every state preserves the original multiset."""
+    if not 2 <= len(values) <= 8 or any(type(v) is not int or v < 0 for v in values):
+        raise ValueError("School sorting requires 2..8 nonnegative integers")
+    current = list(values)
+    states = [list(current)]
+    for i in range(1, len(current)):
+        j = i
+        while j > 0 and current[j-1] > current[j]:
+            current[j-1], current[j] = current[j], current[j-1]
+            states.append(list(current))
+            j -= 1
+    return states
+
+
+def median_indices(n: int) -> list[int]:
+    if type(n) is not int or n < 1:
+        raise ValueError("Median requires at least one value")
+    return [n//2] if n % 2 else [n//2-1, n//2]
