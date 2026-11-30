@@ -85,11 +85,11 @@ def current_git_commit(repo_root: Path | None = None) -> str:
 
 
 def current_working_tree_state(repo_root: Path | None = None) -> tuple[bool, str]:
-    """Return (git_dirty, sha256_fingerprint) capturing uncommitted tracked changes without temporary binary bloat."""
+    """Return dirty state and fingerprint; ignored generated artifacts do not count."""
     root = repo_root or PROJECT_ROOT
     try:
         st = subprocess.check_output(
-            ["git", "status", "--porcelain", "--untracked-files=no"],
+            ["git", "status", "--porcelain", "--untracked-files=all"],
             cwd=str(root),
             text=True,
             timeout=5,
@@ -103,10 +103,21 @@ def current_working_tree_state(repo_root: Path | None = None) -> tuple[bool, str
             timeout=10,
             stderr=subprocess.DEVNULL,
         )
-        fp = hashlib.sha256((st + "\n").encode("utf-8") + diff).hexdigest()[:16]
-        return True, fp
+        digest = hashlib.sha256((st + "\n").encode("utf-8") + diff)
+        untracked = subprocess.check_output(["git","ls-files","--others","--exclude-standard","-z"], cwd=str(root), timeout=10)
+        for name in untracked.split(b"\x00"):
+            if not name:
+                continue
+            path = root / os.fsdecode(name)
+            digest.update(name+b"\x00")
+            if path.is_symlink():
+                digest.update(os.fsencode(os.readlink(path)))
+            elif path.is_file():
+                digest.update(bytes.fromhex(sha256_file(path)))
+        return True, digest.hexdigest()[:16]
     except Exception:
-        return False, "unavailable"
+        # Unknown repository state cannot be represented as clean.
+        return True, "unavailable"
 
 
 def load_font_versions(repo_root: Path | None = None) -> dict[str, str]:
