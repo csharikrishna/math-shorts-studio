@@ -72,8 +72,10 @@ def allocate_panels(objects: Sequence[Any], stage: Box, *, portrait: bool,
     dims = [_requirements(o) for o in roots]
     needs = [d[1 if vertical else 0] for d in dims]
     split = max(.36,min(.64, needs[0]/sum(needs)))
-    gutter = max(24.0, .065*(h if vertical else w))
-    inset = max(12.0, .015*min(w,h))
+    # More separation between stacked panels on portrait screens without
+    # stealing the reserved caption band or changing landscape geometry.
+    gutter = max(24.0, (.075 if portrait else .065)*(h if vertical else w))
+    inset = max(12.0, (.022 if portrait else .015)*min(w,h))
     if vertical:
         available=h-gutter-2*inset
         a=available*split
