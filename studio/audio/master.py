@@ -4,6 +4,8 @@ from functools import lru_cache
 from pathlib import Path
 import json as _json
 import os
+import math
+import wave
 import re as _re
 import subprocess
 from studio.audio.tts import find_ffmpeg
@@ -30,14 +32,17 @@ from studio.audio.tts import find_ffmpeg
 @lru_cache(maxsize=4)
 def _probe_encoder(prefer: str) -> str:
     """Probe NVENC availability once per encoder preference."""
-    if prefer == "cpu":
+    if prefer in ("cpu", "libx264"):
         return "libx264"
     ffmpeg_bin = find_ffmpeg()
-    probe = subprocess.run(
-        [ffmpeg_bin, "-y", "-f", "lavfi", "-i", "color=black:s=256x256:d=0.1",
-         "-c:v", "h264_nvenc", "-f", "null", "-"],
-        capture_output=True,
-    )
+    try:
+        probe = subprocess.run(
+            [ffmpeg_bin, "-y", "-f", "lavfi", "-i", "color=black:s=256x256:d=0.1",
+             "-c:v", "h264_nvenc", "-f", "null", "-"],
+            capture_output=True, timeout=15,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return "libx264"
     return "h264_nvenc" if probe.returncode == 0 else "libx264"
 
 
@@ -63,14 +68,17 @@ def _nvenc_flags() -> list[str]:
 
 
 def build_audio_mix_graph(voice_idx: int = 1, bgm_idx: int = 2, sfx_idx: int | None = 0,
-                          sfx_gain: float = 0.85, voice_gain: float = 1.15, bgm_gain: float = 0.30) -> str:
+                          sfx_gain: float = 0.85, voice_gain: float = 1.15, bgm_gain: float = 0.30,
+                          *, speech_focus: bool = False) -> str:
     """Build FFmpeg sidechain-ducked audio mix graph (2 inputs without SFX or 3 inputs with SFX)."""
+    voice_filter = "highpass=f=65,equalizer=f=250:width_type=q:width=0.8:g=-1.5,acompressor=threshold=0.15:ratio=2:attack=12:release=130:makeup=1.15," if speech_focus else ""
+    duck = "threshold=0.025:ratio=4:attack=20:release=450:knee=4.0" if speech_focus else "threshold=0.045:ratio=2.3:attack=110:release=750:knee=4.0"
     base = (
-        f"[{voice_idx}:a]aresample=48000,aformat=channel_layouts=stereo,volume={voice_gain},asplit=2[voice_mix][voice_sc];"
+        f"[{voice_idx}:a]aresample=48000,aformat=channel_layouts=stereo,{voice_filter}volume={voice_gain},asplit=2[voice_mix][voice_sc];"
         f"[{bgm_idx}:a]aresample=48000,aformat=channel_layouts=stereo,"
         f"equalizer=f=1600:width_type=q:width=0.7:g=-3.5,lowpass=f=7200,volume={bgm_gain}[bgm_pre];"
         f"[bgm_pre]extrastereo=m=1.18[bgm_wide];"
-        f"[bgm_wide][voice_sc]sidechaincompress=threshold=0.045:ratio=2.3:attack=110:release=750:knee=4.0[bgm_ducked];"
+        f"[bgm_wide][voice_sc]sidechaincompress={duck}[bgm_ducked];"
     )
     if sfx_idx is None:
         return base + "[voice_mix][bgm_ducked]amix=inputs=2:duration=first:normalize=0"
@@ -98,7 +106,13 @@ def measure_loudnorm_filter(ffmpeg_bin: str, input_args: list[str], audio_mix: s
     ln_filter = "loudnorm=I=-15.0:TP=-3.0:LRA=7.0"
     m_json = _re.search(r"\{\s*\"input_i\"\s*:.*?\}", pass1.stderr, _re.DOTALL)
     if pass1.returncode == 0 and m_json:
-        stats = _json.loads(m_json.group(0))
+        try:
+            stats = _json.loads(m_json.group(0))
+            keys = ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")
+            if not all(math.isfinite(float(stats[k])) for k in keys):
+                return ln_filter
+        except (ValueError, TypeError, KeyError):
+            return ln_filter
         ln_filter = (
             f"loudnorm=I=-15.0:TP=-3.0:LRA=7.0:"
             f"measured_I={stats['input_i']}:measured_TP={stats['input_tp']}:"
@@ -106,6 +120,49 @@ def measure_loudnorm_filter(ffmpeg_bin: str, input_args: list[str], audio_mix: s
             f"offset={stats['target_offset']}:linear=true"
         )
     return ln_filter
+
+
+def frame_budget(duration: float, fps: int) -> tuple[int, int]:
+    """Frame and PCM sample budgets on one 48 kHz clock (30/60 FPS)."""
+    if fps <= 0 or 48000 % fps or not math.isfinite(duration) or duration <= 0:
+        raise ValueError("Invalid synchronized media duration or FPS.")
+    # Timeline values are rounded to 0.1ms. Avoid rounding a true frame boundary down.
+    frames = max(1, math.ceil(duration * fps - 1e-8))
+    return frames, frames * (48000 // fps)
+
+
+def prepare_synchronized_audio(ffmpeg_bin: str, voice_wav: Path, bgm_wav: Path,
+                               out_wav: Path, *, samples: int,
+                               speech_focus: bool = True) -> Path:
+    """Mix once, offline, to the exact frame clock; preserve speech timing.
+
+    No tempo change or asynchronous resampling. Padding/trimming happens only
+    at the tail, and the source narration must fit the target sample budget.
+    The same PCM file is reused by every encoding attempt.
+    """
+    with wave.open(str(voice_wav), "rb") as source:
+        if source.getframerate() != 48000 or source.getnframes() > samples:
+            raise ValueError("Narration does not fit the 48kHz render clock.")
+    inputs = ["-i", str(voice_wav), "-i", str(bgm_wav)]
+    mix = build_audio_mix_graph(0, 1, sfx_idx=None, bgm_gain=0.18 if speech_focus else 0.30,
+                                speech_focus=speech_focus)
+    norm = measure_loudnorm_filter(ffmpeg_bin, inputs, mix)
+    graph = (f"{mix},{norm},aresample=48000,"
+             "alimiter=limit=-2.0dB:level=false:attack=3:release=50:latency=true,"
+             f"apad=whole_len={samples},atrim=end_sample={samples},asetpts=N/SR/TB[a]")
+    tmp = out_wav.with_name(out_wav.stem + ".partial.wav")
+    try:
+        subprocess.run([ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-y",
+                        *inputs, "-filter_complex", graph, "-map", "[a]",
+                        "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", str(tmp)],
+                       check=True, capture_output=True, timeout=180)
+        with wave.open(str(tmp), "rb") as result:
+            if (result.getnchannels(), result.getframerate(), result.getnframes()) != (2, 48000, samples):
+                raise RuntimeError("Master audio violates synchronized sample budget.")
+        os.replace(tmp, out_wav)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return out_wav
 
 
 def _has_audio_stream(ffmpeg_bin: str, media_path: Path) -> bool:
