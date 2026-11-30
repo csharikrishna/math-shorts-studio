@@ -178,13 +178,30 @@ def close_process(proc: subprocess.Popen, *, timeout: float = 5.0) -> None:
 
 
 def _launch_chrome_cdp(url: str, width: int, height: int, user_data_dir: Path) -> tuple[subprocess.Popen[str], str]:
+    """Try GPU compositing on Windows; retry startup once in a fresh CPU profile."""
+    mode = os.environ.get("STUDIO_CHROME_GPU", "auto").lower()
+    if mode not in ("auto", "gpu", "cpu"):
+        raise ValueError("STUDIO_CHROME_GPU must be auto, gpu or cpu")
+    gpu = mode == "gpu" or (mode == "auto" and os.name == "nt")
+    try:
+        return _launch_chrome_once(url,width,height,user_data_dir,gpu=gpu)
+    except (RuntimeError, OSError, TimeoutError):
+        if not gpu:
+            raise
+        fallback = user_data_dir / "cpu_fallback"
+        fallback.mkdir(parents=True, exist_ok=False)
+        print("      ! Chromium GPU startup failed; retrying with software compositing")
+        return _launch_chrome_once(url,width,height,fallback,gpu=False)
+
+
+def _launch_chrome_once(url: str, width: int, height: int, user_data_dir: Path, *, gpu: bool) -> tuple[subprocess.Popen[str], str]:
     chrome = find_chromium_binary()
     if not chrome:
         raise RuntimeError("No local Chrome/Chromium/Edge binary found on system for HyperFramesBackend.")
     cmd = [
         chrome,
         "--headless=new",
-        "--disable-gpu",
+        *([] if gpu else ["--disable-gpu"]),
         "--no-first-run",
         "--no-default-browser-check",
         "--disable-background-networking",
@@ -197,9 +214,9 @@ def _launch_chrome_cdp(url: str, width: int, height: int, user_data_dir: Path) -
     ]
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
     ws_url = ""
-    deadline = time.time() + 15.0
+    deadline = time.monotonic() + 15.0
     port_file = user_data_dir / "DevToolsActivePort"
-    while time.time() < deadline:
+    while time.monotonic() < deadline:
         if port_file.exists():
             try:
                 lines = [ln.strip() for ln in port_file.read_text(encoding="utf-8", errors="ignore").splitlines() if ln.strip()]
