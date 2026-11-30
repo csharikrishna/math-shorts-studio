@@ -20,7 +20,7 @@ jobs:
       STUDIO_KOKORO_DEVICE: cpu
       STUDIO_CHROME_GPU: cpu
       STUDIO_CHROME_WARM: "0"
-      STUDIO_ENCODER: libx264
+      STUDIO_ENCODER: cpu
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
