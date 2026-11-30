@@ -228,6 +228,16 @@ class GeminiDirector:
         return plan
 
 
+def _write_publication_sidecar(path: Path, plan: object, provider: object) -> None:
+    from studio.creative.publication import publication_copy
+    from studio.education.workspace_store import atomic_json
+
+    beats = getattr(plan, "scenes", None) or getattr(plan, "beats", [])
+    copy = publication_copy(title=getattr(plan, "title", ""), topic=getattr(plan, "topic", ""),
+                            narration=[getattr(beat, "narration", "") for beat in beats], provider=provider)
+    atomic_json(path.with_suffix(".publication.json"), copy)
+
+
 def create_plan(
     topic: str | None = None,
     prompt: str | None = None,
@@ -269,6 +279,7 @@ def create_plan(
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{slugify(label)}.json"
     path.write_text(json.dumps(plan.model_dump(), indent=2, ensure_ascii=False), encoding="utf-8")
+    _write_publication_sidecar(path, plan, director.provider)
     return path
 
 
@@ -328,6 +339,7 @@ def create_v2_plan(
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"v2_{slugify(label)}.json"
     path.write_text(json.dumps(plan.model_dump(), indent=2, ensure_ascii=False), encoding="utf-8")
+    _write_publication_sidecar(path, plan, director.provider)
     return path
 
 
@@ -511,4 +523,5 @@ def create_v3_plan(
 
     path = out_dir / f"v3_{slug}.json"
     path.write_text(json.dumps(plan.model_dump(), indent=2, ensure_ascii=False), encoding="utf-8")
+    _write_publication_sidecar(path, plan, director.provider)
     return path
