@@ -482,6 +482,9 @@ function showDraft(data) {
     make("h2","Independent practice",card);
     make("pre",ip.practice_question.question+"\\n"+ip.practice_question.choices.map((c,i)=>String.fromCharCode(65+i)+": "+c).join("\\n")+"\\nAnswer: "+ip.practice_question.correct_answer,card);
   }
+  if(data.semantic_scope) { const cov=data.semantic_scope;
+    make("p","Planned semantic endpoints: "+cov.declared_endpoints+" · Uncontracted visual scenes: "+cov.uncontracted_visual_scenes+" · Capture evidence pending.",w);
+  }
   make("h2","Frozen storyboard and narration",w);
   for(const s of data.plan.scenes) {
     const card=make("div",null,w,"card");
