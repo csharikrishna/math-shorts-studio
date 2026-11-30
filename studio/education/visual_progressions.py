@@ -33,3 +33,19 @@ def percent_model(part: int, whole: int) -> tuple[Fraction, int | None]:
         raise ValueError("Part-to-whole model requires 0 <= part <= whole <= 200")
     pct = Fraction(100*part, whole)
     return pct, int(pct) if pct.denominator == 1 else None
+
+
+def midpoint_rectangles(fn, a: float, b: float, n: int) -> list[list[float]]:
+    """Bounded world-space rectangles for signed midpoint sums."""
+    import math
+    if type(n) is not int or not 1 <= n <= 64 or not all(map(math.isfinite, (a, b))) or b <= a:
+        raise ValueError("Expected a finite increasing interval and 1..64 slices")
+    dx = (b - a) / n
+    out = []
+    for i in range(n):
+        left, right = a + i * dx, a + (i + 1) * dx
+        height = float(fn((left + right) / 2))
+        if not math.isfinite(height):
+            raise ValueError("Nonfinite rectangle height")
+        out.append([left, min(0.0, height), right, max(0.0, height)])
+    return out
