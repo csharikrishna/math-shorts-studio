@@ -719,8 +719,8 @@ def _build_hook_and_visual_scenes(
             SceneObject(id="co_ax", kind="axes", persist=False, x_range=[min(-2, x1-1, x2-1), max(2, x1+1, x2+1)],
                 y_range=[min(-2, y1-1, y2-1), max(2, y1+1, y2+1)], x_label="x", y_label="y",
                 panel_slot="left", color_role="secondary"),
-            SceneObject(id="co_a", kind="point", persist=False, axes_id="co_ax", coords=a, color_role="primary"),
-            SceneObject(id="co_b", kind="point", persist=False, axes_id="co_ax", coords=b, color_role="primary"),
+            SceneObject(id="co_a", kind="point", persist=False, axes_id="co_ax", coords=a, color_role="primary", point_label=True, label=f"A ({x1}, {y1})"),
+            SceneObject(id="co_b", kind="point", persist=False, axes_id="co_ax", coords=b, color_role="primary", point_label=True, label=f"B ({x2}, {y2})"),
             leg("co_line", a, b, "primary"),
         ]
         events = [
@@ -733,7 +733,12 @@ def _build_hook_and_visual_scenes(
         ]
         narration = [f"Plot ({x1}, {y1}) and ({x2}, {y2}). <bookmark mark='draw_sl'/> Join these points with a straight line. <bookmark mark='line_ready'/>"]
         if sl_r["dy"] != 0:
-            objects.extend([leg("co_run", a, corner, "secondary"), leg("co_rise", corner, b, "highlight")])
+            run_leg=leg("co_run", a, corner, "secondary")
+            run_leg.line_style="dashed"
+            run_leg.line_arrow=True
+            rise_leg=leg("co_rise", corner, b, "highlight")
+            rise_leg.line_arrow=True
+            objects.extend([run_leg, rise_leg])
             # Creation precedes all anchored events; keyframes start collapsed.
             events[4:4] = [AnimationEvent(op="create", target_id="co_run"),
                            AnimationEvent(op="create", target_id="co_rise")]
