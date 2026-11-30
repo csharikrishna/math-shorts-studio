@@ -108,5 +108,39 @@ class EncoderRecoveryTests(unittest.TestCase):
             warm.assert_not_called()
 
 
+class CompletedArtifactTests(unittest.TestCase):
+    def test_only_completed_job_artifacts_are_accessible(self):
+        from studio.education import studio_app as app
+        from studio.provenance import sha256_file
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            jid = "a" * 32
+            folder = root / ("prod_" + jid)
+            folder.mkdir()
+            video = folder / "lesson_widescreen_hd.mp4"
+            video.write_bytes(b"video")
+            review = folder / "REVIEW.json"
+            review.write_text('{"approved":true}', encoding="utf-8")
+            caption = folder / "lesson.srt"
+            caption.write_text("1\n00:00:00,000 --> 00:00:01,000\nLesson\n", encoding="utf-8")
+            video.with_suffix(".manifest.json").write_text(json.dumps({
+                "renderer_config": {"qa_evidence_sha256": sha256_file(review)},
+            }), encoding="utf-8")
+            jobs = {jid: {"status": "completed", "video_path": str(video)}}
+            with patch.object(app, "OUTPUT_DIR", root), patch.object(app, "_JOBS", jobs):
+                self.assertEqual(app._artifact_path(jid, "review"), review)
+                self.assertEqual(app._artifact_path(jid, "srt"), caption)
+                for kind in ("../REVIEW.json", "vtt", "plan"):
+                    with self.subTest(kind=kind), self.assertRaises(FileNotFoundError):
+                        app._artifact_path(jid, kind)
+                review.write_text("tampered", encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    app._artifact_path(jid, "review")
+                jobs[jid]["status"] = "failed"
+                with self.assertRaises(FileNotFoundError):
+                    app._artifact_path(jid, "srt")
+
+
 if __name__ == "__main__":
     unittest.main()
