@@ -370,6 +370,17 @@ def build_runtime_js(payload_json: str) -> str:
             ? el.orbit[Math.min(el.orbit.length - 1, Math.floor((el.orbit.length - 1) * easeInOutCubic((t - el.show_at) / Math.max(0.5, el.hide_at - el.show_at))))]
             : el.point);
         svgTarget.appendChild(svgEl("circle", {{ cx: pt[0], cy: pt[1], r: 9 * springEval(t - el.show_at, enterDur, 0.72, 180), fill: el.color, stroke: DATA.look.ground, "stroke-width": 2, "data-hf-elem": el.id }}));
+        if (el.point_label && el.label) {{
+          const tag = svgEl("text", {{fill:DATA.look.ink_primary,"font-weight":"700","text-anchor":"middle"}});
+          fitTeachingLabel(tag,el.label,Math.max(60,Math.min(200,bw*.7)),22);
+          const font=Number(tag.getAttribute("font-size"));
+          teachingMeasure.font="700 "+font+"px "+getComputedStyle(layers).fontFamily;
+          const tw=teachingMeasure.measureText(el.label).width+18;
+          const x=Math.max(bx+tw/2,Math.min(bx+bw-tw/2,pt[0]));
+          const y=pt[1]-32>=by?pt[1]-24:pt[1]+26;
+          svgTarget.appendChild(svgEl("rect", {{x:x-tw/2,y:y-font,width:tw,height:font+8,rx:8,fill:DATA.look.surface,stroke:el.color,"stroke-width":1}}));
+          tag.setAttribute("x",x);tag.setAttribute("y",y);svgTarget.appendChild(tag);
+        }}
       }} else if ((el.kind === "vector" || el.kind === "line") && el.segment) {{
         const swi = sweepIdxFor(el, t);
         const segX1 = (swi >= 0 && el.sweep_frames_px[swi] && el.sweep_frames_px[swi].vec_start_px && el.sweep_frames_px[swi].vec_start_px.length >= 2) ? el.sweep_frames_px[swi].vec_start_px[0] : el.segment.x1;
@@ -379,7 +390,8 @@ def build_runtime_js(payload_json: str) -> str:
         const x2 = swi >= 0 ? tgtX2 : (segX1 + (tgtX2 - segX1) * p);
         const y2 = swi >= 0 ? tgtY2 : (segY1 + (tgtY2 - segY1) * p);
         const attrs = {{ x1: segX1, y1: segY1, x2: x2, y2: y2, stroke: el.color, "stroke-width": 4.0, "data-hf-elem": el.id }};
-        if (el.segment.arrow) attrs["marker-end"] = "url(#hf-arrow)";
+        if (el.segment.style === "dashed") attrs["stroke-dasharray"] = "9 6";
+        if (el.segment.arrow && Math.hypot(x2-segX1,y2-segY1)>10) attrs["marker-end"] = "url(#hf-arrow)";
         svgTarget.appendChild(svgEl("line", attrs));
       }} else if (el.kind === "rectangle_set" && el.sweep_frames_px) {{
         const g = svgEl("g", {{ opacity: p, "data-hf-elem": el.id }});
