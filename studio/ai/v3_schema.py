@@ -146,6 +146,9 @@ class SceneObject(BaseModel):
     radius: Optional[float] = None
     axes_id: Optional[str] = None
     equal_aspect: bool = False
+    line_style: Annotated[Literal["solid", "dashed"], SkipJsonSchema()] = "solid"
+    line_arrow: Annotated[bool, SkipJsonSchema()] = False
+    point_label: Annotated[bool, SkipJsonSchema()] = False
     param_name: Optional[str] = None
     param_init: float = 0.0
     label: str = ""
