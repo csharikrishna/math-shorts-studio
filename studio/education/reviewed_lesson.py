@@ -15,6 +15,7 @@ from studio.config import FORMATS, THEMES
 from studio.education.capabilities import resolve_topic_capability
 from studio.education.director import module_bridge
 from studio.education.worked_inputs import validate_worked_inputs
+from studio.education.objective_variants import select_variant
 from studio.education.planner import (
     UnsupportedTopicError, _namespace_example_scene, generate_k12_lesson_plan,
 )
@@ -28,7 +29,8 @@ MIN_MODULE_SECONDS = 90
 MAX_SECONDS = 510
 
 
-def check_request(req: LessonRequest, topics: list[str], seed: int) -> list[str]:
+def check_request(req: LessonRequest, topics: list[str], seed: int, *,
+                  objective_variants: list[str | None] | None = None) -> list[str]:
     """Fail before provider use if the requested workspace contract is unsupported."""
     if req.subject.strip().lower() != "mathematics" or req.language.strip().lower() != "english":
         raise ValueError("The reviewed workspace currently supports English mathematics only.")
@@ -57,17 +59,23 @@ def check_request(req: LessonRequest, topics: list[str], seed: int) -> list[str]
             re.I,
         ):
             raise ValueError("This workspace generates seeded examples; exact user-supplied calculations are not supported yet.")
-    seen: set[str] = set()
-    for topic in clean:
+    if req.practice_support == "retrieval" and req.grade < 6:
+        raise ValueError("Independent retrieval is supported for Class 6 and above.")
+    if objective_variants is not None and (not isinstance(objective_variants,list) or len(objective_variants) != len(clean)):
+        raise ValueError("Specify one objective variant or null per topic.")
+    seen: set[tuple[str,str]] = set()
+    for i, topic in enumerate(clean):
         resolved = resolve_topic_capability(topic, req.grade)
         if not resolved.supported or resolved.capability is None:
             raise UnsupportedTopicError(resolved)
         if not resolved.grade_appropriate:
             raise ValueError(resolved.grade_fit_warning or "Objective does not match the selected grade band.")
         cid = resolved.capability.capability_id
-        if cid in seen:
-            raise ValueError("Two objectives resolve to the same capability. Use one objective or choose distinct topics.")
-        seen.add(cid)
+        variant = select_variant(cid, topic, objective_variants[i] if objective_variants is not None else None)
+        identity = (cid,variant)
+        if identity in seen:
+            raise ValueError("Two objectives resolve to the same capability and assessment goal. Choose distinct learning objectives.")
+        seen.add(identity)
     return clean
 
 
@@ -117,8 +125,9 @@ def compose_modules(plans: list[VideoPlanV3], req: LessonRequest, *, bridges: li
 
 def build_reviewed_draft(req: LessonRequest, *, seed: int = 42,
                          topics: list[str] | None = None, provider: Any = None,
-                         worked_inputs: list[dict[str, Any] | None] | None = None) -> dict[str, Any]:
-    clean = check_request(req, topics if topics is not None else [req.topic], seed)
+                         worked_inputs: list[dict[str, Any] | None] | None = None,
+                         objective_variants: list[str | None] | None = None) -> dict[str, Any]:
+    clean = check_request(req, topics if topics is not None else [req.topic], seed, objective_variants=objective_variants)
     # Validate ALL authored examples before invoking any provider.
     if worked_inputs is None:
         inputs = [None] * len(clean)
@@ -127,13 +136,16 @@ def build_reviewed_draft(req: LessonRequest, *, seed: int = 42,
     else:
         inputs = [validate_worked_inputs(resolve_topic_capability(topic, req.grade).capability.capability_id, raw)
                   if raw is not None else None for topic, raw in zip(clean, worked_inputs)]
+    variants = [select_variant(resolve_topic_capability(topic,req.grade).capability.capability_id,topic,
+                               objective_variants[i] if objective_variants is not None else None)
+                for i,topic in enumerate(clean)]
     modules, plans = [], []
     for i, topic in enumerate(clean):
         child = req.model_copy(update={"topic": topic, "duration_minutes": req.duration_minutes / len(clean)})
         worked_seed, practice_seed = seed + i * 1009, seed + i * 1009 + 10
         spec, plan, inst = generate_k12_lesson_plan(child, provider=provider,
                                                     worked_seed=worked_seed, practice_seed=practice_seed,
-                                                    worked_inputs=inputs[i])
+                                                    worked_inputs=inputs[i], objective_variant=variants[i] or None)
         if not inst.topic_verified or not inst.worked_example.verified or not inst.practice_question.verified:
             raise ValueError(f"Objective {topic!r} did not produce verified examples.")
         if inst.worked_example.problem == inst.practice_question.question:
@@ -142,6 +154,7 @@ def build_reviewed_draft(req: LessonRequest, *, seed: int = 42,
         modules.append({
             "topic": topic,
             "worked_inputs": inputs[i],
+            "objective_variant": variants[i] or None,
             "worked_seed": worked_seed,
             "practice_seed": practice_seed,
             "spec": spec.model_dump(mode="json"),
@@ -165,6 +178,7 @@ def build_reviewed_draft(req: LessonRequest, *, seed: int = 42,
         "request": req.model_dump(mode="json"),
         "topics": clean,
         "worked_inputs": inputs,
+        "objective_variants": [v or None for v in variants],
         "seed": seed,
         "modules": modules,
         # Keep the original preview response fields for single-objective clients.
@@ -185,7 +199,15 @@ def read_render_draft(payload: dict[str, Any]) -> tuple[LessonRequest, VideoPlan
     if payload.get("source_commit") != current_git_commit() or payload.get("source_tree") != current_working_tree_state()[1]:
         raise ValueError("The application revision changed since preview; create a new preview.")
     req = LessonRequest.model_validate(payload["request"])
-    check_request(req, payload["topics"], payload["seed"])
+    check_request(req, payload["topics"], payload["seed"], objective_variants=payload.get("objective_variants"))
+    if "worked_inputs" in payload:
+        if len(payload["worked_inputs"]) != len(payload["modules"]):
+            raise ValueError("Worked-input coverage differs from the reviewed modules.")
+        for raw, mod in zip(payload["worked_inputs"],payload["modules"]):
+            if raw is not None:
+                expected=validate_worked_inputs(mod["instructional_plan"]["capability_id"],raw)
+                if expected != mod["instructional_plan"]["worked_example"]["params"]:
+                    raise ValueError("Reviewed worked example no longer matches the exact inputs.")
     if sha256_json(payload["plan"]) != payload.get("plan_sha256"):
         raise ValueError("The preview plan hash does not match.")
     plan = VideoPlanV3.model_validate(payload["plan"])
