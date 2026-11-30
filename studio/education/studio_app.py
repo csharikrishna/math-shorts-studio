@@ -355,7 +355,7 @@ STUDIO_HTML = """<!doctype html>
     <input id="seed" type="number" value="42" title="Problem variation seed" />
   </div>
   <label>Aspect Ratio</label>
-  <select id="format_name"><option value="widescreen_hd">16:9 Landscape</option><option value="shorts_hd">9:16 Portrait</option></select>
+  <select id="format_name"><option value="widescreen_hd">16:9 Landscape · 1080p / 60 FPS</option><option value="shorts_hd">9:16 Portrait · 1080p / 60 FPS</option><option value="widescreen_fast">16:9 Fast draft · 720p / 30 FPS</option><option value="shorts_fast">9:16 Fast draft · 720p / 30 FPS</option></select>
   <button onclick="previewPlan()">Preview Instructional Plan</button>
   <button id="render-btn" class="secondary" disabled onclick="startRenderJob()">Render Reviewed Draft</button>
   <button id="cancel-btn" class="danger" style="display:none;" onclick="cancelActiveJob()">Cancel Active Job</button>
