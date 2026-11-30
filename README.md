@@ -19,9 +19,9 @@ Open the loopback URL printed by the command (normally http://127.0.0.1:8770/). 
 
 1. Select a grade, supported mathematical objective, difficulty, duration, theme and format.
 2. Optionally choose exact inputs for the worked example. Values outside the implemented bounds are rejected rather than silently replaced.
-3. Preview the instructional plan, worked solution, independent practice and storyboard.
+3. Preview the instructional plan, worked solution, independent practice, storyboard and suggested publication copy (title, hook, caption and hashtags).
 4. Render the reviewed draft. Changing settings requires a new preview.
-5. Review the completed video and its QA evidence before publishing. Completed workspace jobs provide caption downloads and the QA category breakdown. Capture progress shows actual submitted frames and a capture-only estimate, not a guaranteed end-to-end ETA.
+5. Review the completed video and its QA evidence before publishing. Completed workspace jobs provide caption downloads, suggested publication copy and the QA category breakdown. Capture progress shows actual submitted frames and a capture-only estimate, not a guaranteed end-to-end ETA.
 
 The browser and reviewed lesson API support one to three exact-input objectives; each must fit the selected grade and duration. There are 20 bounded mathematical capabilities, not unrestricted coverage of every K–12 topic. The workspace uses local Kokoro speech without Edge fallback. Optional Gemini direction can fall back to deterministic teaching; mathematical results are not delegated to the model.
 
@@ -58,17 +58,19 @@ Provider-backed CLI workflows require the relevant credentials and may be subjec
 | Workspace HTML, CSS and JavaScript | studio/education/workspace_ui/ |
 | HyperFrames compiler, runtime and capture | studio/renderers/hyperframes/ |
 | Audio synthesis and mastering | studio/audio/ |
+| Editorial publication copy | studio/creative/publication.py |
 | Captions and layout | studio/captions/, studio/layout/ |
 | QA and artifact provenance | studio/qa/, studio/provenance.py |
 | Release evidence verification | studio/education/release_gate.py |
 
-Reviewed workflow: request validation → exact mathematical planning → instructional direction → frozen draft → aligned speech and scene compilation → frame capture and encoding → QA and artifact manifest.
+Reviewed workflow: request validation → exact mathematical planning → instructional direction → frozen draft → aligned speech and scene compilation → exact-clock voice-first mastering → frame capture and encoding → QA and artifact manifest.
 
 The workspace stores drafts and job state under build/ and completed video artifacts under output/. Back up these directories before clearing caches or updating code. Saved reviewed drafts are revision-bound; a code update can require previewing again.
 
 ## Troubleshooting
 
 - **Missing voice or browser:** install the Kokoro extra and a supported local browser. Verify FFmpeg is available.
+- **Voice choice:** set STUDIO_KOKORO_VOICE=af_heart (or am_michael/bm_george) for English Kokoro narration. Review actual pronunciation and audio mix before publishing.
 - **GPU failure:** try STUDIO_KOKORO_DEVICE=cpu and STUDIO_CHROME_GPU=cpu. Warm Chromium reuse is opt-in (STUDIO_CHROME_WARM=1); keep it off if unstable.
 - **Interrupted job:** retry its saved draft if the application revision has not changed.
 - **Corrupt job index:** stop the workspace, back up build/studio_jobs.json, repair or explicitly replace it, then restart. The application will not silently overwrite the corrupt index.
