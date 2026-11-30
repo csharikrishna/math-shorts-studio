@@ -8,7 +8,7 @@ from dataclasses import replace
 from studio.design.spec import DesignSpec
 from studio.layout.solver import AdaptiveFrameZones, PixelBox, fit_axes_pixel_box, resolve_non_overlapping_boxes
 from studio.renderers.hyperframes.svg_math import _sample_function_points, _sample_parametric_points
-from studio.renderers.hyperframes.typography import _pretty_math_label
+from studio.renderers.hyperframes.typography import _pretty_math_label, display_math_text
 
 if TYPE_CHECKING:
     from studio.ai.v3_schema import SceneObject
@@ -344,6 +344,8 @@ def compile_scene_object_element(
     elif obj.kind == "equation_balance":
         el["eq_balance"] = {"lhs": obj.lhs_text or obj.text or "x + 2", "rhs": obj.rhs_text or "5", "label": obj.label or "Balance"}
     elif obj.kind == "concept_card":
-        el["concept_card"] = {"title": obj.label or "Key Idea", "steps": list(obj.steps_list or ([obj.text] if obj.text else [])), "mode": obj.card_mode}
+        el["concept_card"] = {"title": display_math_text(obj.label or "Key Idea"),
+                              "steps": [display_math_text(step) for step in (obj.steps_list or ([obj.text] if obj.text else []))],
+                              "mode": obj.card_mode}
 
     return el, ann_idx_local
