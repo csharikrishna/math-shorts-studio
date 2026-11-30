@@ -185,6 +185,8 @@ def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> N
                 return
             man_p = out_mp4.with_suffix(".manifest.json")
             man = json.loads(man_p.read_text(encoding="utf-8"))
+            if man.get("git_commit_sha") != payload["source_commit"] or man.get("working_tree_fingerprint") != payload["source_tree"]:
+                raise ValueError("Application revision changed during production; generate a new preview.")
             if man.get("video_plan_sha256") != payload["plan_sha256"]:
                 raise ValueError("Rendered plan hash differs from reviewed draft.")
             if man.get("final_mp4_sha256") != sha256_file(out_mp4):
