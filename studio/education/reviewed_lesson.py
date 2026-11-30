@@ -157,6 +157,7 @@ def build_reviewed_draft(req: LessonRequest, *, seed: int = 42,
             "objective_variant": variants[i] or None,
             "worked_seed": worked_seed,
             "practice_seed": practice_seed,
+            "effective_practice_seed": inst.practice_question.seed,
             "spec": spec.model_dump(mode="json"),
             "instructional_plan": inst.model_dump(mode="json"),
             "scene_ids": [s.scene_id if len(clean) == 1 else f"m{i+1:02d}__{s.scene_id}" for s in plan.scenes],
@@ -208,6 +209,13 @@ def read_render_draft(payload: dict[str, Any]) -> tuple[LessonRequest, VideoPlan
                 expected=validate_worked_inputs(mod["instructional_plan"]["capability_id"],raw)
                 if expected != mod["instructional_plan"]["worked_example"]["params"]:
                     raise ValueError("Reviewed worked example no longer matches the exact inputs.")
+    if "objective_variants" in payload:
+        if len(payload["objective_variants"]) != len(payload["modules"]):
+            raise ValueError("Assessment-goal coverage differs from the reviewed modules.")
+        for variant, mod in zip(payload["objective_variants"],payload["modules"]):
+            ip=mod["instructional_plan"]
+            if (mod.get("objective_variant") or "") != (variant or "") or any((ip[k].get("objective_variant") or "") != (variant or "") for k in ("worked_example","practice_question")):
+                raise ValueError("Reviewed assessment goal changed.")
     if sha256_json(payload["plan"]) != payload.get("plan_sha256"):
         raise ValueError("The preview plan hash does not match.")
     plan = VideoPlanV3.model_validate(payload["plan"])
