@@ -192,6 +192,33 @@ class TestWorkspaceResponsiveBrowser(unittest.TestCase):
                         self.assertLessEqual(metrics["scrollW"], metrics["innerW"] + 1, f"{label}: horizontal overflow: {metrics}")
                         self.assertGreaterEqual(metrics["capCount"], 20)
 
+                        if label == "desktop":
+                            # Existing compound API must be reachable from the real UI,
+                            # with separate teacher inputs and no silent substitutions.
+                            cdp.call("Runtime.evaluate", {"expression": """(() => {
+                                const set=(id,v)=>{const el=document.getElementById(id);el.value=v;el.dispatchEvent(new Event('input'));el.dispatchEvent(new Event('change'));};
+                                set('grade','2');
+                                document.getElementById('exact_mode').click();
+                                set('exact_count','2');
+                                set('exact_cap','addition_concrete');
+                                set('exact_cap_1','subtraction_concrete');
+                                set('exact_a','5');set('exact_b','6');
+                                set('exact_total_1','13');set('exact_take_away_1','4');
+                                set('duration','3.0');
+                                document.getElementById('preview-btn').click();
+                            })()"""})
+                            for _ in range(150):
+                                result = cdp.call("Runtime.evaluate", {"expression": "document.getElementById('render-btn').disabled === false", "returnByValue": True})
+                                if result.get("result", {}).get("value"):
+                                    break
+                                time.sleep(0.05)
+                            compound = cdp.call("Runtime.evaluate", {
+                                "expression": """({enabled: !document.getElementById('render-btn').disabled,
+                                    inputs: typeof draft !== 'undefined' && draft ? draft.modules.map(m=>m.worked_inputs) : null})""",
+                                "returnByValue": True,
+                            })["result"]["value"]
+                            self.assertTrue(compound["enabled"], compound)
+                            self.assertEqual(compound["inputs"], [{"a":5,"b":6},{"total":13,"take_away":4}])
                         shot = cdp.call("Page.captureScreenshot", {"format": "png"})
                         (out_dir / f"ui_{label}.png").write_bytes(base64.b64decode(shot["data"]))
                     finally:
