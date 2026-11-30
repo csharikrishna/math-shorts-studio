@@ -12,6 +12,7 @@ from typing import Any
 from studio.ai.v3_schema import VideoPlanV3
 from studio.ai.validate_v3 import verify_v3_plan_detailed
 from studio.config import FORMATS, THEMES
+from studio.creative.publication import publication_copy
 from studio.education.capabilities import resolve_topic_capability
 from studio.education.director import module_bridge
 from studio.education.worked_inputs import validate_worked_inputs
@@ -174,6 +175,9 @@ def build_reviewed_draft(req: LessonRequest, *, seed: int = 42,
     if report.get("issues") or report.get("failed"):
         raise ValueError("Generated lesson did not pass preflight: " + "; ".join(map(str, report.get("issues", []) + report.get("failed", [])))[:1600])
     body = final.model_dump(mode="json")
+    publication = publication_copy(title=final.title, topic=final.topic,
+                                   narration=[sc.narration for sc in final.scenes], modules=modules,
+                                   provider=provider if any(not m["instructional_plan"].get("fallback_used") for m in modules) else None)
     if source_commit!=current_git_commit() or source_tree!=current_working_tree_state()[1]:
         raise ValueError("Application revision changed during planning; generate a new preview.")
     return {
@@ -190,6 +194,7 @@ def build_reviewed_draft(req: LessonRequest, *, seed: int = 42,
         "spec": modules[0]["spec"],
         "instructional_plan": modules[0]["instructional_plan"],
         "plan": body,
+        "publication": publication,
         "plan_sha256": sha256_json(body),
         "semantic_scope": summarize_semantic_scope(final),
         "preflight": {"issues": report.get("issues", []), "verified": report.get("verified", []),
