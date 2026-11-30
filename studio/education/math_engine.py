@@ -14,10 +14,12 @@ import sympy as sp
 from studio.ai.expr import compile_expr
 from studio.education.safe_math import choice_key, numeric_value, parse_school_expression
 from studio.education.teaching_steps import linear_states
+from studio.education.objective_variants import select_variant
 
 
 class WorkedExample(BaseModel):
     capability_id: str = ""
+    objective_variant: str = ""
     problem: str
     knowns: list[str] = Field(default_factory=list)
     goal: str
@@ -31,6 +33,7 @@ class WorkedExample(BaseModel):
 
 class PracticeQuestion(BaseModel):
     capability_id: str = ""
+    objective_variant: str = ""
     question: str
     choices: list[str] = Field(default_factory=list)
     correct_index: int = 0
@@ -593,8 +596,10 @@ def generate_worked_example(
     grade: int = 5,
     difficulty: str = "standard",
     seed: int = 10,
+    objective_variant: str | None = None,
     **kwargs: Any,
 ) -> WorkedExample:
+    variant = select_variant(kind, explicit=objective_variant or None)
     p = {**sample_capability_params(kind, grade=grade, difficulty=difficulty, seed=seed), **kwargs}
     if kind == "addition_concrete":
         a, b = int(p["a"]), int(p["b"])
@@ -756,12 +761,14 @@ def generate_worked_example(
         r = exact_area_perimeter(w, h)
         return WorkedExample(
             capability_id="area_perimeter",
-            problem=f"Find the area of a {w} by {h} rectangle.",
+            objective_variant=variant,
+            problem=f"Find the {variant} of a {w} by {h} rectangle.",
             knowns=[f"Width {w}", f"Height {h}"],
-            goal="Count total unit squares inside.",
+            goal="Measure the total boundary length." if variant == "perimeter" else "Count total unit squares inside.",
             steps=r["steps"],
-            final_answer=str(r["area"]),
-            common_mistake=f"Adding all four sides (perimeter = {r['perimeter']}) instead of multiplying width and height.",
+            final_answer=str(r[variant]),
+            common_mistake=(f"Multiplying width and height gives area {r['area']}, not perimeter." if variant == "perimeter"
+                            else f"Adding all four sides (perimeter = {r['perimeter']}) instead of multiplying width and height."),
             params={"width": w, "height": h},
             seed=seed,
         )
@@ -812,12 +819,13 @@ def generate_worked_example(
         r = exact_statistics_mean_median(vals)
         return WorkedExample(
             capability_id="statistics_mean_median",
-            problem=f"Find the median of {', '.join(str(v) for v in vals)}.",
+            objective_variant=variant,
+            problem=f"Find the {variant} of {', '.join(str(v) for v in vals)}.",
             knowns=[f"Sorted values {r['sorted']}"],
-            goal="Find the exact middle value after sorting.",
-            steps=r["steps"],
-            final_answer=r["median"],
-            common_mistake="Picking the middle element before sorting the list.",
+            goal={"median":"Find the exact middle value after sorting.", "mean":"Divide the total by the number of values.", "range":"Subtract the smallest value from the largest."}[variant],
+            steps=r["steps"] + ([f"Subtract the minimum {min(vals)} from the maximum {max(vals)} to obtain range {r['range']}."] if variant=="range" else []),
+            final_answer=str(r[variant]),
+            common_mistake={"median":"Picking the middle element before sorting the list.", "mean":"Dividing by the wrong count or selecting the middle value instead.", "range":"Using the largest value alone instead of subtracting the smallest."}[variant],
             params={"values": vals},
             seed=seed,
         )
@@ -841,12 +849,13 @@ def generate_worked_example(
         r = right_triangle_trig(opp, adj)
         return WorkedExample(
             capability_id="right_triangle_trig",
-            problem=f"In a right triangle with opposite side {opp:g} and adjacent side {adj:g}, find sin(theta).",
+            objective_variant=variant,
+            problem=f"In a right triangle with opposite side {opp:g} and adjacent side {adj:g}, find {variant}(theta).",
             knowns=[f"Opposite = {opp:g}", f"Adjacent = {adj:g}", f"Hypotenuse = {r['hyp_display']}"],
-            goal="Compute sin(theta) = opposite / hypotenuse.",
+            goal={"sin":"Compute opposite / hypotenuse.", "cos":"Compute adjacent / hypotenuse.", "tan":"Compute opposite / adjacent."}[variant],
             steps=r["steps"],
-            final_answer=str(r["sin_frac"]),
-            common_mistake="Dividing opposite by adjacent (tangent) instead of by hypotenuse (sine).",
+            final_answer=str(r[variant+"_frac"]),
+            common_mistake="Choosing a ratio that uses the wrong pair of sides relative to theta.",
             params={"opp": opp, "adj": adj},
             seed=seed,
         )
@@ -889,6 +898,7 @@ def generate_practice_question(
     difficulty: str = "standard",
     seed: int = 42,
     worked: WorkedExample | None = None,
+    objective_variant: str | None = None,
     **kwargs: Any,
 ) -> PracticeQuestion:
     """Generate a mathematically distinct, verified independent practice exercise via seeded sampling."""
@@ -897,7 +907,8 @@ def generate_practice_question(
         **sample_capability_params(kind, grade=grade, difficulty=difficulty, seed=seed + 17, exclude_params=excl),
         **kwargs,
     }
-    we_p = generate_worked_example(kind, grade=grade, difficulty=difficulty, seed=seed + 17, **p_kwargs)
+    variant = select_variant(kind, explicit=objective_variant or (worked.objective_variant if worked else None) or None)
+    we_p = generate_worked_example(kind, grade=grade, difficulty=difficulty, seed=seed + 17, objective_variant=variant, **p_kwargs)
     ans = we_p.final_answer
     strict_choices = False
 
@@ -962,10 +973,15 @@ def generate_practice_question(
     elif kind == "area_perimeter":
         w, h = p_kwargs["width"], p_kwargs["height"]
         area = w * h
-        dists = [str(v) for v in (2*(w+h), w+h, w*w, h*h,
-                                  (w-1)*h, w*(h-1), area+w, area+h, area+w+h)]
+        if variant == "perimeter":
+            perim=2*(w+h)
+            dists=[str(v) for v in (area,w+h,2*w+h,w+2*h,2*w,2*h,perim+1,perim-1,perim+2)]
+            hint="Add all four sides: width + height + width + height."
+        else:
+            dists = [str(v) for v in (2*(w+h), w+h, w*w, h*h,
+                                      (w-1)*h, w*(h-1), area+w, area+h, area+w+h)]
+            hint = "Multiply width by height; perimeter measures the boundary instead."
         strict_choices = True
-        hint = "Multiply width by height; perimeter measures the boundary instead."
     elif kind == "exponents_powers":
         b, e = p_kwargs["base"], p_kwargs["exp"]
         dists = [str(v) for v in (b*e, b+e, b**(e-1), e**b,
@@ -985,17 +1001,19 @@ def generate_practice_question(
         vals = p_kwargs["values"]
         ordered = sorted(vals)
         n = len(vals)
-        median = Fraction(ans)
-        # Wrongly use the mean, unsorted midpoint, extreme values, range,
-        # or a neighboring position in the sorted sequence.
+        target = Fraction(ans)
+        # Wrongly use a different summary, unsorted midpoint, extremes,
+        # range, or a neighboring position in the sorted sequence.
         middle = Fraction(vals[n//2]) if n % 2 else Fraction(vals[n//2-1]+vals[n//2], 2)
         values = [Fraction(sum(vals), n), middle, Fraction(ordered[0]),
                   Fraction(ordered[-1]), Fraction(ordered[-1]-ordered[0]),
                   Fraction(ordered[max(0,n//2-1)]), Fraction(ordered[min(n-1,n//2+1)]),
-                  median-1, median+1, median+2]
+                  Fraction(exact_statistics_mean_median(vals)["median"]), target-1, target+1, target+2]
         dists = [str(v) for v in values]
         strict_choices = True
-        hint = "Sort the numbers first, then locate the middle (average the two middle values if needed)."
+        hint = {"median":"Sort the numbers first, then locate the middle (average the two middle values if needed).",
+                "mean":"Add all values and divide by the number of values.",
+                "range":"Subtract the smallest value from the largest."}[variant]
     elif kind == "linear_equation":
         sol_i = solve_linear_equation_steps(**p_kwargs)["solution_float"]
         dists = [f"x = {int(sol_i) + 1}", f"x = {max(0, int(sol_i) - 1)}", f"x = {int(sol_i) + 3}"]
@@ -1006,8 +1024,10 @@ def generate_practice_question(
     elif kind == "right_triangle_trig":
         opp, adj = p_kwargs["opp"], p_kwargs["adj"]
         hyp_i = int(round(math.hypot(opp, adj)))
-        dists = [f"{int(adj)}/{hyp_i}", f"{int(opp)}/{int(adj)}", f"{hyp_i}/{int(opp)}"]
-        hint = "Compute hypotenuse first, then divide opposite by hypotenuse."
+        tr = right_triangle_trig(opp,adj)
+        dists = [tr["sin_frac"],tr["cos_frac"],tr["tan_frac"],f"{hyp_i}/{int(opp)}",f"{hyp_i}/{int(adj)}",f"{int(adj)}/{int(opp)}","0","1"]
+        strict_choices = True
+        hint = {"sin":"Divide opposite by hypotenuse.", "cos":"Divide adjacent by hypotenuse.", "tan":"Divide opposite by adjacent."}[variant]
     elif kind in ("secant_to_tangent", "calculus"):
         ex, x0 = p_kwargs["expr"], p_kwargs["x0"]
         y_val = compile_expr(ex, ("x",))(x=x0)
@@ -1035,6 +1055,7 @@ def generate_practice_question(
     choices, c_idx = _distinct_randomized_choices(ans, dists, seed=seed, strict=strict_choices)
     return PracticeQuestion(
         capability_id=we_p.capability_id,
+        objective_variant=variant,
         question=we_p.problem,
         choices=choices,
         correct_index=c_idx,
