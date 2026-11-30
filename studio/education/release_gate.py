@@ -31,6 +31,8 @@ MIN_RENDER_JOBS = 10
 MIN_SUCCESS_RATE = .99
 MIN_REVIEW = 8.5
 HD_STREAM_DIMS = {"widescreen_hd": (1920, 1080), "shorts_hd": (1080, 1920)}
+STREAM_PROFILES = {**{k: (*v, 60) for k, v in HD_STREAM_DIMS.items()},
+                   "widescreen_fast": (1280, 720, 30), "shorts_fast": (720, 1280, 30)}
 DIMENSIONS = {
     "generalization": ("input_fidelity","parameter_robustness","objective_fidelity","scope_and_composition"),
     "direction": ("instructional_sequence","mathematical_visual_reasoning","narration_and_pacing","practice_and_feedback"),
@@ -60,7 +62,7 @@ def _number(value: Any) -> bool:
         return False
 
 
-def _verify_hd_media(z: zipfile.ZipFile, name: str, manifest: dict[str, Any]) -> None:
+def _verify_media(z: zipfile.ZipFile, name: str, manifest: dict[str, Any]) -> None:
     """Probe the actual archived MP4, not self-reported manifest metadata."""
     from studio.provenance import probe_mp4_streams
     if z.getinfo(name).file_size > MAX_VIDEO:
@@ -71,17 +73,23 @@ def _verify_hd_media(z: zipfile.ZipFile, name: str, manifest: dict[str, Any]) ->
             shutil.copyfileobj(source, target, length=65536)
         actual = probe_mp4_streams(path)
     declared = manifest["stream_info"]
-    width, height = HD_STREAM_DIMS[manifest["format_name"]]
+    width, height, fps = STREAM_PROFILES[manifest["format_name"]]
     if (actual.get("width") != width or actual.get("height") != height
-            or not _number(actual.get("fps")) or abs(actual["fps"] - 60) > .1
+            or not _number(actual.get("fps")) or abs(actual["fps"] - fps) > .1
             or not _number(actual.get("v_dur")) or actual["v_dur"] <= 0
             or not _number(actual.get("a_dur")) or actual["a_dur"] <= 0
             or abs(actual["v_dur"] - actual["a_dur"]) > .1
             or actual.get("sample_rate") != 48000 or actual.get("channels") != 2):
-        raise ValueError("Archived MP4 failed live HD/audio stream verification")
+        raise ValueError("Archived MP4 failed live format/audio stream verification")
     for key in ("width", "height", "sample_rate", "channels"):
         if actual[key] != declared.get(key):
             raise ValueError(f"Archived MP4 contradicts manifest: {key}")
+
+
+def _verify_hd_media(z: zipfile.ZipFile, name: str, manifest: dict[str, Any]) -> None:
+    if manifest["format_name"] not in HD_STREAM_DIMS:
+        raise ValueError("Acceptance sample requires HD media")
+    _verify_media(z, name, manifest)
 
 
 def review_scores(reviewers: Any, samples: set[str]) -> tuple[dict[str,float], list[str]]:
@@ -171,6 +179,9 @@ def audit_bundle(path: Path, commit: str) -> dict[str,Any]:
                     if not expected or _hash(z,prefix+filename)!=expected:
                         raise ValueError(f"Evidence identity mismatch: {filename}")
                 draft=_json(z,prefix+"reviewed_lesson.json")
+                if draft.get("publication") is not None:
+                    if _hash(z,prefix+"PUBLICATION.json") != cfg.get("publication_sha256") or _json(z,prefix+"PUBLICATION.json") != draft["publication"]:
+                        raise ValueError("Publication copy differs from frozen draft")
                 plan=_json(z,prefix+"plan.json")
                 qa=_json(z,prefix+"REVIEW.json")
                 schedule=_json(z,prefix+"semantic_schedule.json")["checkpoints"]
@@ -270,6 +281,7 @@ def audit_bundle(path: Path, commit: str) -> dict[str,Any]:
             else:
                 rids=set()
                 used_media=set()
+                first_attempt_success=0
                 rsuccess=0
                 for job in rjobs:
                     jid=job.get("job_id") if isinstance(job,dict) else None
@@ -281,16 +293,34 @@ def audit_bundle(path: Path, commit: str) -> dict[str,Any]:
                         or not _number(job.get("peak_rss_mb")) or job["peak_rss_mb"]<=0
                         or (job.get("success") and (not isinstance(mp4_h,str) or not _SHA256.fullmatch(mp4_h)
                             or type(fsize) is not int or fsize<=0 or mp4_h in used_media
-                            or mp4_h not in verified_media or verified_media[mp4_h] != (fsize, job.get("stream_info"))))
+                            ))
                     ):
                         issues.append("Malformed, duplicate or unbacked rendering workload record"); break
                     rids.add(jid)
                     if job["success"]:
+                        if mp4_h in verified_media:
+                            if verified_media[mp4_h] != (fsize, job.get("stream_info")):
+                                issues.append("Rendering workload metadata differs from verified sample")
+                                break
+                        else:
+                            # Endurance jobs may use fast formats, but still require real
+                            # media and an independently checked stream profile.
+                            if not _SAMPLE.fullmatch(jid) or job.get("format_name") not in STREAM_PROFILES:
+                                issues.append("Unbacked rendering workload record")
+                                break
+                            member = f"workload_videos/{jid}.mp4"
+                            if _hash(z,member,MAX_VIDEO) != mp4_h or z.getinfo(member).file_size != fsize:
+                                raise ValueError("Workload media identity mismatch")
+                            _verify_media(z,member,job)
                         used_media.add(mp4_h)
+                        count = job.get("attempt_count")
+                        if count == 1 and type(count) is int:
+                            first_attempt_success += 1
                     rsuccess+=job["success"]
                 rrate=rsuccess/len(rjobs)
                 result["render_workload_success_rate"]=rrate
                 result["artifact_backed_render_jobs"]=len(used_media)
+                result["first_attempt_successes_recorded"]=first_attempt_success
                 result["sustained_100_render_target_met"]=len(rjobs)>=100 and len(used_media)>=99 and rrate>=MIN_SUCCESS_RATE
                 if rrate<MIN_SUCCESS_RATE:
                     issues.append(f"Rendering workload success {rrate:.2%} below {MIN_SUCCESS_RATE:.0%}")
@@ -299,7 +329,8 @@ def audit_bundle(path: Path, commit: str) -> dict[str,Any]:
             issues.extend(review_issues)
         except (KeyError,ValueError,TypeError,AttributeError,OSError,zipfile.BadZipFile) as exc:
             issues.append(f"Release evidence: {exc}")
-    return {**result,"approved":not issues,"issues":issues,
+    return {**result,"approved":not issues,"pilot_approved":not issues,
+            "production_approved":not issues and result.get("sustained_100_render_target_met",False), "issues":issues,
             "scope":"Artifact consistency and reported acceptance evidence; not a substitute for independent user testing or decoded-video review."}
 
 
@@ -307,13 +338,14 @@ def main() -> int:
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle",type=Path)
     parser.add_argument("--commit",required=True)
+    parser.add_argument("--require-sustained", action="store_true", help="Require 100 artifact-backed render attempts at 99% success in addition to HD acceptance.")
     args=parser.parse_args()
     try:
         report=audit_bundle(args.bundle,args.commit)
     except (ValueError,OSError,zipfile.BadZipFile) as exc:
         report={"approved":False,"issues":[str(exc)]}
     print(json.dumps(report,indent=2,ensure_ascii=False))
-    return 0 if report["approved"] else 1
+    return 0 if report.get("production_approved" if args.require_sustained else "approved", False) else 1
 
 
 if __name__=="__main__":
