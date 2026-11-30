@@ -129,8 +129,8 @@ class CompletedArtifactTests(unittest.TestCase):
             }), encoding="utf-8")
             jobs = {jid: {"status": "completed", "video_path": str(video)}}
             with patch.object(app, "OUTPUT_DIR", root), patch.object(app, "_JOBS", jobs):
-                self.assertEqual(app._artifact_path(jid, "review"), review)
-                self.assertEqual(app._artifact_path(jid, "srt"), caption)
+                self.assertEqual(app._artifact_path(jid, "review"), review.resolve())
+                self.assertEqual(app._artifact_path(jid, "srt"), caption.resolve())
                 for kind in ("../REVIEW.json", "vtt", "plan"):
                     with self.subTest(kind=kind), self.assertRaises(FileNotFoundError):
                         app._artifact_path(jid, kind)
