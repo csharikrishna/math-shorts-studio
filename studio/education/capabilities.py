@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Callable
 from pydantic import BaseModel, Field
 
 from studio.education.profiles import GradeBand, grade_to_band

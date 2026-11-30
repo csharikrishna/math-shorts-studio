@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import math
 from typing import Sequence
-import numpy as np
 
 
 def dist(p1: Sequence[float], p2: Sequence[float]) -> float:

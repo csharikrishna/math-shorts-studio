@@ -23,7 +23,6 @@ from studio.ai.v3_schema import (
 )
 from studio.ai.visual_intelligence import apply_visual_intelligence_and_fit
 from studio.education.capabilities import (
-    MATH_CAPABILITIES,
     CapabilityResolution,
     MathCapability,
     resolve_topic_capability,
@@ -32,18 +31,13 @@ from studio.education.math_engine import (
     PracticeQuestion,
     WorkedExample,
     calculus_secant_to_tangent,
-    exact_area_perimeter,
     exact_coordinate_slope,
     exact_decimal_add,
     exact_definite_integral,
-    exact_division_sharing,
-    exact_exponents_powers,
     exact_factors_multiples,
     exact_fraction_add,
     exact_fraction_equivalent,
     exact_statistics_mean_median,
-    exact_whole_addition,
-    exact_whole_subtraction,
     generate_practice_question,
     generate_worked_example,
     place_value_decompose,

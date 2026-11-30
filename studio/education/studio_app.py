@@ -335,8 +335,11 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.end_headers()
-            self.wfile.write(raw)
+            try:
+                self.end_headers()
+                self.wfile.write(raw)
+            except (ConnectionError, OSError):
+                return
 
         def _is_local(self) -> bool:
             expected = f"127.0.0.1:{self.server.server_address[1]}"
@@ -348,6 +351,7 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
                 raise ValueError("Use application/json.")
             length = int(self.headers.get("Content-Length", "0"))
             if not 0 < length <= MAX_REQUEST_BYTES:
+                self.close_connection = True
                 raise ValueError("Invalid or oversized request.")
             body = json.loads(self.rfile.read(length).decode("utf-8"))
             if not isinstance(body, dict):
@@ -436,13 +440,20 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
                 self.send_header("Content-Length", str(len(raw)))
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self.send_header("Cache-Control", "no-store")
-                self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
                 self.end_headers()
                 self.wfile.write(raw); return
             self.send_error(404)
 
         def do_POST(self) -> None:
             if not self._is_local():
+                try:
+                    cl = int(self.headers.get("Content-Length", "0"))
+                    if 0 < cl <= MAX_REQUEST_BYTES:
+                        self.rfile.read(cl)
+                except (ValueError, OSError):
+                    pass
                 self.close_connection = True
                 self._send_json({"error": "Forbidden"}, 403); return
             path = urlparse(self.path).path

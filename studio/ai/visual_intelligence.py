@@ -7,7 +7,7 @@ from typing import Any, Sequence
 from pydantic import BaseModel, Field
 
 from studio.ai.expr import compile_expr
-from studio.ai.v3_schema import SceneObject, SceneV3, VideoPlanV3
+from studio.ai.v3_schema import SceneObject, VideoPlanV3
 
 
 class VisualBeatDecision(BaseModel):

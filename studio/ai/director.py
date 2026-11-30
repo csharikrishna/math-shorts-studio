@@ -13,14 +13,13 @@ The scene template (scenes/ai_short.py) renders the plan, so Gemini never writes
 from __future__ import annotations
 
 import json
-import os
 import re
 import time
 from pathlib import Path
 
 from pydantic import BaseModel
 
-from studio.ai.env import PROJECT_ROOT, gemini_api_key
+from studio.ai.env import PROJECT_ROOT
 from studio.ai.schema import Concept, ConceptSlate, Feasibility, ShortPlan
 from studio.ai.validate import validate_plan
 

@@ -176,7 +176,7 @@ class TestV42AndK12(unittest.TestCase):
         try:
             with urllib.request.urlopen(url, timeout=5) as r:
                 self.assertEqual(r.status, 200)
-                self.assertIn(b"K-12 Lesson Creator", r.read())
+                self.assertIn(b"Math Shorts Studio", r.read())
             req = urllib.request.Request(
                 url + "api/generate",
                 data=json.dumps({"grade": 5, "topic": "Adding fractions with different denominators", "theme": "light"}).encode("utf-8"),

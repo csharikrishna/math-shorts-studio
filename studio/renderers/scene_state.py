@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import Any, Optional
+from typing import Optional
 from pydantic import BaseModel, Field
 
 from studio.ai.v3_schema import SceneObject, SceneV3, VideoPlanV3

@@ -13,7 +13,7 @@ from google.genai import types
 from pydantic import BaseModel
 
 from studio.ai.env import gemini_api_key
-from studio.providers.base import FreeOnlyPolicyError, LLMProvider, LLMResponse, ProviderError
+from studio.providers.base import LLMProvider, LLMResponse, ProviderError
 
 T = TypeVar("T", bound=BaseModel)
 
