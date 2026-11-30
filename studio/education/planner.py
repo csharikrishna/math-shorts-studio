@@ -619,18 +619,59 @@ def _build_hook_and_visual_scenes(
     if cap_id == "coordinate_points":
         x1, y1, x2, y2 = p["x1"], p["y1"], p["x2"], p["y2"]
         sl_r = exact_coordinate_slope(x1, y1, x2, y2)
+        # Construct orthogonal displacement legs in the same coordinate space.
+        # A horizontal line has zero rise, so do not render a degenerate segment.
+        a = [float(x1), float(y1)]
+        corner = [float(x2), float(y1)]
+        b = [float(x2), float(y2)]
+        def leg(oid: str, start: list[float], end: list[float], role: str) -> SceneObject:
+            return SceneObject(id=oid, kind="line", persist=False, axes_id="co_ax",
+                coords=start, end_coords=end, color_role=role, sweep_keyframes=[
+                    SweepKeyframe(param=0, u=0, vector_start=start, vector_end=start),
+                    SweepKeyframe(param=1, u=1, vector_start=start, vector_end=end),
+                ])
+        objects = [
+            SceneObject(id="co_ax", kind="axes", persist=False, x_range=[min(-2, x1-1, x2-1), max(2, x1+1, x2+1)],
+                y_range=[min(-2, y1-1, y2-1), max(2, y1+1, y2+1)], x_label="x", y_label="y",
+                panel_slot="left", color_role="secondary"),
+            SceneObject(id="co_a", kind="point", persist=False, axes_id="co_ax", coords=a, color_role="primary"),
+            SceneObject(id="co_b", kind="point", persist=False, axes_id="co_ax", coords=b, color_role="primary"),
+            leg("co_line", a, b, "primary"),
+        ]
+        events = [
+            AnimationEvent(op="create", target_id="co_ax"),
+            AnimationEvent(op="create", target_id="co_a"),
+            AnimationEvent(op="create", target_id="co_b"),
+            AnimationEvent(op="create", target_id="co_line"),
+            AnimationEvent(op="animate_param", target_id="co_line", anchor_mark="draw_sl",
+                end_anchor_mark="line_ready", expected_end_param=1, param_range=[0,1]),
+        ]
+        narration = [f"Plot ({x1}, {y1}) and ({x2}, {y2}). <bookmark mark='draw_sl'/> Join these points with a straight line. <bookmark mark='line_ready'/>"]
+        if sl_r["dy"] != 0:
+            objects.extend([leg("co_run", a, corner, "secondary"), leg("co_rise", corner, b, "highlight")])
+            # Creation precedes all anchored events; keyframes start collapsed.
+            events[4:4] = [AnimationEvent(op="create", target_id="co_run"),
+                           AnimationEvent(op="create", target_id="co_rise")]
+            events.extend([
+                AnimationEvent(op="animate_param", target_id="co_run", anchor_mark="run_start",
+                    end_anchor_mark="run_ready", expected_end_param=1, param_range=[0,1]),
+                AnimationEvent(op="animate_param", target_id="co_rise", anchor_mark="rise_start",
+                    end_anchor_mark="rise_ready", expected_end_param=1, param_range=[0,1]),
+            ])
+            narration.extend([
+                f"<bookmark mark='run_start'/> Move horizontally from x equals {x1} to x equals {x2}. <bookmark mark='run_ready'/> The run is {sl_r['dx']}.",
+                f"<bookmark mark='rise_start'/> Move vertically from y equals {y1} to y equals {y2}. <bookmark mark='rise_ready'/> The rise is {sl_r['dy']}.",
+            ])
+        else:
+            narration.append(f"The line is horizontal, with run {sl_r['dx']} and zero rise.")
+        narration.append(f"<bookmark mark='slope_ready'/> Divide rise by run to obtain slope {sl_r['slope']}.")
+        objects.append(SceneObject(id="co_info", kind="concept_card", persist=False, panel_slot="right",
+            label="Rise over Run", steps_list=sl_r["steps"], color_role="highlight"))
+        events.append(AnimationEvent(op="reveal", target_id="co_info", anchor_mark="slope_ready"))
         s1 = SceneV3(
-            scene_id="s1_hook_visual",
-            purpose=f"Line through ({x1},{y1}) and ({x2},{y2})",
-            narration=f"Plot ({x1}, {y1}) and ({x2}, {y2}) on the coordinate grid. <bookmark mark='draw_sl'/> Rising {sl_r['dy']} units vertically over {sl_r['dx']} units horizontally gives slope {sl_r['slope']}.",
-            composition=comp_split,  # type: ignore[arg-type]
-            objects=[
-                SceneObject(id="co_ax", kind="axes", persist=False, x_range=[min(-2, x1 - 1, x2 - 1), max(6, x2 + 2)], y_range=[min(-3, y1 - 1, y2 - 1), max(6, y2 + 2)], x_label="x", y_label="y", panel_slot="left", color_role="secondary"),
-                SceneObject(id="co_line", kind="line", persist=False, coords=[float(x1), float(y1)], end_coords=[float(x2), float(y2)], axes_id="co_ax", color_role="primary", label=f"Slope = {sl_r['slope']}"),
-                SceneObject(id="co_info", kind="concept_card", persist=False, panel_slot="right", label="Rise over Run", steps_list=sl_r["steps"], color_role="highlight"),
-            ],
-            events=[AnimationEvent(op="create", target_id="co_ax"), AnimationEvent(op="draw", target_id="co_line", anchor_mark="draw_sl"), AnimationEvent(op="reveal", target_id="co_info"), AnimationEvent(op="scale", target_id="co_info", scale_factor=1.05)],
-            claims=[claim],
+            scene_id="s1_hook_visual", purpose=f"Line through ({x1},{y1}) and ({x2},{y2})",
+            narration=" ".join(narration), composition=comp_split, objects=objects,
+            events=events, claims=[claim],
         )
         s2 = SceneV3(
             scene_id="s2_worked_demo",
@@ -732,6 +773,7 @@ def _build_hook_and_visual_scenes(
             ],
             events=[
                 AnimationEvent(op="create", target_id="int_ax"),
+                AnimationEvent(op="create", target_id="int_rects"),
                 AnimationEvent(op="draw", target_id="int_curve", anchor_mark="show_int"),
                 AnimationEvent(op="animate_param", target_id="int_rects", anchor_mark="show_int",
                     end_anchor_mark="four_ready", expected_end_param=4, param_range=[0,.5]),
