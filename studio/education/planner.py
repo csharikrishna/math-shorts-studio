@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from studio.ai.expr import compile_expr
 from studio.education.teaching_steps import linear_states
-from studio.education.visual_progressions import sharing_states, row_counts, percent_model, midpoint_rectangles
+from studio.education.visual_progressions import sharing_states, row_counts, percent_model, midpoint_rectangles, sorting_states, median_indices
 from studio.education.director import choose_directive, apply_directive
 from studio.ai.v3_schema import (
     AnimationEvent,
@@ -541,9 +541,33 @@ def _build_hook_and_visual_scenes(
         elif cap_id == "statistics_mean_median":
             vals = p["values"]
             st_r = exact_statistics_mean_median(vals)
-            obj_l = SceneObject(id="st_bars", kind="bar_chart", persist=False, values=[float(v) for v in st_r["sorted"]], bar_labels=[str(v) for v in st_r["sorted"]], panel_slot="left", color_role="primary", label="Sorted Data")
-            obj_r = SceneObject(id="st_info", kind="concept_card", persist=False, panel_slot="right", label="Mean & Median", steps_list=[f"Sorted: {st_r['sorted']}", f"Mean = {st_r['mean']}", f"Median = {st_r['median']}"], color_role="secondary")
-            nar1 = f"Sort the measurements from smallest to largest. <bookmark mark='show_ratio'/> Look at the heights side by side: the middle value gives median {st_r['median']} while the level average is mean {st_r['mean']}."
+            states = sorting_states(vals)
+            if len(states) == 1:
+                states.append(list(states[0]))
+            last = len(states)-1
+            mids = median_indices(len(vals))
+            avg = sum(vals) / len(vals)
+            keys = [SweepKeyframe(param=i, u=.5*i/last, bar_values=state, bar_highlight_indices=[])
+                    for i, state in enumerate(states)]
+            keys.extend([
+                SweepKeyframe(param=last+1, u=.75, bar_values=states[-1], bar_highlight_indices=mids),
+                SweepKeyframe(param=last+2, u=1, bar_values=states[-1], bar_highlight_indices=mids,
+                              bar_reference_value=avg, bar_reference_label=f"Mean = {st_r['mean']}"),
+            ])
+            obj_l = SceneObject(id="st_bars", kind="bar_chart", persist=False, values=vals,
+                bar_labels=[str(i+1) for i in range(len(vals))], panel_slot="left",
+                color_role="primary", label="Data positions", sweep_keyframes=keys)
+            obj_r = SceneObject(id="st_info", kind="concept_card", persist=False, panel_slot="right",
+                label="Mean & Median", steps_list=[f"Sorted: {st_r['sorted']}",
+                f"Mean = {st_r['mean']}", f"Median = {st_r['median']}"], color_role="secondary")
+            sort_instruction = ("The data is already sorted; check the ordering." if vals == sorted(vals)
+                                else "Swap out-of-order neighboring values until they are in ascending order.")
+            nar1 = (f"Look at the original data in order. <bookmark mark='show_ratio'/> {sort_instruction} "
+                    f"<bookmark mark='sorted_ready'/> The values are now sorted. "
+                    f"<bookmark mark='median_start'/> Highlight the middle position or positions. "
+                    f"<bookmark mark='median_ready'/> The median is {st_r['median']}. "
+                    f"<bookmark mark='mean_start'/> Divide the sum by the number of measurements to locate the average level. "
+                    f"<bookmark mark='mean_ready'/> The dashed line represents mean {st_r['mean']}.")
         else:
             bs, ex = p["base"], p["exp"]
             bars = [float(bs**k) for k in range(1, ex + 1)]
@@ -565,6 +589,17 @@ def _build_hook_and_visual_scenes(
                 s1.events.append(AnimationEvent(op="animate_param",target_id=obj_r.id,param_range=[0,1],anchor_mark="show_ratio",end_anchor_mark="ratio_ready",expected_end_param=cells))
             else:
                 s1.events.append(AnimationEvent(op="reveal",target_id=obj_r.id,anchor_mark="ratio_ready"))
+        if cap_id == "statistics_mean_median":
+            s1.events = [
+                AnimationEvent(op="create", target_id=obj_l.id),
+                AnimationEvent(op="animate_param", target_id=obj_l.id, anchor_mark="show_ratio",
+                    end_anchor_mark="sorted_ready", expected_end_param=last, param_range=[0,.5]),
+                AnimationEvent(op="animate_param", target_id=obj_l.id, anchor_mark="median_start",
+                    end_anchor_mark="median_ready", expected_end_param=last+1, param_range=[.5,.75]),
+                AnimationEvent(op="animate_param", target_id=obj_l.id, anchor_mark="mean_start",
+                    end_anchor_mark="mean_ready", expected_end_param=last+2, param_range=[.75,1]),
+                AnimationEvent(op="reveal", target_id=obj_r.id, anchor_mark="mean_ready"),
+            ]
         if cap_id == "exponents_powers":
             s1.events = [AnimationEvent(op="animate_param",target_id=obj_l.id,param_range=[0,1],anchor_mark="show_ratio",end_anchor_mark="powers_ready",expected_end_param=ex), AnimationEvent(op="reveal",target_id=obj_r.id,anchor_mark="powers_ready")]
         s2 = SceneV3(
