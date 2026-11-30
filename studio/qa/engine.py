@@ -741,6 +741,9 @@ def audit_educational_quality(
             metrics.append(f"semantic_state_alignment: contracts={contract_count}, failures={len(semantic_issues)} (DOM capture-frame evidence)")
             for finding in semantic_issues[:30]:
                 notes.append(VisualReviewNote(shot_id="semantic", severity="blocker", category="motion", finding=finding))
+    from studio.renderers.hyperframes.semantic_timeline import summarize_semantic_scope
+    semantic_coverage = summarize_semantic_scope(plan, semantic_schedule, semantic_evidence,
+                                                alignment_status=cats["semantic_state_alignment"])
     blockers = sum(1 for n in notes if n.severity == "blocker")
     warnings = sum(1 for n in notes if n.severity == "warning")
     req_cats = (
@@ -765,6 +768,9 @@ def audit_educational_quality(
         # Static lessons remain publishable under the existing policy.
         score = min(score, 90.0)
         metrics.append("semantic_coverage_limit: no declared endpoints; score capped at 90")
+    elif getattr(plan, "strategy", "") == "k12_capability_lesson" and (semantic_coverage["uncontracted_state_events"] or semantic_coverage["unsupported_state_events"]):
+        score = min(score, 95.0)
+        metrics.append("semantic_coverage_limit: some parameterized visual states lack contracts; score capped at 95")
 
     if video_path is None or not video_path.exists():
         if blockers > 0 or cov.failed > 0 or len(plan_issues) > 0:
@@ -811,6 +817,7 @@ def audit_educational_quality(
         category_statuses=cats,
         contact_sheet_path=resolved_sheet,
         verification_summary=cov,
+        semantic_coverage=semantic_coverage,
         notes=notes,
         metrics=metrics,
         summary=(
