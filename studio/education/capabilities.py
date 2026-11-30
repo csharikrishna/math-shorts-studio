@@ -379,7 +379,7 @@ MATH_CAPABILITIES: dict[str, MathCapability] = {
         assumptions=["Refining Riemann rectangles narrows the gap between discrete area sum and exact integral"],
         learning_objectives=["Approximate area under y = f(x) using rectangles and connect to definite integration"],
         prerequisites=["Functions, area of rectangles, and limits"],
-        compatible_visuals=["axes", "function_plot", "polygon"],
+        compatible_visuals=["axes", "function_plot", "rectangle_set"],
         supported_animations=["riemann_refine"],
         composable_with=["area_perimeter", "secant_to_tangent"],
         topic_keywords=["integral", "integration", "riemann sum", "area under curve", "antiderivative"],
