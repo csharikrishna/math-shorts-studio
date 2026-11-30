@@ -224,3 +224,44 @@ def verify_plan_schedule(plan: Any, schedule: list[dict[str, Any]], timeline: An
             except (KeyError, AttributeError, TypeError, ValueError):
                 issues.append(f"{key}: aligned speech bookmark unavailable")
     return issues
+
+
+def summarize_semantic_scope(plan: Any, schedule: list[dict[str, Any]] | None = None,
+                             evidence: dict[str, Any] | None = None,
+                             *, alignment_status: str = "not_evaluated") -> dict[str, Any]:
+    """Expose what has and has not been contracted, without implying pixel QA.
+
+    A passed endpoint alignment only certifies the declared endpoints. Static
+    visual claims, unsupported state changes and uncontracted scenes remain
+    visible as separate categories. This function also works at preview time.
+    """
+    state_ops = {"animate_param", "set_param", "iterate_states", "interpolate_values"}
+    visual_kinds = SUPPORTED_KINDS | {"function_plot", "parametric_curve", "polygon",
+                                    "vector", "circle", "data_series", "angle_arc",
+                                    "projection", "equation", "matrix", "table"}
+    rows = []
+    declared = uncontracted = unsupported = 0
+    for sc in plan.scenes:
+        kinds = {o.id: o.kind for o in sc.objects}
+        contracts = [e for e in sc.events if e.end_anchor_mark]
+        state_events = [e for e in sc.events if e.op in state_ops and not e.end_anchor_mark]
+        missing = [e.target_id for e in state_events if kinds.get(e.target_id) in SUPPORTED_KINDS]
+        other = [e.target_id for e in state_events if kinds.get(e.target_id) not in SUPPORTED_KINDS]
+        has_visual = any(k in visual_kinds for k in kinds.values())
+        declared += len(contracts)
+        uncontracted += len(missing)
+        unsupported += len(other)
+        status = ("contracted" if contracts else "uncontracted_visual" if has_visual else "not_applicable")
+        rows.append({"scene_id":sc.scene_id,"status":status,"declared_endpoints":len(contracts),
+                     "uncontracted_state_targets":missing,"unsupported_state_targets":other})
+    observed = evidence.get("observations", []) if isinstance(evidence,dict) else []
+    return {"declared_endpoints":declared,"scheduled_endpoints":len(schedule or []),
+            "observed_records":len(observed) if isinstance(observed,list) else 0,
+            "verified_endpoints":declared if alignment_status=="passed" and declared else 0,
+            "alignment_status":alignment_status,
+            "contracted_scenes":sum(r["status"]=="contracted" for r in rows),
+            "uncontracted_visual_scenes":sum(r["status"]=="uncontracted_visual" for r in rows),
+            "not_applicable_scenes":sum(r["status"]=="not_applicable" for r in rows),
+            "uncontracted_state_events":uncontracted,"unsupported_state_events":unsupported,
+            "scenes":rows,
+            "scope":"Declared DOM endpoints only; not independent pixel or exhaustive pedagogical verification."}
