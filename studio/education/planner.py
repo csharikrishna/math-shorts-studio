@@ -12,6 +12,7 @@ from studio.education.teaching_steps import linear_states
 from studio.education.visual_progressions import sharing_states, row_counts, percent_model, midpoint_rectangles, sorting_states, median_indices
 from studio.education.director import choose_directive, apply_directive
 from studio.education.worked_inputs import validate_worked_inputs
+from studio.education.objective_variants import select_variant
 from studio.ai.v3_schema import (
     AnimationEvent,
     SceneObject,
@@ -167,7 +168,8 @@ def _build_capability_claim(cap_id: str, worked: WorkedExample) -> StructuredCla
         return StructuredClaim(kind="function_equivalence", statement=f"({pt}/{wh})*100", expr=f"100*({pt}/{wh})", expected_expr=str(100 * pt // wh) if (100 * pt) % wh == 0 else f"100*{pt}/{wh}")
     if cap_id == "area_perimeter":
         w, h = p["width"], p["height"]
-        return StructuredClaim(kind="function_equivalence", statement=f"{w}*{h}={w*h}", expr=f"{w}*{h}", expected_expr=str(w * h))
+        expression = f"2*({w}+{h})" if worked.objective_variant == "perimeter" else f"{w}*{h}"
+        return StructuredClaim(kind="function_equivalence", statement=f"{expression}={worked.final_answer}", expr=expression, expected_expr=worked.final_answer)
     if cap_id == "exponents_powers":
         bs, ex = p["base"], p["exp"]
         return StructuredClaim(kind="function_equivalence", statement=f"{bs}**{ex}={bs**ex}", expr=f"{bs}**{ex}", expected_expr=str(bs**ex))
@@ -180,7 +182,16 @@ def _build_capability_claim(cap_id: str, worked: WorkedExample) -> StructuredCla
         return StructuredClaim(kind="function_equivalence", statement=f"slope=({p['y2']}-{p['y1']})/({p['x2']}-{p['x1']})", expr=f"({p['y2']}-({p['y1']}))/({p['x2']}-({p['x1']}))", expected_expr=r["slope"])
     if cap_id == "statistics_mean_median":
         vals = p["values"]
-        return StructuredClaim(kind="function_equivalence", statement="sum/n=mean", expr=f"({'+'.join(str(v) for v in vals)})/{len(vals)}", expected_expr=f"({sum(vals)})/{len(vals)}")
+        ordered=sorted(vals)
+        n=len(ordered)
+        variant=worked.objective_variant or "median"
+        if variant=="mean":
+            expr=f"({'+'.join(str(v) for v in vals)})/{n}"
+        elif variant=="range":
+            expr=f"{ordered[-1]}-({ordered[0]})"
+        else:
+            expr=str(ordered[n//2]) if n%2 else f"({ordered[n//2-1]}+{ordered[n//2]})/2"
+        return StructuredClaim(kind="function_equivalence", statement=f"{variant}={worked.final_answer}", expr=expr, expected_expr=worked.final_answer)
     if cap_id == "quadratic_equation":
         a, b, c = p["a"], p["b"], p["c"]
         r = solve_quadratic_steps(a, b, c)
@@ -188,8 +199,11 @@ def _build_capability_claim(cap_id: str, worked: WorkedExample) -> StructuredCla
         return StructuredClaim(kind="function_equivalence", statement=f"root {r0} solves {a}x^2+{b}x+{c}=0", expr=f"{a}*({r0})**2 + {b}*({r0}) + {c}", expected_expr="0")
     if cap_id == "right_triangle_trig":
         opp, adj = p["opp"], p["adj"]
-        hyp_sq = int(round(opp * opp + adj * adj))
-        return StructuredClaim(kind="function_equivalence", statement=f"{opp:g}^2 + {adj:g}^2 = {hyp_sq}", expr=f"{int(opp)}**2 + {int(adj)}**2", expected_expr=str(hyp_sq))
+        tr=right_triangle_trig(opp,adj)
+        variant=worked.objective_variant or "sin"
+        numerator=adj if variant=="cos" else opp
+        denominator=adj if variant=="tan" else tr["hypotenuse"]
+        return StructuredClaim(kind="function_equivalence", statement=f"{variant}(theta)={worked.final_answer}", expr=f"{numerator:g}/{denominator:g}", expected_expr=worked.final_answer)
     if cap_id == "definite_integral_area":
         ex, a_b, b_b = p["expr"], p["a"], p["b"]
         r = exact_definite_integral(ex, a_b, b_b)
@@ -200,6 +214,15 @@ def _build_capability_claim(cap_id: str, worked: WorkedExample) -> StructuredCla
     from studio.education.safe_math import parse_school_expression
     deriv_s = str(_sp.diff(parse_school_expression(expr_py, variable=xsym), xsym))
     return StructuredClaim(kind="derivative_equality", statement=f"d/dx ({expr_py}) = {deriv_s}", expr=expr_py, expected_expr=deriv_s)
+
+
+def _segment_sweep(oid: str, axes: str, start: list[float], end: list[float], role: str) -> SceneObject:
+    """Reusable world-space line construction, with bounded intermediate states."""
+    return SceneObject(id=oid, kind="line", persist=False, axes_id=axes,
+        coords=start, end_coords=end, color_role=role, sweep_keyframes=[
+            SweepKeyframe(param=i/8, u=i/8, vector_start=start,
+                vector_end=[a+(b-a)*i/8 for a,b in zip(start,end)]) for i in range(9)
+        ])
 
 
 def _build_hook_and_visual_scenes(
@@ -366,6 +389,25 @@ def _build_hook_and_visual_scenes(
             events=[AnimationEvent(op="create", target_id="arr_main"), AnimationEvent(op="animate_param", target_id="arr_main", anchor_mark="show_arr", end_anchor_mark="arr_ready", expected_end_param=rows*cols, param_range=[0,1])],
             claims=[claim],
         )
+        if cap_id == "area_perimeter" and worked.objective_variant == "perimeter":
+            corners = [[0.,0.],[float(cols),0.],[float(cols),float(rows)],[0.,float(rows)],[0.,0.]]
+            boundary = [_segment_sweep(f"perim_side_{i}","perim_ax",corners[i],corners[i+1],
+                                       "primary" if i%2==0 else "highlight") for i in range(4)]
+            nar = ["Perimeter measures the distance around the rectangle, not the area inside."]
+            evs = [AnimationEvent(op="create",target_id="perim_ax")] + [AnimationEvent(op="create",target_id=o.id) for o in boundary]
+            running=0
+            for i,o in enumerate(boundary):
+                side=cols if i%2==0 else rows
+                running+=side
+                nar.append(f"<bookmark mark='side_{i}_start'/> Trace side {i+1}, with length {side} units. <bookmark mark='side_{i}_ready'/> The total so far is {running} units.")
+                evs.append(AnimationEvent(op="animate_param",target_id=o.id,anchor_mark=f"side_{i}_start",
+                    end_anchor_mark=f"side_{i}_ready",expected_end_param=1,param_range=[0,1]))
+            nar.append(f"The complete boundary measures {running} units.")
+            s1=SceneV3(scene_id="s1_hook_visual",purpose="Construct the perimeter from its four sides",
+                narration=" ".join(nar),composition="centered_focus",objects=[
+                    SceneObject(id="perim_ax",kind="axes",persist=False,equal_aspect=True,
+                        x_range=[-.8,cols+.8],y_range=[-.8,rows+.8],x_label=f"Width = {cols}",y_label=f"Height = {rows}"),
+                    *boundary],events=evs,claims=[claim])
         s2_claims: list[StructuredClaim] = []
         if cap_id == "area_perimeter":
             s2_objs_extra = [
@@ -548,19 +590,23 @@ def _build_hook_and_visual_scenes(
             last = len(states)-1
             mids = median_indices(len(vals))
             avg = sum(vals) / len(vals)
-            keys = [SweepKeyframe(param=i, u=.5*i/last, bar_values=state, bar_highlight_indices=[])
+            range_goal = worked.objective_variant == "range"
+            sort_u, median_u, mean_u = (.4,.6,.8) if range_goal else (.5,.75,1.)
+            keys = [SweepKeyframe(param=i, u=sort_u*i/last, bar_values=state, bar_highlight_indices=[])
                     for i, state in enumerate(states)]
             keys.extend([
-                SweepKeyframe(param=last+1, u=.75, bar_values=states[-1], bar_highlight_indices=mids),
-                SweepKeyframe(param=last+2, u=1, bar_values=states[-1], bar_highlight_indices=mids,
+                SweepKeyframe(param=last+1, u=median_u, bar_values=states[-1], bar_highlight_indices=mids),
+                SweepKeyframe(param=last+2, u=mean_u, bar_values=states[-1], bar_highlight_indices=mids,
                               bar_reference_value=avg, bar_reference_label=f"Mean = {st_r['mean']}"),
             ])
+            if range_goal:
+                keys.append(SweepKeyframe(param=last+3,u=1,bar_values=states[-1],bar_highlight_indices=[0,len(vals)-1]))
             obj_l = SceneObject(id="st_bars", kind="bar_chart", persist=False, values=vals,
                 bar_labels=[str(i+1) for i in range(len(vals))], panel_slot="left",
                 color_role="primary", label="Data positions", sweep_keyframes=keys)
             obj_r = SceneObject(id="st_info", kind="concept_card", persist=False, panel_slot="right",
                 label="Mean & Median", steps_list=[f"Sorted: {st_r['sorted']}",
-                f"Mean = {st_r['mean']}", f"Median = {st_r['median']}"], color_role="secondary")
+                f"Mean = {st_r['mean']}", f"Median = {st_r['median']}", f"Range = {st_r['range']}"], color_role="secondary")
             sort_instruction = ("The data is already sorted; check the ordering." if vals == sorted(vals)
                                 else "Swap out-of-order neighboring values until they are in ascending order.")
             nar1 = (f"Look at the original data in order. <bookmark mark='show_ratio'/> {sort_instruction} "
@@ -569,6 +615,10 @@ def _build_hook_and_visual_scenes(
                     f"<bookmark mark='median_ready'/> The median is {st_r['median']}. "
                     f"<bookmark mark='mean_start'/> Divide the sum by the number of measurements to locate the average level. "
                     f"<bookmark mark='mean_ready'/> The dashed line represents mean {st_r['mean']}.")
+            if len(vals)%2==0:
+                nar1=nar1.replace(f"The median is {st_r['median']}.", f"Average the two middle values {states[-1][mids[0]]} and {states[-1][mids[1]]}; the median is {st_r['median']}.")
+            if range_goal:
+                nar1 += f" <bookmark mark='range_start'/> Highlight the minimum and maximum values. <bookmark mark='range_ready'/> The range is {max(vals)} minus {min(vals)}, or {st_r['range']}."
         else:
             bs, ex = p["base"], p["exp"]
             bars = [float(bs**k) for k in range(1, ex + 1)]
@@ -594,13 +644,16 @@ def _build_hook_and_visual_scenes(
             s1.events = [
                 AnimationEvent(op="create", target_id=obj_l.id),
                 AnimationEvent(op="animate_param", target_id=obj_l.id, anchor_mark="show_ratio",
-                    end_anchor_mark="sorted_ready", expected_end_param=last, param_range=[0,.5]),
+                    end_anchor_mark="sorted_ready", expected_end_param=last, param_range=[0,sort_u]),
                 AnimationEvent(op="animate_param", target_id=obj_l.id, anchor_mark="median_start",
-                    end_anchor_mark="median_ready", expected_end_param=last+1, param_range=[.5,.75]),
+                    end_anchor_mark="median_ready", expected_end_param=last+1, param_range=[sort_u,median_u]),
                 AnimationEvent(op="animate_param", target_id=obj_l.id, anchor_mark="mean_start",
-                    end_anchor_mark="mean_ready", expected_end_param=last+2, param_range=[.75,1]),
-                AnimationEvent(op="reveal", target_id=obj_r.id, anchor_mark="mean_ready"),
+                    end_anchor_mark="mean_ready", expected_end_param=last+2, param_range=[median_u,mean_u]),
             ]
+            if range_goal:
+                s1.events.append(AnimationEvent(op="animate_param",target_id=obj_l.id,anchor_mark="range_start",
+                    end_anchor_mark="range_ready",expected_end_param=last+3,param_range=[mean_u,1]))
+            s1.events.append(AnimationEvent(op="reveal",target_id=obj_r.id,anchor_mark="range_ready" if range_goal else "mean_ready"))
         if cap_id == "exponents_powers":
             s1.events = [AnimationEvent(op="animate_param",target_id=obj_l.id,param_range=[0,1],anchor_mark="show_ratio",end_anchor_mark="powers_ready",expected_end_param=ex), AnimationEvent(op="reveal",target_id=obj_r.id,anchor_mark="powers_ready")]
         s2 = SceneV3(
@@ -661,11 +714,7 @@ def _build_hook_and_visual_scenes(
         corner = [float(x2), float(y1)]
         b = [float(x2), float(y2)]
         def leg(oid: str, start: list[float], end: list[float], role: str) -> SceneObject:
-            return SceneObject(id=oid, kind="line", persist=False, axes_id="co_ax",
-                coords=start, end_coords=end, color_role=role, sweep_keyframes=[
-                    SweepKeyframe(param=0, u=0, vector_start=start, vector_end=start),
-                    SweepKeyframe(param=1, u=1, vector_start=start, vector_end=end),
-                ])
+            return _segment_sweep(oid,"co_ax",start,end,role)
         objects = [
             SceneObject(id="co_ax", kind="axes", persist=False, x_range=[min(-2, x1-1, x2-1), max(2, x1+1, x2+1)],
                 y_range=[min(-2, y1-1, y2-1), max(2, y1+1, y2+1)], x_label="x", y_label="y",
@@ -774,9 +823,9 @@ def _build_hook_and_visual_scenes(
         s2 = SceneV3(
             scene_id="s2_worked_demo",
             purpose="Worked trigonometry calculation",
-            narration=f"<bookmark mark='steps'/> With opposite {opp:g} and adjacent {adj:g}, Pythagoras gives hypotenuse {tr['hyp_display']}. So sin(theta) = {worked.final_answer}.",
+            narration=f"<bookmark mark='steps'/> With opposite {opp:g} and adjacent {adj:g}, Pythagoras gives hypotenuse {tr['hyp_display']}. So {worked.objective_variant or 'sin'}(theta) = {worked.final_answer}.",
             composition="centered_focus",
-            objects=[SceneObject(id="tr_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps + [f"sin(theta) = {worked.final_answer}"], color_role="primary")],
+            objects=[SceneObject(id="tr_card", kind="concept_card", persist=False, label=worked.problem, steps_list=worked.steps + [f"{worked.objective_variant or 'sin'}(theta) = {worked.final_answer}"], color_role="primary")],
             events=[AnimationEvent(op="reveal", target_id="tr_card"), AnimationEvent(op="scale", target_id="tr_card", anchor_mark="steps", scale_factor=1.06)],
         )
         return s1, s2
@@ -950,6 +999,7 @@ def generate_k12_lesson_plan(
     worked_seed: int = 10,
     allow_out_of_band: bool = False,
     worked_inputs: dict[str, Any] | None = None,
+    objective_variant: str | None = None,
 ) -> tuple[LessonSpec, VideoPlanV3, InstructionalPlan]:
     """V4.4 Instructional Director: capability resolution + seeded problem gen + Gemini planning + math check."""
     res = resolve_topic_capability(req.topic, req.grade, allow_out_of_band=allow_out_of_band)
@@ -970,7 +1020,8 @@ def generate_k12_lesson_plan(
 
     prof = spec.grade_profile
     exact_inputs = validate_worked_inputs(cap.capability_id, worked_inputs) if worked_inputs is not None else {}
-    worked = generate_worked_example(cap.capability_id, grade=req.grade, difficulty=req.difficulty, seed=worked_seed, **exact_inputs)
+    variant=select_variant(cap.capability_id,req.topic,objective_variant)
+    worked = generate_worked_example(cap.capability_id, grade=req.grade, difficulty=req.difficulty, seed=worked_seed, objective_variant=variant, **exact_inputs)
     if worked_inputs is not None and worked.params != exact_inputs:
         raise ValueError("The worked example did not preserve the exact teacher inputs.")
     question = generate_practice_question(cap.capability_id, grade=req.grade, difficulty=req.difficulty, seed=practice_seed, worked=worked)
@@ -986,7 +1037,7 @@ def generate_k12_lesson_plan(
         prereqs = ", ".join(spec.curriculum_ref.prerequisites)
         objs = "; ".join(spec.curriculum_ref.learning_objectives)
         q2_helper = generate_practice_question(cap.capability_id, grade=req.grade, difficulty=req.difficulty, seed=practice_seed + 101, worked=worked)
-        ex2 = generate_worked_example(cap.capability_id, grade=req.grade, difficulty=req.difficulty, seed=worked_seed + 101, **q2_helper.params)
+        ex2 = generate_worked_example(cap.capability_id, grade=req.grade, difficulty=req.difficulty, seed=worked_seed + 101, objective_variant=variant, **q2_helper.params)
         actions_used = ["establish_prerequisites", *actions_used, "contrast_misconception"]
         scenes.insert(
             0,
@@ -1053,7 +1104,7 @@ def generate_k12_lesson_plan(
     ans_letter = chr(65 + question.correct_index)
     practice_example = generate_worked_example(
         cap.capability_id, grade=req.grade, difficulty=req.difficulty,
-        seed=question.seed + 17, **question.params,
+        seed=question.seed + 17, objective_variant=variant, **question.params,
     )
     if practice_example.problem != question.question or practice_example.final_answer != question.correct_answer:
         raise ValueError("Practice visual example does not match its verified question and answer.")
