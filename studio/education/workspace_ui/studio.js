@@ -12,43 +12,57 @@ for (let g = 1; g <= 12; g++) {
 }
 let activeJobId = null, draft = null, previewVersion = 0, submitting = false;
 let capabilityCatalog = [];
+const fieldId = (base,i) => i===0 ? base : base+"_"+i;
+const exactCount = () => Number($("exact_count").value);
 function syncExactCapabilities() {
-  const grade = Number($("grade").value), old = $("exact_cap").value;
-  const select = $("exact_cap");
-  select.replaceChildren();
-  for (const c of capabilityCatalog) {
-    if (!c.supported_grade_bands.some(b => {
-      const [lo,hi] = b.split("-").map(Number); return grade>=lo && grade<=hi;
-    })) continue;
-    const opt = make("option", c.title, select);
-    opt.value = c.capability_id;
+  const grade=Number($("grade").value);
+  const eligible=capabilityCatalog.filter(c=>c.supported_grade_bands.some(b=>{
+    const [lo,hi]=b.split("-").map(Number);return grade>=lo&&grade<=hi;
+  }));
+  const root=$("exact_modules");
+  while(root.children.length>exactCount()) root.lastElementChild.remove();
+  for(let i=0;i<exactCount();i++) {
+    let select=$(fieldId("exact_cap",i));
+    if(!select) {
+      const group=make("fieldset",null,root,"exact-module");
+      make("legend","Objective "+(i+1),group);
+      const label=make("label","Mathematical capability",group);
+      select=make("select",null,group);select.id=fieldId("exact_cap",i);label.htmlFor=select.id;
+      make("div",null,group).id=fieldId("exact_fields",i);
+      make("div",null,group).id=fieldId("variant_fields",i);
+      make("p",null,group,"help").id=fieldId("exact_restriction",i);
+      select.addEventListener("change",()=>{renderExactFields(i);invalidate();});
+    }
+    const old=select.value;
+    select.replaceChildren();
+    for(const c of eligible) make("option",c.title,select).value=c.capability_id;
+    if(eligible.some(c=>c.capability_id===old)) select.value=old;
+    if(old!==select.value || !$(fieldId("exact_fields",i)).children.length) renderExactFields(i);
   }
-  if (Array.from(select.options).some(o=>o.value===old)) select.value=old;
-  renderExactFields();
 }
-function renderExactFields() {
-  const wrap=$("exact_fields"); wrap.replaceChildren();
-  const c=capabilityCatalog.find(c=>c.capability_id===$("exact_cap").value);
-  const variants=$("variant_fields"); variants.replaceChildren();
+function renderExactFields(i) {
+  const wrap=$(fieldId("exact_fields",i));wrap.replaceChildren();
+  const c=capabilityCatalog.find(c=>c.capability_id===$(fieldId("exact_cap",i)).value);
+  const variants=$(fieldId("variant_fields",i));variants.replaceChildren();
   if(c?.objective_variants?.length) {
-    const lab=make("label","Assessment goal",variants);lab.htmlFor="exact_variant";
-    const select=make("select",null,variants);select.id="exact_variant";
-    for(const v of c.objective_variants){const o=make("option",v,select);o.value=v;}
+    const lab=make("label","Assessment goal",variants);
+    const select=make("select",null,variants);select.id=fieldId("exact_variant",i);lab.htmlFor=select.id;
+    for(const v of c.objective_variants) make("option",v,select).value=v;
     select.addEventListener("input",invalidate);
   }
   const contract=c?.worked_input_contract;
-  $("exact_restriction").textContent=contract?.restriction || "";
-  if (!contract) return;
-  for (const f of contract.fields) {
-    const lab=make("label", f.name.replaceAll("_"," "), wrap);
+  $(fieldId("exact_restriction",i)).textContent=contract?.restriction || "";
+  if(!contract) return;
+  for(const f of contract.fields) {
+    const lab=make("label",f.name.replaceAll("_"," "),wrap);
     const node=make(f.type==="choice"?"select":"input",null,wrap);
-    node.id="exact_"+f.name; lab.htmlFor=node.id;
+    node.id=fieldId("exact_"+f.name,i);lab.htmlFor=node.id;
     const sample=contract.example[f.name];
     if(f.type==="choice") {
-      for(const option of f.options) { const o=make("option",option,node);o.value=option; }
+      for(const option of f.options) make("option",option,node).value=option;
       node.value=sample;
     } else if(f.type==="int_list") {
-      node.type="text";node.value=sample.join(", ");node.placeholder="5–7 comma-separated integers";
+      node.type="text";node.value=sample.join(", ");
     } else {
       node.type="number";node.min=f.min;node.max=f.max;node.step=f.type==="number"?"0.5":"1";node.value=sample;
     }
@@ -56,31 +70,36 @@ function renderExactFields() {
   }
 }
 function exactPayload() {
-  const c=capabilityCatalog.find(c=>c.capability_id===$("exact_cap").value);
-  if(!c) throw new Error("Choose an available capability.");
-  const out={};
-  for(const f of c.worked_input_contract.fields) {
-    const raw=$("exact_"+f.name).value.trim();
-    if(!raw) throw new Error("Enter "+f.name+".");
-    if(f.type==="choice") out[f.name]=raw;
-    else if(f.type==="int_list") {
-      const parts=raw.split(",").map(s=>s.trim());
-      if(parts.some(s=>!/^[-+]?\d+$/.test(s))) throw new Error("Enter comma-separated integers.");
-      out[f.name]=parts.map(Number);
-    } else {
-      const v=Number(raw);
-      if(!Number.isFinite(v)||(f.type==="int"&&!Number.isInteger(v))) throw new Error("Invalid "+f.name+".");
-      out[f.name]=v;
+  const topics=[],worked_inputs=[],objective_variants=[];
+  for(let i=0;i<exactCount();i++) {
+    const c=capabilityCatalog.find(c=>c.capability_id===$(fieldId("exact_cap",i))?.value);
+    if(!c) throw new Error("Choose a capability for objective "+(i+1)+".");
+    const out={};
+    for(const f of c.worked_input_contract.fields) {
+      const raw=$(fieldId("exact_"+f.name,i)).value.trim();
+      if(!raw) throw new Error("Enter "+f.name+" for objective "+(i+1)+".");
+      if(f.type==="choice") out[f.name]=raw;
+      else if(f.type==="int_list") {
+        const parts=raw.split(",").map(s=>s.trim());
+        if(parts.some(s=>!/^[-+]?\d+$/.test(s))) throw new Error("Enter comma-separated integers.");
+        out[f.name]=parts.map(Number);
+      } else {
+        const v=Number(raw);
+        if(!Number.isFinite(v)||(f.type==="int"&&!Number.isInteger(v))) throw new Error("Invalid "+f.name+".");
+        out[f.name]=v;
+      }
     }
+    topics.push(c.capability_id);worked_inputs.push(out);
+    objective_variants.push($(fieldId("exact_variant",i))?.value || null);
   }
-  return {topics:[c.capability_id],worked_inputs:[out],objective_variants:[$("exact_variant")?.value || null]};
+  return {topics,worked_inputs,objective_variants};
 }
 function status(msg) { $("status-box").hidden = false; $("status-box").textContent = msg; }
 function invalidate() { previewVersion++; draft = null; $("render-btn").disabled = true; $("workspace").textContent = "Settings changed. Preview the lesson again before rendering."; }
-for (const id of ["grade","board","topic","teaching_style","difficulty","duration","theme","format_name","seed","practice_support","exact_mode","exact_cap"])
+for (const id of ["grade","board","topic","teaching_style","difficulty","duration","theme","format_name","seed","practice_support","exact_mode","exact_count"])
   $(id).addEventListener("input", invalidate);
 $("grade").addEventListener("change",syncExactCapabilities);
-$("exact_cap").addEventListener("change",renderExactFields);
+$("exact_count").addEventListener("change",syncExactCapabilities);
 $("exact_mode").addEventListener("change",()=>{
   $("exact_panel").hidden=!$("exact_mode").checked;
   $("topic").disabled=$("exact_mode").checked;
@@ -179,6 +198,28 @@ async function refreshLibrary() {
     const card=make("div",null,el,"lib-item");
     make("strong",it.topic,card);
     make("p",it.production_state+" · "+it.qa_score+"/100 · "+it.size_mb+" MB",card);
+    if(it.review_url) {
+      const details=make("details",null,card,"qa-summary");
+      make("summary","Quality review",details);
+      details.addEventListener("toggle",async()=>{
+        if(!details.open || details.dataset.loaded) return;
+        details.dataset.loaded="1";
+        try {
+          const qa=await request(it.review_url);
+          const list=make("ul",null,details);
+          for(const [key,value] of Object.entries(qa.category_statuses||{}))
+            make("li",key.replaceAll("_"," ")+": "+value,list);
+          for(const note of qa.notes||[]) make("p",note.finding,details);
+        } catch(e) { make("p",e.message,details); }
+      });
+    }
+    if(Object.keys(it.caption_urls||{}).length) {
+      const links=make("div",null,card,"artifact-links");
+      for(const [ext,url] of Object.entries(it.caption_urls)) {
+        const link=make("a",ext.toUpperCase()+" captions",links);
+        link.href=url;link.download="captions."+ext;
+      }
+    }
     if(it.media_url) {
       const button=make("button","Play video",card,"secondary");
       button.onclick=()=>{const v=make("video",null,card);v.controls=true;v.preload="metadata";v.src=it.media_url;button.remove();};
@@ -196,6 +237,13 @@ async function refreshJobs() {
       const card=make("div",null,list,"lib-item");
       make("strong",j.topic+" · "+j.status,card);
       make("p",j.error || j.persistence_error || j.progress || "",card);
+      if(j.status==="rendering" && j.stage==="capture" && j.frames_total>0) {
+        const bar=make("progress",null,card,"job-progress");
+        bar.max=j.frames_total;bar.value=j.frames_done;bar.setAttribute("aria-label","Frame capture progress");
+        let label=j.frames_done+" / "+j.frames_total+" frames";
+        if(Number.isFinite(j.capture_eta_s)) label+=" · about "+j.capture_eta_s+"s capture remaining";
+        make("p",label,card);
+      }
       if(j.job_id===activeJobId) status(j.persistence_error || j.error || j.progress || j.status);
       if(["queued","planning","rendering"].includes(j.status)) {
         const b=make("button","Cancel",card,"danger");
