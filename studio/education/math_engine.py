@@ -465,7 +465,23 @@ def exact_definite_integral(expr_str: str, a: float, b: float) -> dict[str, Any]
     fn = compile_expr(expr_str, ("x",))
     def _riemann(n: int) -> float:
         dx = (b - a) / n
-        return round(sum(float(fn(x=a + (i + 0.5) * dx)) * dx for i in range(n)), 4)
+        return round(sum(float(fn(x=a + (i + 0.5) * dx)) * dx for i in range(n)), 6)
+    r4 = _riemann(4)
+    r8 = _riemann(8)
+    midpoint_exact = math.isclose(r4, exact_area, rel_tol=1e-9, abs_tol=1e-9) and math.isclose(r8, exact_area, rel_tol=1e-9, abs_tol=1e-9)
+    steps = (
+        [
+            f"For this linear function on [{a:g}, {b:g}], 4 midpoint rectangles already give the exact area {r4:g}.",
+            f"Doubling to 8 midpoint rectangles preserves the exact area {r8:g}.",
+            f"The exact definite integral is {exact_text}.",
+        ]
+        if midpoint_exact
+        else [
+            f"Slice the interval [{a:g}, {b:g}] into 4 midpoint rectangles giving an approximation of {r4:g}.",
+            f"Refine to 8 rectangles giving an approximation of {r8:g}.",
+            f"The exact definite integral is {exact_text}.",
+        ]
+    )
     return {
         "expr": expr_str,
         "a": a,
@@ -475,13 +491,10 @@ def exact_definite_integral(expr_str: str, a: float, b: float) -> dict[str, Any]
         "area_exact": round(exact_area, 4),
         "integral_exact_text": exact_text,
         "integral_numeric": exact_area,
-        "riemann_n4": _riemann(4),
-        "riemann_n8": _riemann(8),
-        "steps": [
-            f"Slice the interval [{a:g}, {b:g}] into 4 midpoint rectangles giving an approximation of {_riemann(4):g}.",
-            f"Refine to 8 rectangles giving an approximation of {_riemann(8):g}.",
-            f"The exact definite integral is {exact_text}.",
-        ],
+        "midpoint_exact": midpoint_exact,
+        "riemann_n4": r4,
+        "riemann_n8": r8,
+        "steps": steps,
     }
 
 

@@ -659,12 +659,21 @@ def _build_hook_and_visual_scenes(
         a = [float(x1), float(y1)]
         corner = [float(x2), float(y1)]
         b = [float(x2), float(y2)]
-        def leg(oid: str, start: list[float], end: list[float], role: str) -> SceneObject:
+        def leg(oid: str, start: list[float], end: list[float], role: str, steps: int = 8) -> SceneObject:
+            frames = [
+                SweepKeyframe(
+                    param=k / steps,
+                    u=k / steps,
+                    vector_start=start,
+                    vector_end=[
+                        start[0] + (end[0] - start[0]) * (k / steps),
+                        start[1] + (end[1] - start[1]) * (k / steps),
+                    ],
+                )
+                for k in range(steps + 1)
+            ]
             return SceneObject(id=oid, kind="line", persist=False, axes_id="co_ax",
-                coords=start, end_coords=end, color_role=role, sweep_keyframes=[
-                    SweepKeyframe(param=0, u=0, vector_start=start, vector_end=start),
-                    SweepKeyframe(param=1, u=1, vector_start=start, vector_end=end),
-                ])
+                coords=start, end_coords=end, color_role=role, sweep_keyframes=frames)
         objects = [
             SceneObject(id="co_ax", kind="axes", persist=False, x_range=[min(-2, x1-1, x2-1), max(2, x1+1, x2+1)],
                 y_range=[min(-2, y1-1, y2-1), max(2, y1+1, y2+1)], x_label="x", y_label="y",
@@ -790,10 +799,21 @@ def _build_hook_and_visual_scenes(
         ys = [0.0] + [float(fn(x=a_b + (b_b-a_b)*i/64)) for i in range(65)]
         ymin, ymax = min(ys), max(ys)
         margin = max(.4, (ymax-ymin)*.15)
+        midpoint_exact = bool(integ.get("midpoint_exact"))
+        s1_narration = (
+            f"Consider f(x) = {ex_s} from {a_b:g} to {b_b:g}. <bookmark mark='show_int'/> Divide the interval into four equal slices and use the height at each midpoint. <bookmark mark='four_ready'/> Because f is linear, the four-slice midpoint sum is already exact at {integ['riemann_n4']:g}. <bookmark mark='refine_int'/> Doubling to eight narrower slices keeps the exact value {integ['riemann_n8']:g}. <bookmark mark='eight_ready'/> The exact definite integral is {integ['integral_exact_text']}."
+            if midpoint_exact
+            else f"Consider f(x) = {ex_s} from {a_b:g} to {b_b:g}. <bookmark mark='show_int'/> Divide the interval into four equal slices and use the height at each midpoint. <bookmark mark='four_ready'/> The first sum is {integ['riemann_n4']:g}. <bookmark mark='refine_int'/> Double the number of slices to eight, using narrower rectangles. <bookmark mark='eight_ready'/> The refined sum is {integ['riemann_n8']:g}. The exact definite integral is {integ['integral_exact_text']}."
+        )
+        s1_steps = (
+            [f"4 slices (exact for linear) -> {integ['riemann_n4']:g}", f"8 slices (exact) -> {integ['riemann_n8']:g}", f"Exact integral -> {integ['integral_exact_text']}"]
+            if midpoint_exact
+            else [f"4 slices (approx.) -> {integ['riemann_n4']:g}", f"8 slices (approx.) -> {integ['riemann_n8']:g}", f"Exact integral -> {integ['integral_exact_text']}"]
+        )
         s1 = SceneV3(
             scene_id="s1_hook_visual",
             purpose=f"Area under {ex_s} on [{a_b:g}, {b_b:g}]",
-            narration=f"Consider f(x) = {ex_s} from {a_b:g} to {b_b:g}. <bookmark mark='show_int'/> Divide the interval into four equal slices and use the height at each midpoint. <bookmark mark='four_ready'/> The first sum is {integ['riemann_n4']:g}. <bookmark mark='refine_int'/> Double the number of slices to eight, using narrower rectangles. <bookmark mark='eight_ready'/> The refined sum is {integ['riemann_n8']:g}. The exact definite integral is {integ['integral_exact_text']}.",
+            narration=s1_narration,
             composition=comp_split,  # type: ignore[arg-type]
             objects=[
                 SceneObject(id="int_ax", kind="axes", persist=False, x_range=[min(0.0, a_b)-.4, max(0.0, b_b)+.8], y_range=[ymin-margin, ymax+margin], x_label="x", y_label="f(x)", panel_slot="left", color_role="secondary"),
@@ -804,7 +824,7 @@ def _build_hook_and_visual_scenes(
                         SweepKeyframe(param=8, u=1, rectangles=rectangles[8]),
                     ]),
                 SceneObject(id="int_curve", kind="function_plot", persist=False, expr=ex_py, axes_id="int_ax", color_role="primary", label=f"y = {ex_s}"),
-                SceneObject(id="int_info", kind="concept_card", persist=False, panel_slot="right", label="Riemann Sums -> Integral", steps_list=[f"4 slices (approx.) -> {integ['riemann_n4']:g}", f"8 slices (approx.) -> {integ['riemann_n8']:g}", f"Exact integral -> {integ['integral_exact_text']}"], color_role="highlight"),
+                SceneObject(id="int_info", kind="concept_card", persist=False, panel_slot="right", label="Riemann Sums -> Integral", steps_list=s1_steps, color_role="highlight"),
             ],
             events=[
                 AnimationEvent(op="create", target_id="int_ax"),
