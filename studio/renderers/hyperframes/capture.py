@@ -14,7 +14,8 @@ from studio.audio.tts import AudioTimeline
 from studio.config import FormatProfile
 from studio.education.workspace_store import atomic_json
 from studio.renderers.hyperframes.semantic_timeline import schedule_frames
-from studio.renderers.hyperframes.browser import close_process, _CDPClient, _launch_chrome_cdp
+from studio.renderers.hyperframes.browser import close_process, _CDPClient, browser_lease
+from contextlib import ExitStack
 
 
 def capture_frames_to_ffmpeg(
@@ -34,7 +35,7 @@ def capture_frames_to_ffmpeg(
     layout_issues: list[str] = []
     semantic_frames = schedule_frames(semantic_schedule or [], fps, total_frames)
     observations: list[dict[str, Any]] = []
-    proc: subprocess.Popen[str] | None = None
+    lease = ExitStack()
     cdp: _CDPClient | None = None
     ff_proc: subprocess.Popen[bytes] | None = None
     captured_frames = 0
@@ -42,7 +43,7 @@ def capture_frames_to_ffmpeg(
 
     try:
         url = f"http://127.0.0.1:{port}/index.html"
-        proc, page_ws = _launch_chrome_cdp(url, prof.pixel_width, prof.pixel_height, tmp_profile)
+        page_ws = lease.enter_context(browser_lease(url, prof.pixel_width, prof.pixel_height, tmp_profile))
         cdp = _CDPClient(page_ws)
         cdp.call("Fetch.enable", {"patterns": [{"urlPattern": "*"}]})
         cdp.call(
@@ -157,8 +158,9 @@ def capture_frames_to_ffmpeg(
                 close_process(ff_proc, timeout=3.0)
         finally:
             try:
-                if proc is not None:
-                    close_process(proc)
+                # Pass the active exception to the lease so a faulty warm browser is retired.
+                import sys
+                lease.__exit__(*sys.exc_info())
             finally:
                 if ff_log is not None:
                     ff_log.close()
