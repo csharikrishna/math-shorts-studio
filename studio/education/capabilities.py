@@ -460,8 +460,10 @@ def resolve_topic_capability(
                 available_capability_ids=all_ids,
             )
 
-    scored: list[tuple[int, MathCapability]] = []
-    for cap in MATH_CAPABILITIES.values():
+    # Canonical capability IDs bypass fuzzy natural-language scoring, not grade checks.
+    explicit = MATH_CAPABILITIES.get(t_clean)
+    scored: list[tuple[int, MathCapability]] = [(1000, explicit)] if explicit else []
+    for cap in (() if explicit else MATH_CAPABILITIES.values()):
         if any(ak in t_clean for ak in cap.anti_keywords):
             continue
         score = 0
