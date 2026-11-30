@@ -147,6 +147,15 @@ def verify_v3_plan_detailed(plan: VideoPlanV3, require_claims: bool = False) -> 
                         compile_expr(p1, ("t",))
                     except ExprError as exc:
                         issues.append(f"{where} obj {obj.id}: {exc}")
+            elif obj.kind == "rectangle_set":
+                if not obj.axes_id or not obj.sweep_keyframes or len(obj.sweep_keyframes) > 65:
+                    issues.append(f"{where} obj {obj.id}: rectangle_set requires axes and bounded keyframes.")
+                for kf in obj.sweep_keyframes:
+                    if len(kf.rectangles) > 64 or kf.param != len(kf.rectangles) or any(
+                        len(r) != 4 or not all(math.isfinite(v) for v in r)
+                        or r[0] >= r[2] or r[1] > r[3] for r in kf.rectangles
+                    ):
+                        issues.append(f"{where} obj {obj.id}: malformed rectangle geometry.")
             elif obj.kind == "bar_chart":
                 if not obj.values or any(not np.isfinite(v) for v in obj.values):
                     issues.append(f"{where} obj {obj.id}: bar_chart requires finite non-empty values.")
@@ -246,7 +255,7 @@ def verify_v3_plan_detailed(plan: VideoPlanV3, require_claims: bool = False) -> 
             target_obj = live_objs.get(ev.target_id)
             if (plan.strategy == "k12_capability_lesson" and target_obj is not None
                     and target_obj.sweep_keyframes and ev.op in ("animate_param", "set_param", "iterate_states", "interpolate_values")
-                    and target_obj.kind in ("number_line", "counting_group", "fraction_bar", "fraction_circle", "array_grid", "equation_balance", "point", "line", "bar_chart")
+                    and target_obj.kind in ("number_line", "counting_group", "fraction_bar", "fraction_circle", "array_grid", "equation_balance", "point", "line", "bar_chart", "rectangle_set")
                     and not ev.end_anchor_mark):
                 issues.append(f"{where}: keyframed school animation {ev.target_id!r} lacks a spoken endpoint contract.")
             if ev.end_anchor_mark is not None or ev.expected_end_param is not None:
