@@ -798,7 +798,7 @@ def _build_hook_and_visual_scenes(
             objects=[
                 SceneObject(id="int_ax", kind="axes", persist=False, x_range=[min(0.0, a_b)-.4, max(0.0, b_b)+.8], y_range=[ymin-margin, ymax+margin], x_label="x", y_label="f(x)", panel_slot="left", color_role="secondary"),
                 SceneObject(id="int_rects", kind="rectangle_set", persist=False, axes_id="int_ax",
-                    color_role="secondary", sweep_keyframes=[
+                    expr=ex_py, x_range=[a_b,b_b], color_role="secondary", sweep_keyframes=[
                         SweepKeyframe(param=0, u=0),
                         SweepKeyframe(param=4, u=.5, rectangles=rectangles[4]),
                         SweepKeyframe(param=8, u=1, rectangles=rectangles[8]),
