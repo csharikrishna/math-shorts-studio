@@ -840,10 +840,17 @@ def _build_hook_and_visual_scenes(
         ys = [0.0] + [float(fn(x=a_b + (b_b-a_b)*i/64)) for i in range(65)]
         ymin, ymax = min(ys), max(ys)
         margin = max(.4, (ymax-ymin)*.15)
+        exact_midpoint=integ["midpoint_exact"]
+        exact_label="exact for linear" if integ["midpoint_linear"] else "exact on this interval"
+        narration_result=(f"The four-slice midpoint sum is already exact at {integ['riemann_n4']:g}." if exact_midpoint else f"The first approximation is {integ['riemann_n4']:g}.")
+        refined_result=(f"The exact value remains {integ['riemann_n8']:g}." if exact_midpoint else f"The refined approximation is {integ['riemann_n8']:g}.")
+        steps=[f"4 slices ({exact_label if exact_midpoint else 'approx.'}) -> {integ['riemann_n4']:g}",
+               f"8 slices ({'exact' if exact_midpoint else 'approx.'}) -> {integ['riemann_n8']:g}",
+               f"Exact integral -> {integ['integral_exact_text']}"]
         s1 = SceneV3(
             scene_id="s1_hook_visual",
             purpose=f"Area under {ex_s} on [{a_b:g}, {b_b:g}]",
-            narration=f"Consider f(x) = {ex_s} from {a_b:g} to {b_b:g}. <bookmark mark='show_int'/> Divide the interval into four equal slices and use the height at each midpoint. <bookmark mark='four_ready'/> The first sum is {integ['riemann_n4']:g}. <bookmark mark='refine_int'/> Double the number of slices to eight, using narrower rectangles. <bookmark mark='eight_ready'/> The refined sum is {integ['riemann_n8']:g}. The exact definite integral is {integ['integral_exact_text']}.",
+            narration=f"Consider f(x) = {ex_s} from {a_b:g} to {b_b:g}. <bookmark mark='show_int'/> Divide the interval into four equal slices and use the height at each midpoint. <bookmark mark='four_ready'/> {narration_result} <bookmark mark='refine_int'/> Double the number of slices to eight, using narrower rectangles. <bookmark mark='eight_ready'/> {refined_result} The exact definite integral is {integ['integral_exact_text']}.",
             composition=comp_split,  # type: ignore[arg-type]
             objects=[
                 SceneObject(id="int_ax", kind="axes", persist=False, x_range=[min(0.0, a_b)-.4, max(0.0, b_b)+.8], y_range=[ymin-margin, ymax+margin], x_label="x", y_label="f(x)", panel_slot="left", color_role="secondary"),
@@ -854,7 +861,7 @@ def _build_hook_and_visual_scenes(
                         SweepKeyframe(param=8, u=1, rectangles=rectangles[8]),
                     ]),
                 SceneObject(id="int_curve", kind="function_plot", persist=False, expr=ex_py, axes_id="int_ax", color_role="primary", label=f"y = {ex_s}"),
-                SceneObject(id="int_info", kind="concept_card", persist=False, panel_slot="right", label="Riemann Sums -> Integral", steps_list=[f"4 slices (approx.) -> {integ['riemann_n4']:g}", f"8 slices (approx.) -> {integ['riemann_n8']:g}", f"Exact integral -> {integ['integral_exact_text']}"], color_role="highlight"),
+                SceneObject(id="int_info", kind="concept_card", persist=False, panel_slot="right", label="Riemann Sums -> Integral", steps_list=steps, color_role="highlight"),
             ],
             events=[
                 AnimationEvent(op="create", target_id="int_ax"),
