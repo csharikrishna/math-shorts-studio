@@ -188,7 +188,7 @@ def verify_media_streams(video_path: Path, expected_sr: int = 48000, max_av_drif
         v_dur = _stream_dur("0:v:0")
         a_dur = _stream_dur("0:a:0")
         drift = abs(v_dur - a_dur)
-        ok = (sr == expected_sr) and (drift <= max_av_drift_s) and (fps >= 29.0)
+        ok = (sr == expected_sr) and v_dur > 0 and a_dur > 0 and (drift <= max_av_drift_s) and (fps >= 29.0)
         return QACheck("media_streams", "passed" if ok else "failed", f"sr={sr}Hz, fps={fps:.2f}, v_dur={v_dur:.2f}s, a_dur={a_dur:.2f}s, drift={drift:.2f}s")
 
     proc = subprocess.run(
@@ -207,8 +207,13 @@ def verify_media_streams(video_path: Path, expected_sr: int = 48000, max_av_drif
     sr = int(a_stream.get("sample_rate", 0))
     a_dur = float(a_stream.get("duration", 0))
     drift = abs(v_dur - a_dur)
-    ok = (sr == expected_sr) and (drift <= max_av_drift_s)
-    return QACheck("media_streams", "passed" if ok else "failed", f"sr={sr}Hz, v_dur={v_dur:.2f}s, a_dur={a_dur:.2f}s, drift={drift:.2f}s")
+    v_stream = next((s for s in streams if s.get("codec_type") == "video"), {})
+    try:
+        start_drift = abs(float(v_stream.get("start_time") or 0) - float(a_stream.get("start_time") or 0))
+    except (TypeError, ValueError):
+        start_drift = float("inf")
+    ok = (sr == expected_sr) and int(a_stream.get("channels", 0)) == 2 and v_dur > 0 and a_dur > 0 and max(drift, start_drift) <= max_av_drift_s
+    return QACheck("media_streams", "passed" if ok else "failed", f"sr={sr}Hz, v_dur={v_dur:.3f}s, a_dur={a_dur:.3f}s, drift={drift:.3f}s, start drift={start_drift:.3f}s")
 
 
 def verify_storyboard_image(image_path: Path) -> QACheck:
@@ -591,7 +596,7 @@ def audit_educational_quality(
     caption_zone_ok: bool | None = None
     if video_path is not None and video_path.exists():
         loud = verify_audio_loudness(video_path)
-        streams = verify_media_streams(video_path)
+        streams = verify_media_streams(video_path, max_av_drift_s=0.05 if backend == "hyperframes" and strict_pacing else 0.35)
         metrics.append(f"loudness: {loud.detail}")
         metrics.append(f"streams: {streams.detail}")
         cats["audio_quality_loudness"] = "passed" if loud.passed else "failed"
