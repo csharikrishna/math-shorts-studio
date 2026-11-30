@@ -65,6 +65,15 @@ def allowed_sequences(plan: Any) -> list[str]:
 def choose_directive(*, req: Any, cap: Any, plan: Any, provider: Any = None) -> tuple[TeachingDirective, dict[str, Any] | None]:
     options = allowed_sequences(plan)
     default = TeachingDirective(**_STYLE_DIRECTIVES.get(req.teaching_style, {}))
+    requested_support = getattr(req, "practice_support", "auto")
+    if requested_support == "retrieval" and req.grade < 6:
+        raise ValueError("Retrieval without a hint is restricted to grades 6 and above")
+    if requested_support != "auto":
+        default = default.model_copy(update={"support": requested_support})
+    elif getattr(req, "difficulty", "standard") == "foundational":
+        default = default.model_copy(update={"support": "hint_first"})
+    elif getattr(req, "difficulty", "standard") == "challenge" and req.grade >= 6:
+        default = default.model_copy(update={"support": "retrieval", "practice": "justify"})
     if default.sequence not in options:
         default = default.model_copy(update={"sequence": "baseline"})
     if provider is None:
@@ -84,7 +93,10 @@ def choose_directive(*, req: Any, cap: Any, plan: Any, provider: Any = None) -> 
                           "capability": cap.capability_id, "objectives": cap.learning_objectives,
                           "prerequisites": cap.prerequisites, "allowed_sequences": options,
                           "opening_options": list(_OPENING_TEXT), "practice_options": list(_PRACTICE_TEXT),
-                          "support_options": ["standard", "hint_first"] + (["retrieval"] if req.grade >= 6 else []),
+                          "support_options": ([requested_support] if requested_support != "auto" else
+                                              ["standard", "hint_first"] + (["retrieval"] if req.grade >= 6 else [])),
+                          "difficulty": getattr(req, "difficulty", "standard"),
+                          "default_directive": default.model_dump(mode="json"),
                           "support_meaning": "hint_first moves the verified hint before choices; retrieval omits the spoken hint for older students"},
                          ensure_ascii=False)
         )
@@ -95,6 +107,8 @@ def choose_directive(*, req: Any, cap: Any, plan: Any, provider: Any = None) -> 
                       "prompt_tokens": int(getattr(response, "prompt_tokens", 0)),
                       "completion_tokens": int(getattr(response, "completion_tokens", 0)),
                       "latency_s": float(getattr(response, "latency_s", 0.0))})
+        if requested_support != "auto" and directive.support != requested_support:
+            raise ValueError("Provider attempted to override the teacher-selected practice support")
         if directive.support == "retrieval" and req.grade < 6:
             raise ValueError("Retrieval without a hint is restricted to grades 6 and above")
         if directive.sequence not in options:
