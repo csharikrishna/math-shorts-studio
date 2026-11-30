@@ -163,6 +163,11 @@ def build_runtime_js(payload_json: str) -> str:
         extra = `:${{Math.round(springEval(t - el.show_at, enterDur, 0.72, 180) * 500)}}`;
       }}
       if(el.kind==="equation_balance" && el.sweep_segments) extra += ":pending"+el.sweep_segments.findIndex(s=>t>=s.t0&&t<s.t1);
+      // Transforms must participate in static-frame signatures; otherwise an animated
+      // scale/translation can freeze after its initial entrance.
+      for(const tr of el.transforms || []) {{
+        extra += ":tr" + (t < tr.t0 ? "-1" : clamp01(easeInOutCubic((t-tr.t0)/Math.max(.15,tr.t1-tr.t0))).toFixed(5));
+      }}
       parts.push(`${{el.id}}@${{qP}}${{extra}}`);
     }}
     parts.push(cameraViewBoxAt(t));
@@ -382,7 +387,7 @@ def build_runtime_js(payload_json: str) -> str:
         const rects = el.sweep_frames_px[i].rectangles_px || [];
         rects.forEach((r, j) => {{
           g.appendChild(svgEl("rect", {{ x: r[0], y: r[1], width: r[2], height: r[3],
-            fill: el.color, "fill-opacity": .22, stroke: el.color, "stroke-width": 1.8,
+            fill: el.color, "fill-opacity": .26, stroke: el.color, "stroke-width": 1.8,
             "data-hf-rect": j }}));
         }});
         svgTarget.appendChild(g);
@@ -436,6 +441,8 @@ def build_runtime_js(payload_json: str) -> str:
             fill: DATA.look.ink_primary, "font-size": 18, "font-weight": "600",
             "data-hf-bar-reference": "label" }});
           refText.textContent = stateB.bar_reference_label;
+          const refW = Math.min(plotW, Math.max(90, stateB.bar_reference_label.length * 11 + 20));
+          g.appendChild(svgEl("rect", {{x:bx+padX-6,y:by+2,width:refW,height:26,rx:9,fill:DATA.look.surface,stroke:DATA.look.grid_line}}));
           g.appendChild(refText);
         }}
         svgTarget.appendChild(g);
@@ -753,7 +760,7 @@ def build_runtime_js(payload_json: str) -> str:
           const practice = el.concept_card.mode === "practice";
           const wrapped = (el.concept_card.steps || []).map((v, i) => wrap(practice ? v : (i + 1) + ". " + v, body, 500));
           if (!header || wrapped.some(v => v === null)) continue;
-          const rows = wrapped.flatMap((lines,i)=>lines.map((line,j)=>({{line,choice:practice&&i>0,first:j===0}})));
+          const rows = wrapped.flatMap((lines,i)=>lines.map((line,j)=>({{line,choice:practice&&i>0,first:j===0,key:/^(Answer|Exact|Result|Final)/i.test((el.concept_card.steps||[])[i]||"")}})));
           const headH = head * 1.24, rowH = body * 1.30;
           const cardH = 2 * pad + header.length * headH + (rows.length ? 12 : 0) + rows.length * rowH + rows.filter(r=>r.choice&&r.first).length*8;
           if (cardH <= bh * 0.90) {{
@@ -770,10 +777,11 @@ def build_runtime_js(payload_json: str) -> str:
           const txt = svgEl("text", {{x: cx0 + pad, y: y + fit.head, fill: el.color, "font-size": fit.head, "font-weight": "700"}});
           txt.textContent = ln; g.appendChild(txt); y += fit.headH;
         }});
+        if(fit.rows.length) g.appendChild(svgEl("line", {{x1:cx0+pad,x2:cx0+cw-pad,y1:y+3,y2:y+3,stroke:DATA.look.grid_line,"stroke-opacity":.65}}));
         y += fit.rows.length ? 12 : 0;
         fit.rows.forEach(row => {{
           if(row.choice&&row.first) y+=8;
-          const txt = svgEl("text", {{x: cx0 + pad, y: y + fit.body, fill: DATA.look.ink_primary, "font-size": fit.body, "font-weight": "500"}});
+          const txt = svgEl("text", {{x: cx0 + pad, y: y + fit.body, fill: row.key ? el.color : DATA.look.ink_primary, "font-size": fit.body, "font-weight": row.key ? "700" : "500"}});
           txt.textContent = row.line; g.appendChild(txt); y += fit.rowH;
         }});
         svgTarget.appendChild(g);
