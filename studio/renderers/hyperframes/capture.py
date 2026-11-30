@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import base64
 import json
+import errno
+import sys
 import os
 import subprocess
 import time
 import tempfile
 from contextlib import ExitStack
-from typing import Any
+from typing import Any, Callable
 from pathlib import Path
 
 from studio.audio.tts import AudioTimeline
@@ -29,6 +31,27 @@ def _validated_step_length(value: Any, max_run: int, frame: int) -> int:
     return value["runLen"]
 
 
+class EncoderFailure(RuntimeError):
+    """Encoder exited or closed its input before the expected frame sequence finished."""
+
+    def __init__(self, returncode: int | None, stderr: str, *, frame: int):
+        self.returncode = returncode
+        self.stderr = stderr
+        self.frame = frame
+        super().__init__(f"FFmpeg failed at frame {frame} (exit {returncode}): {stderr}")
+
+
+def _encoder_failure(proc: subprocess.Popen, log: Any, frame: int) -> EncoderFailure:
+    # A closed pipe often precedes the final exit status by a few milliseconds.
+    try:
+        proc.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        pass
+    log.seek(0, 2)
+    log.seek(max(0, log.tell() - 16384))
+    return EncoderFailure(proc.poll(), log.read().decode("utf-8", errors="replace"), frame=frame)
+
+
 def capture_frames_to_ffmpeg(
     *,
     port: int,
@@ -39,6 +62,8 @@ def capture_frames_to_ffmpeg(
     cancel_event: Any | None = None,
     semantic_schedule: list[dict[str, Any]] | None = None,
     semantic_evidence_path: Path | None = None,
+    force_cold: bool = False,
+    progress: Callable[[str, int, int], None] | None = None,
 ) -> tuple[int, int, list[str]]:
     """Run deterministic __HF_STEP capture over CDP, piping JPEG frames directly into FFmpeg."""
     fps = prof.fps
@@ -56,17 +81,10 @@ def capture_frames_to_ffmpeg(
         url = f"http://127.0.0.1:{port}/index.html"
 
         def _open_ready_cdp(profile_dir: Path, *, use_warm: bool) -> _CDPClient:
-            if not use_warm:
-                prev_warm = os.environ.get("STUDIO_CHROME_WARM")
-                os.environ["STUDIO_CHROME_WARM"] = "0"
-            try:
-                page_ws = lease.enter_context(browser_lease(url, prof.pixel_width, prof.pixel_height, profile_dir))
-            finally:
-                if not use_warm:
-                    if prev_warm is None:
-                        os.environ.pop("STUDIO_CHROME_WARM", None)
-                    else:
-                        os.environ["STUDIO_CHROME_WARM"] = prev_warm
+            page_ws = lease.enter_context(browser_lease(
+                url, prof.pixel_width, prof.pixel_height, profile_dir,
+                force_cold=not use_warm,
+            ))
             client = _CDPClient(page_ws)
             try:
                 client.call("Fetch.enable", {"patterns": [{"urlPattern": "*"}]})
@@ -100,13 +118,14 @@ def capture_frames_to_ffmpeg(
                 client.close()
                 raise
 
+        use_warm = not force_cold and os.environ.get("STUDIO_CHROME_WARM", "0") == "1"
         try:
-            cdp = _open_ready_cdp(tmp_profile, use_warm=(os.environ.get("STUDIO_CHROME_WARM", "0") == "1"))
-        except RuntimeError as exc:
-            if os.environ.get("STUDIO_CHROME_WARM", "0") != "1" or "cancelled" in str(exc).lower():
+            cdp = _open_ready_cdp(tmp_profile, use_warm=use_warm)
+        except (RuntimeError, TimeoutError, OSError) as exc:
+            if not use_warm or (cancel_event is not None and cancel_event.is_set()):
                 raise
             print("      ! Warm Chromium tab timed out; retrying with isolated cold browser")
-            lease.close()
+            lease.__exit__(*sys.exc_info())
             lease = ExitStack()
             close_warm_browser()
             cold_dir = tmp_profile / "cold_retry"
@@ -122,6 +141,9 @@ def capture_frames_to_ffmpeg(
         last_jpeg: bytes | None = None
 
         f_idx = 0
+        last_update = 0.0
+        if progress is not None:
+            progress("capture", 0, total_frames)
         while f_idx < total_frames:
             if cancel_event is not None and cancel_event.is_set():
                 raise RuntimeError("Render cancelled cooperatively by user.")
@@ -167,11 +189,25 @@ def capture_frames_to_ffmpeg(
             for offset in range(0, run_len, chunk_size):
                 if cancel_event is not None and cancel_event.is_set():
                     raise RuntimeError("Render cancelled cooperatively by user.")
-                ff_proc.stdin.write(last_jpeg * min(chunk_size, run_len - offset))
+                try:
+                    ff_proc.stdin.write(last_jpeg * min(chunk_size, run_len - offset))
+                except OSError as exc:
+                    if isinstance(exc, BrokenPipeError) or exc.errno == errno.EPIPE or ff_proc.poll() is not None:
+                        raise _encoder_failure(ff_proc, ff_log, f_idx + offset) from exc
+                    raise
             f_idx += run_len
+            now = time.monotonic()
+            if progress is not None and (now - last_update >= 1 or f_idx == total_frames):
+                progress("capture", f_idx, total_frames)
+                last_update = now
 
+        if progress is not None:
+            progress("finalize", total_frames, total_frames)
         if ff_proc.stdin:
-            ff_proc.stdin.close()
+            try:
+                ff_proc.stdin.close()
+            except BrokenPipeError as exc:
+                raise _encoder_failure(ff_proc, ff_log, f_idx) from exc
         deadline = time.monotonic() + 180.0
         while ff_proc.poll() is None:
             if cancel_event is not None and cancel_event.is_set():
@@ -180,9 +216,7 @@ def capture_frames_to_ffmpeg(
                 raise TimeoutError("FFmpeg did not finish within 180 seconds.")
             time.sleep(0.1)
         if ff_proc.returncode != 0:
-            ff_log.seek(0, 2)
-            ff_log.seek(max(0, ff_log.tell() - 16384))
-            raise RuntimeError(f"FFmpeg single-pass master failed: {ff_log.read().decode('utf-8', errors='ignore')}")
+            raise _encoder_failure(ff_proc, ff_log, f_idx)
     finally:
         if cdp is not None:
             try:
@@ -195,7 +229,6 @@ def capture_frames_to_ffmpeg(
         finally:
             try:
                 # Pass the active exception to the lease so a faulty warm browser is retired.
-                import sys
                 lease.__exit__(*sys.exc_info())
             finally:
                 if ff_log is not None:
