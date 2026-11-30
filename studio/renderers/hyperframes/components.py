@@ -193,6 +193,14 @@ def compile_scene_object_element(
             cy_q = max(float(yr[0]), min(float(yr[1]), float(q[1])))
             return _to_px([cx_q, cy_q], ax_box, xr, yr)
         el["polyline"] = [_clamp_pt(pt) for pt in raw_pts]
+        if obj.kind == "function_plot" and obj.area_fill_interval:
+            bounds = obj.area_fill_interval
+            if len(bounds) != 2 or not xr[0] <= bounds[0] < bounds[1] <= xr[1] or not yr[0] <= 0 <= yr[1]:
+                raise ValueError("Area fill requires an increasing interval inside axes and a visible zero baseline.")
+            region = _sample_function_points(obj.expr or "0", bounds, yr)
+            if len(region) < 2:
+                raise ValueError("Area fill has no sampled curve.")
+            el["area_fill_px"] = [_to_px([bounds[0],0],ax_box,xr,yr), *[_clamp_pt(pt) for pt in region], _to_px([bounds[1],0],ax_box,xr,yr)]
     elif obj.kind == "bar_chart" and obj.values:
         vals = [float(v) for v in obj.values]
         sw_max = max((abs(float(bv)) for kf in (getattr(obj, "sweep_keyframes", []) or []) for bv in (getattr(kf, "bar_values", []) or [])), default=0.0)
