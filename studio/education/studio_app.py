@@ -279,304 +279,12 @@ def _media_path(job_id: str) -> Path:
     return path
 
 
-STUDIO_HTML = """<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Math Shorts Studio — K-12 Educational Studio</title>
-<style>
-  :root { --bg:#f8fafc; --panel:#ffffff; --ink:#0f172a; --muted:#475569; --accent:#2563eb; --border:#cbd5e1; }
-  * { box-sizing:border-box; margin:0; padding:0; }
-  body { font-family: system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--ink); display:grid; grid-template-columns:360px 1fr 380px; height:100vh; overflow:hidden; }
-  aside, main, section { overflow-y:auto; padding:18px; border-right:1px solid var(--border); }
-  h1 { font-size:18px; margin-bottom:12px; }
-  h2 { font-size:15px; margin:14px 0 8px; color:var(--accent); }
-  label { display:block; font-size:12px; font-weight:600; color:var(--muted); margin:10px 0 4px; }
-  input[type="checkbox"] { width:auto; margin-right:6px; }
-  input, select, textarea { width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px; background:#fff; }
-  button { margin-top:10px; padding:10px 14px; border:none; border-radius:8px; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; width:100%; }
-  button.secondary { background:#0f172a; }
-  button.danger { background:#b91c1c; }
-  .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:12px; }
-  .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; background:#dbeafe; color:#1e40af; margin-right:6px; }
-  button:disabled { opacity:.5; cursor:not-allowed; }
-  video { width:100%; margin-top:8px; }
-  @media(max-width:1000px) { body { display:block; height:auto; overflow:auto; } }
-  pre { background:#f1f5f9; padding:10px; border-radius:8px; font-size:12px; white-space:pre-wrap; margin-top:6px; }
-  .lib-item { padding:10px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px; background:#fff; }
-</style>
-</head>
-<body>
-<aside>
-  <h1>K-12 Lesson Creator</h1>
-  <label>Class / Grade (1–12)</label>
-  <select id="grade"></select>
-  <label>Curriculum / Board</label>
-  <select id="board">
-    <option value="CBSE/NCERT">CBSE / NCERT (Seed Reference)</option>
-    <option value="curriculum_neutral">Curriculum-Neutral</option>
-  </select>
-  <label>Supported Topic</label>
-  <textarea id="topic" rows="3" maxlength="600">Adding fractions with different denominators</textarea><p style="font-size:12px;margin-top:5px">One supported objective per line, up to three. Allocate at least 90 seconds each.</p>
-  <label><input id="exact_mode" type="checkbox" /> Use an exact teacher-authored worked example</label>
-  <div id="exact_panel" hidden>
-    <label for="exact_cap">Mathematical capability (selected grade)</label>
-    <select id="exact_cap"></select>
-    <div id="exact_fields"></div>
-    <div id="variant_fields"></div>
-    <p id="exact_restriction" style="font-size:12px"></p>
-    <p style="font-size:12px">Edit the example values below. Independent practice is generated separately. Exact mode currently supports one objective in the browser.</p>
-  </div>
-  <label>Teaching Style &amp; Difficulty</label>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-    <select id="teaching_style">
-      <option value="concrete_to_abstract">Visual &amp; Intuitive</option>
-      <option value="problem_and_solution">Worked Example</option>
-      <option value="visual_proof">Visual Proof</option>
-    </select>
-    <select id="difficulty">
-      <option value="foundational">Foundational</option>
-      <option value="standard" selected>Standard</option>
-      <option value="challenge">Challenge</option>
-    </select>
-  </div>
-  <label for="practice_support">Practice support</label>
-  <select id="practice_support">
-    <option value="auto">Adaptive (grade and difficulty)</option>
-    <option value="standard">Standard: choices then hint</option>
-    <option value="hint_first">Scaffold: hint before choices</option>
-    <option value="retrieval">Independent retrieval (Class 6+)</option>
-  </select>
-  <label>Duration, Theme &amp; Seed</label>
-  <div style="display:grid;grid-template-columns:1fr 1fr 70px;gap:6px;">
-    <select id="duration"><option value="1.5">Quick (90s)</option><option value="3.0">3 minutes</option><option value="4.5">4.5 minutes</option><option value="6.0">6 minutes</option><option value="8.0">8 minutes</option></select>
-    <select id="theme"><option value="light">Light</option><option value="midnight_studio">Dark</option></select>
-    <input id="seed" type="number" value="42" title="Problem variation seed" />
-  </div>
-  <label>Aspect Ratio</label>
-  <select id="format_name"><option value="widescreen_hd">16:9 Landscape · 1080p / 60 FPS</option><option value="shorts_hd">9:16 Portrait · 1080p / 60 FPS</option><option value="widescreen_fast">16:9 Fast draft · 720p / 30 FPS</option><option value="shorts_fast">9:16 Fast draft · 720p / 30 FPS</option></select>
-  <button onclick="previewPlan()">Preview Instructional Plan</button>
-  <button id="render-btn" class="secondary" disabled onclick="startRenderJob()">Render Reviewed Draft</button>
-  <button id="cancel-btn" class="danger" style="display:none;" onclick="cancelActiveJob()">Cancel Active Job</button>
-  <div id="status-box" class="card" style="margin-top:12px;display:none;"></div>
-  <h2>Supported Capabilities</h2>
-  <div id="caps-box" style="font-size:12px;color:#475569;"></div>
-</aside>
-<main>
-  <h1>Instructional Plan, Visual Preview &amp; Exercises</h1>
-  <div id="workspace" class="card">Choose a supported topic and click <strong>Preview Instructional Plan</strong>.</div>
-</main>
-<section>
-  <h1>Output Library</h1>
-  <div id="library">Loading...</div><h2>Production jobs</h2><div id="job-list"></div>
-</section>
-<script>
-const $ = id => document.getElementById(id);
-const make = (tag, text, parent, cls) => {
-  const node = document.createElement(tag);
-  if (text != null) node.textContent = text;
-  if (cls) node.className = cls;
-  if (parent) parent.appendChild(node);
-  return node;
-};
-for (let g = 1; g <= 12; g++) {
-  const o = make("option", "Class " + g, $("grade"));
-  o.value = String(g); if (g === 5) o.selected = true;
+_UI_DIR = Path(__file__).resolve().parent / "workspace_ui"
+STUDIO_HTML = (_UI_DIR / "index.html").read_text(encoding="utf-8")
+_UI_ASSETS = {
+    "/assets/studio.css": ("studio.css", "text/css; charset=utf-8"),
+    "/assets/studio.js": ("studio.js", "application/javascript; charset=utf-8"),
 }
-let activeJobId = null, draft = null, previewVersion = 0, submitting = false;
-let capabilityCatalog = [];
-function syncExactCapabilities() {
-  const grade = Number($("grade").value), old = $("exact_cap").value;
-  const select = $("exact_cap");
-  select.replaceChildren();
-  for (const c of capabilityCatalog) {
-    if (!c.supported_grade_bands.some(b => {
-      const [lo,hi] = b.split("-").map(Number); return grade>=lo && grade<=hi;
-    })) continue;
-    const opt = make("option", c.title, select);
-    opt.value = c.capability_id;
-  }
-  if (Array.from(select.options).some(o=>o.value===old)) select.value=old;
-  renderExactFields();
-}
-function renderExactFields() {
-  const wrap=$("exact_fields"); wrap.replaceChildren();
-  const c=capabilityCatalog.find(c=>c.capability_id===$("exact_cap").value);
-  const variants=$("variant_fields"); variants.replaceChildren();
-  if(c?.objective_variants?.length) {
-    const lab=make("label","Assessment goal",variants);lab.htmlFor="exact_variant";
-    const select=make("select",null,variants);select.id="exact_variant";
-    for(const v of c.objective_variants){const o=make("option",v,select);o.value=v;}
-    select.addEventListener("input",invalidate);
-  }
-  const contract=c?.worked_input_contract;
-  $("exact_restriction").textContent=contract?.restriction || "";
-  if (!contract) return;
-  for (const f of contract.fields) {
-    const lab=make("label", f.name.replaceAll("_"," "), wrap);
-    const node=make(f.type==="choice"?"select":"input",null,wrap);
-    node.id="exact_"+f.name; lab.htmlFor=node.id;
-    const sample=contract.example[f.name];
-    if(f.type==="choice") {
-      for(const option of f.options) { const o=make("option",option,node);o.value=option; }
-      node.value=sample;
-    } else if(f.type==="int_list") {
-      node.type="text";node.value=sample.join(", ");node.placeholder="5–7 comma-separated integers";
-    } else {
-      node.type="number";node.min=f.min;node.max=f.max;node.step=f.type==="number"?"0.5":"1";node.value=sample;
-    }
-    node.addEventListener("input",invalidate);
-  }
-}
-function exactPayload() {
-  const c=capabilityCatalog.find(c=>c.capability_id===$("exact_cap").value);
-  if(!c) throw new Error("Choose an available capability.");
-  const out={};
-  for(const f of c.worked_input_contract.fields) {
-    const raw=$("exact_"+f.name).value.trim();
-    if(!raw) throw new Error("Enter "+f.name+".");
-    if(f.type==="choice") out[f.name]=raw;
-    else if(f.type==="int_list") {
-      const parts=raw.split(",").map(s=>s.trim());
-      if(parts.some(s=>!/^[-+]?\\d+$/.test(s))) throw new Error("Enter comma-separated integers.");
-      out[f.name]=parts.map(Number);
-    } else {
-      const v=Number(raw);
-      if(!Number.isFinite(v)||(f.type==="int"&&!Number.isInteger(v))) throw new Error("Invalid "+f.name+".");
-      out[f.name]=v;
-    }
-  }
-  return {topics:[c.capability_id],worked_inputs:[out],objective_variants:[$("exact_variant")?.value || null]};
-}
-function status(msg) { $("status-box").style.display = "block"; $("status-box").textContent = msg; }
-function invalidate() { previewVersion++; draft = null; $("render-btn").disabled = true; }
-for (const id of ["grade","board","topic","teaching_style","difficulty","duration","theme","format_name","seed","practice_support","exact_mode","exact_cap"])
-  $(id).addEventListener("input", invalidate);
-$("grade").addEventListener("change",syncExactCapabilities);
-$("exact_cap").addEventListener("change",renderExactFields);
-$("exact_mode").addEventListener("change",()=>{
-  $("exact_panel").hidden=!$("exact_mode").checked;
-  $("topic").disabled=$("exact_mode").checked;
-});
-function payloadFromUI() {
-  const topics = $("topic").value.split(/\\n/).map(s=>s.trim()).filter(Boolean);
-  const exact=$("exact_mode").checked?exactPayload():{topics};
-  return {grade:Number($("grade").value), board:$("board").value, subject:"Mathematics",
-    topic:exact.topics.join("; "), ...exact, practice_support:$("practice_support").value, teaching_style:$("teaching_style").value, difficulty:$("difficulty").value,
-    duration_minutes:Number($("duration").value), theme:$("theme").value, format_name:$("format_name").value,
-    seed:Number($("seed").value || 42)};
-}
-async function request(url, body) {
-  const res = await fetch(url, body === undefined ? {} : {
-    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "Request failed");
-  return data;
-}
-async function loadCapabilities() {
-  try {
-    const data = await request("/api/capabilities");
-    capabilityCatalog=data.capabilities;
-    syncExactCapabilities();
-    $("caps-box").replaceChildren();
-    for (const c of data.capabilities) {
-      const p=make("div", c.title + " (" + c.supported_grade_bands.join(", ") + ")", $("caps-box"));
-      p.style.marginBottom="6px";
-    }
-  } catch(e) { status(e.message); }
-}
-function showDraft(data) {
-  const w=$("workspace"); w.replaceChildren();
-  make("h2", "Reviewed lesson draft", w);
-  make("p", "ID: "+data.draft_id.slice(0,16)+" · "+data.modules.length+" objective(s) · "+data.plan.scenes.length+" scenes", w);
-  for (const module of data.modules) {
-    const ip=module.instructional_plan, card=make("div",null,w,"card");
-    make("h2",module.topic,card);
-    make("p", "Class "+ip.grade+" · "+ip.provider_used+" · "+module.spec.curriculum_ref.verification_status,card);
-    if(ip.director_decision) make("p", "Teaching direction: "+Object.entries(ip.director_decision).map(([k,v])=>k+": "+v).join(" · ")+(ip.fallback_used?" (deterministic fallback)":""),card);
-    make("pre","Objectives:\\n"+ip.learning_objectives.join("\\n")+"\\nPrerequisites:\\n"+ip.prerequisites.join("\\n"),card);
-    if(ip.worked_example.objective_variant) make("p","Assessment goal: "+ip.worked_example.objective_variant,card);
-    make("h2","Worked example",card);
-    make("pre",ip.worked_example.problem+"\\n"+ip.worked_example.steps.join("\\n")+"\\nAnswer: "+ip.worked_example.final_answer,card);
-    make("h2","Independent practice",card);
-    make("pre",ip.practice_question.question+"\\n"+ip.practice_question.choices.map((c,i)=>String.fromCharCode(65+i)+": "+c).join("\\n")+"\\nAnswer: "+ip.practice_question.correct_answer,card);
-  }
-  if(data.semantic_scope) { const cov=data.semantic_scope;
-    make("p","Planned semantic endpoints: "+cov.declared_endpoints+" · Uncontracted visual scenes: "+cov.uncontracted_visual_scenes+" · Capture evidence pending.",w);
-  }
-  make("h2","Frozen storyboard and narration",w);
-  for(const s of data.plan.scenes) {
-    const card=make("div",null,w,"card");
-    make("strong",s.purpose,card);
-    make("pre",s.narration.replace(/<bookmark\\b[^>]*>/g,""),card);
-    make("p",s.objects.map(o=>o.kind).join(" · "),card);
-  }
-  make("p","Rendering this draft will not regenerate examples or narration. Change settings and preview again to create a new draft.",w);
-}
-async function previewPlan() {
-  invalidate(); const version=previewVersion;
-  status("Generating instructional draft...");
-  try {
-    const data=await request("/api/generate",payloadFromUI());
-    if(version!==previewVersion) return;
-    draft=data; showDraft(data); $("render-btn").disabled=false;
-    status("Draft ready for teacher review. Automated preflight is not a teaching-quality guarantee.");
-  } catch(e) { if(version===previewVersion) status(e.message); }
-}
-async function startRenderJob() {
-  if(!draft || submitting) return;
-  submitting=true; $("render-btn").disabled=true;
-  try {
-    const data=await request("/api/jobs",{draft_id:draft.draft_id});
-    activeJobId=data.job_id; $("cancel-btn").style.display="block"; status("Production queued.");
-    await refreshJobs();
-  } catch(e) { status(e.message); }
-  finally { submitting=false; $("render-btn").disabled=!draft; }
-}
-async function refreshLibrary() {
-  const data=await request("/api/library"), el=$("library"); el.replaceChildren();
-  if(!data.items.length) make("p","No completed outputs yet.",el);
-  for(const it of data.items) {
-    const card=make("div",null,el,"lib-item");
-    make("strong",it.topic,card);
-    make("p",it.production_state+" · "+it.qa_score+"/100 · "+it.size_mb+" MB",card);
-    if(it.media_url) {
-      const button=make("button","Play video",card,"secondary");
-      button.onclick=()=>{const v=make("video",null,card);v.controls=true;v.preload="metadata";v.src=it.media_url;button.remove();};
-    }
-  }
-}
-async function refreshJobs() {
-  try {
-    const data=await request("/api/jobs"), list=$("job-list"); list.replaceChildren();
-    for(const j of data.jobs.slice().reverse()) {
-      const card=make("div",null,list,"lib-item");
-      make("strong",j.topic+" · "+j.status,card);
-      make("p",j.error || j.persistence_error || j.progress || "",card);
-      if(j.job_id===activeJobId) status(j.error || j.progress || j.status);
-      if(["queued","planning","rendering"].includes(j.status)) {
-        const b=make("button","Cancel",card,"danger");
-        b.onclick=async()=>{try{await request("/api/jobs/"+j.job_id+"/cancel",{});await refreshJobs();}catch(e){status(e.message);}};
-      } else if(["failed","cancelled","interrupted_recoverable"].includes(j.status)&&j.draft_id) {
-        const b=make("button","Retry saved lesson",card,"secondary");
-        b.onclick=async()=>{try{const r=await request("/api/jobs/"+j.job_id+"/retry",{});activeJobId=r.job_id;await refreshJobs();}catch(e){status(e.message);}};
-      }
-    }
-    const active=data.jobs.find(j=>j.job_id===activeJobId);
-    $("cancel-btn").style.display=active&&["queued","planning","rendering"].includes(active.status)?"block":"none";
-    if(active&&active.status==="completed"&&activeJobId) {activeJobId=null;await refreshLibrary();}
-  } catch(e) { status(e.message); }
-}
-async function cancelActiveJob() {
-  if(activeJobId) {try{await request("/api/jobs/"+activeJobId+"/cancel",{});await refreshJobs();}catch(e){status(e.message);}}
-}
-loadCapabilities(); refreshLibrary().catch(e=>status(e.message)); refreshJobs(); setInterval(refreshJobs,2000);
-</script>
-</body>
-</html>
-"""
 
 
 def _parse_lesson_request(body: dict[str, Any]) -> tuple[LessonRequest, int]:
@@ -690,12 +398,25 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
                 self._send_json(job or {"error":"Job not found"}, status=200 if job else 404); return
             if path.startswith("/api/media/"):
                 self._send_video(path.rsplit("/",1)[-1]); return
+            if path in _UI_ASSETS:
+                name, content_type = _UI_ASSETS[path]
+                raw = (_UI_DIR / name).read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(raw)
+                return
             if path in ("/", "/index.html"):
                 raw = STUDIO_HTML.encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(raw)))
-                self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self'; object-src 'none'; frame-ancestors 'none'")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
                 self.end_headers()
                 self.wfile.write(raw); return
             self.send_error(404)
