@@ -291,3 +291,89 @@ class _CDPClient:
 
     def close(self) -> None:
         self._ws.close()
+
+
+# Warm browser reuse is opt-in until Windows GPU/CPU parity is measured.
+# One process, one active lease, fresh incognito context per video.
+import atexit
+import tempfile
+from contextlib import contextmanager
+
+_WARM_LOCK = threading.RLock()
+_WARM: dict[str, Any] = {}
+_WARM_MAX_JOBS = 8
+
+
+def _close_warm_locked() -> None:
+    proc = _WARM.get("proc")
+    profile = _WARM.get("profile")
+    _WARM.clear()
+    try:
+        if proc is not None:
+            close_process(proc)
+    finally:
+        if profile is not None:
+            shutil.rmtree(profile, ignore_errors=True)
+
+
+def close_warm_browser() -> None:
+    with _WARM_LOCK:
+        _close_warm_locked()
+
+
+atexit.register(close_warm_browser)
+
+
+def _warm_target(width: int, height: int) -> tuple[_CDPClient, str, str]:
+    import urllib.request
+    proc = _WARM.get("proc")
+    if proc is None or proc.poll() is not None or _WARM.get("jobs", 0) >= _WARM_MAX_JOBS:
+        _close_warm_locked()
+        profile = Path(tempfile.mkdtemp(prefix="hf_warm_"))
+        _WARM["profile"] = profile
+        proc, page = _launch_chrome_cdp("about:blank", width, height, profile)
+        _WARM["proc"] = proc
+        _WARM["base"] = "http://" + urllib.parse.urlsplit(page).netloc
+        _WARM["jobs"] = 0
+    base = _WARM["base"]
+    with urllib.request.urlopen(base + "/json/version", timeout=5) as response:
+        browser_url = json.load(response)["webSocketDebuggerUrl"]
+    browser = _CDPClient(browser_url)
+    try:
+        context = browser.call("Target.createBrowserContext")["browserContextId"]
+        target = browser.call("Target.createTarget", {"url":"about:blank","browserContextId":context})["targetId"]
+        with urllib.request.urlopen(base + "/json/list", timeout=5) as response:
+            pages = json.load(response)
+        ws = next(p["webSocketDebuggerUrl"] for p in pages if p.get("id") == target)
+        _WARM["jobs"] += 1
+        return browser, context, ws
+    except BaseException:
+        browser.close()
+        raise
+
+
+@contextmanager
+def browser_lease(url: str, width: int, height: int, profile: Path):
+    """Yield a page socket, disposing all per-job state; never reuse a failed process."""
+    if os.environ.get("STUDIO_CHROME_WARM", "0") == "1":
+        with _WARM_LOCK:
+            try:
+                browser, context, ws = _warm_target(width, height)
+            except Exception:
+                _close_warm_locked()
+                print("      ! Warm Chromium unavailable; using isolated cold browser")
+            else:
+                try:
+                    yield ws
+                    browser.call("Target.disposeBrowserContext", {"browserContextId": context})
+                except BaseException:
+                    _close_warm_locked()
+                    raise
+                finally:
+                    browser.close()
+                return
+    proc, ws = _launch_chrome_cdp(url, width, height, profile)
+    try:
+        yield ws
+    finally:
+        close_process(proc)
