@@ -10,6 +10,7 @@ import os
 import subprocess
 import time
 import tempfile
+import threading
 from contextlib import ExitStack
 from typing import Any, Callable
 from pathlib import Path
@@ -53,6 +54,56 @@ def _encoder_failure(proc: subprocess.Popen, log: Any, frame: int) -> EncoderFai
     return EncoderFailure(proc.poll(), log.read().decode("utf-8", errors="replace"), frame=frame)
 
 
+class _PipeWatchdog:
+    """Bound blocking writes on Windows and POSIX without spawning per-frame threads."""
+
+    def __init__(self, proc: subprocess.Popen, cancel_event: Any, timeout: float = 60.0):
+        self.proc = proc
+        self.cancel_event = cancel_event
+        self.timeout = timeout
+        self.deadline: float | None = None
+        self.timed_out = False
+        self.stopped = threading.Event()
+        self.thread = threading.Thread(target=self._watch, name="hf-encoder-watchdog", daemon=True)
+        self.thread.start()
+
+    def _watch(self) -> None:
+        while not self.stopped.wait(.1):
+            deadline = self.deadline
+            if deadline is None:
+                continue
+            cancelled = self.cancel_event is not None and self.cancel_event.is_set()
+            if cancelled or time.monotonic() >= deadline:
+                self.timed_out = not cancelled
+                try:
+                    if self.proc.poll() is None:
+                        self.proc.kill()
+                except OSError:
+                    pass
+                return
+
+    def write(self, data: bytes) -> None:
+        self.deadline = time.monotonic() + self.timeout
+        try:
+            if self.proc.stdin is None:
+                raise BrokenPipeError("Encoder pipe unavailable")
+            self.proc.stdin.write(data)
+        finally:
+            self.deadline = None
+
+    def finish_input(self) -> None:
+        self.deadline = time.monotonic() + self.timeout
+        try:
+            if self.proc.stdin is not None:
+                self.proc.stdin.close()
+        finally:
+            self.deadline = None
+
+    def close(self) -> None:
+        self.stopped.set()
+        self.thread.join(timeout=2)
+
+
 def capture_frames_to_ffmpeg(
     *,
     port: int,
@@ -77,6 +128,7 @@ def capture_frames_to_ffmpeg(
     ff_proc: subprocess.Popen[bytes] | None = None
     captured_frames = 0
     ff_log = None
+    watchdog: _PipeWatchdog | None = None
 
     try:
         url = f"http://127.0.0.1:{port}/index.html"
@@ -136,6 +188,7 @@ def capture_frames_to_ffmpeg(
         # A pipe for stderr can fill while frames are still being written. Use a disk-backed log.
         ff_log = tempfile.TemporaryFile()
         ff_proc = subprocess.Popen(ff_cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=ff_log)
+        watchdog = _PipeWatchdog(ff_proc, cancel_event)
         audit_sorted = sorted(set(int(round(0.5 * (sb.start_time + sb.end_time) * fps)) for sb in audio_timeline.beats) | set(semantic_frames))
         audit_ptr = 0
         seen_issues: set[str] = set()
@@ -191,10 +244,13 @@ def capture_frames_to_ffmpeg(
                 if cancel_event is not None and cancel_event.is_set():
                     raise RuntimeError("Render cancelled cooperatively by user.")
                 try:
-                    ff_proc.stdin.write(last_jpeg * min(chunk_size, run_len - offset))
+                    watchdog.write(last_jpeg * min(chunk_size, run_len - offset))
                 except OSError as exc:
                     if isinstance(exc, BrokenPipeError) or exc.errno == errno.EPIPE or ff_proc.poll() is not None:
-                        raise _encoder_failure(ff_proc, ff_log, f_idx + offset) from exc
+                        failure = _encoder_failure(ff_proc, ff_log, f_idx + offset)
+                        if watchdog.timed_out:
+                            failure = EncoderFailure(failure.returncode, "Encoder pipe write timed out. " + failure.stderr, frame=failure.frame)
+                        raise failure from exc
                     raise
             f_idx += run_len
             now = time.monotonic()
@@ -206,7 +262,7 @@ def capture_frames_to_ffmpeg(
             progress("finalize", total_frames, total_frames)
         if ff_proc.stdin:
             try:
-                ff_proc.stdin.close()
+                watchdog.finish_input()
             except BrokenPipeError as exc:
                 raise _encoder_failure(ff_proc, ff_log, f_idx) from exc
         deadline = time.monotonic() + 180.0
@@ -225,6 +281,8 @@ def capture_frames_to_ffmpeg(
             except Exception:
                 pass
         try:
+            if watchdog is not None:
+                watchdog.close()
             if ff_proc is not None:
                 close_process(ff_proc, timeout=3.0)
         finally:
