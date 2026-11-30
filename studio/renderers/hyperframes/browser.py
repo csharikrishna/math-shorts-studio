@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import atexit
 import functools
 import http.server
 import json
@@ -9,9 +10,11 @@ import os
 import shutil
 import socketserver
 import subprocess
+import tempfile
 import threading
 import time
 import urllib.parse
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -132,7 +135,6 @@ class _LoopbackHandler(http.server.SimpleHTTPRequestHandler):
 
 def _start_loopback_server(root_dir: Path) -> tuple[socketserver.TCPServer, int]:
     handler = functools.partial(_LoopbackHandler, root_dir=root_dir)
-    socketserver.TCPServer.allow_reuse_address = True
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     port = int(server.server_address[1])
     t = threading.Thread(target=server.serve_forever, daemon=True)
@@ -250,6 +252,20 @@ def _launch_chrome_once(url: str, width: int, height: int, user_data_dir: Path, 
     return proc, page_ws
 
 
+def _is_local_resource(url: str) -> bool:
+    """Allow local renderer assets without accepting lookalike host prefixes."""
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        if parsed.scheme in ("data", "blob", "about"):
+            return True
+        return (parsed.scheme == "http"
+                and parsed.hostname in ("127.0.0.1", "localhost")
+                and parsed.username is None and parsed.password is None
+                and parsed.port is not None)
+    except ValueError:
+        return False
+
+
 class _CDPClient:
     """Minimal synchronous CDP WebSocket client using `websockets`."""
 
@@ -273,7 +289,7 @@ class _CDPClient:
             if msg.get("method") == "Fetch.requestPaused":
                 rid = msg["params"]["requestId"]
                 req_url = str(msg["params"].get("request", {}).get("url", ""))
-                allow = req_url.startswith(("http://127.0.0.1", "http://localhost", "data:", "blob:", "about:"))
+                allow = _is_local_resource(req_url)
                 self._msg_id += 1
                 if allow:
                     self._ws.send(json.dumps({"id": self._msg_id, "method": "Fetch.continueRequest", "params": {"requestId": rid}}))
@@ -295,10 +311,6 @@ class _CDPClient:
 
 # Warm browser reuse is opt-in until Windows GPU/CPU parity is measured.
 # One process, one active lease, fresh incognito context per video.
-import atexit
-import tempfile
-from contextlib import contextmanager
-
 _WARM_LOCK = threading.RLock()
 _WARM: dict[str, Any] = {}
 _WARM_MAX_JOBS = 8
