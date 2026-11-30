@@ -67,7 +67,40 @@ class PublicationTests(unittest.TestCase):
         self.assertNotIn("connected", data["caption"])
 
 
+class EncoderWatchdogTests(unittest.TestCase):
+    def test_stalled_pipe_is_terminated_without_leaving_a_worker(self):
+        import sys
+        import time
+        from studio.renderers.hyperframes.capture import _PipeWatchdog
+        from studio.renderers.hyperframes.browser import close_process
+        proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"],
+                                stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        watchdog = _PipeWatchdog(proc, None, timeout=.25)
+        start = time.monotonic()
+        try:
+            with self.assertRaises(OSError):
+                watchdog.write(b"x" * (4 * 1024 * 1024))
+            self.assertTrue(watchdog.timed_out)
+            self.assertLess(time.monotonic()-start, 5)
+        finally:
+            watchdog.close()
+            close_process(proc)
+        self.assertFalse(watchdog.thread.is_alive())
+
+
 class AudioClockTests(unittest.TestCase):
+    def test_kokoro_and_edge_overrides_are_not_confused(self):
+        import os
+        from unittest.mock import patch
+        from studio.creative.dialogue import resolve_speaker_voices
+        with patch.dict(os.environ, {"STUDIO_KOKORO_VOICE": ""}):
+            self.assertEqual(resolve_speaker_voices(voice_override="af_heart")["narrator"],
+                             ("af_heart", "en-US-AndrewNeural"))
+            self.assertEqual(resolve_speaker_voices(voice_override="en-US-AvaNeural")["narrator"],
+                             ("am_michael", "en-US-AvaNeural"))
+        with patch.dict(os.environ, {"STUDIO_KOKORO_VOICE": "bm_george"}):
+            self.assertEqual(resolve_speaker_voices()["narrator"][0], "bm_george")
+
     def test_frame_budget_is_sample_exact(self):
         for fps in (30, 60):
             for n in (1, 800, 801, 1600, 48000, 72037, 180*48000+1):
