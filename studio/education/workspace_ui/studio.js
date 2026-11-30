@@ -191,11 +191,12 @@ async function refreshJobs() {
   refreshingJobs=true;
   try {
     const data=await request("/api/jobs"), list=$("job-list"); list.replaceChildren();
+    if(data.storage_error) make("p",data.storage_error,list,"storage-error");
     for(const j of data.jobs.slice().reverse()) {
       const card=make("div",null,list,"lib-item");
       make("strong",j.topic+" · "+j.status,card);
       make("p",j.error || j.persistence_error || j.progress || "",card);
-      if(j.job_id===activeJobId) status(j.error || j.progress || j.status);
+      if(j.job_id===activeJobId) status(j.persistence_error || j.error || j.progress || j.status);
       if(["queued","planning","rendering"].includes(j.status)) {
         const b=make("button","Cancel",card,"danger");
         b.onclick=async()=>{try{await request("/api/jobs/"+j.job_id+"/cancel",{});await refreshJobs();}catch(e){status(e.message);}};
