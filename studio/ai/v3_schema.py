@@ -149,6 +149,8 @@ class SceneObject(BaseModel):
     line_style: Annotated[Literal["solid", "dashed"], SkipJsonSchema()] = "solid"
     line_arrow: Annotated[bool, SkipJsonSchema()] = False
     point_label: Annotated[bool, SkipJsonSchema()] = False
+    area_fill_interval: Annotated[list[float], SkipJsonSchema()] = Field(default_factory=list)
+    step_anchor_marks: Annotated[list[str], SkipJsonSchema()] = Field(default_factory=list)
     param_name: Optional[str] = None
     param_init: float = 0.0
     label: str = ""
