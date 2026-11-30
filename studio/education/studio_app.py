@@ -583,6 +583,13 @@ def _parse_lesson_request(body: dict[str, Any]) -> tuple[LessonRequest, int]:
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise ValueError("Seed must be an integer.")
     data = {k: v for k, v in body.items() if k not in ("seed", "topics", "worked_inputs", "objective_variants")}
+    unknown=set(data)-set(LessonRequest.model_fields)
+    if unknown:
+        raise ValueError("Unknown lesson request fields: "+", ".join(sorted(unknown)))
+    if "grade" in data and type(data["grade"]) is not int:
+        raise ValueError("Grade must be an integer.")
+    if "duration_minutes" in data and type(data["duration_minutes"]) not in (int,float):
+        raise ValueError("Duration must be a number.")
     return LessonRequest.model_validate(data), seed
 
 
