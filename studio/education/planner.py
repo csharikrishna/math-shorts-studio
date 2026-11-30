@@ -1249,7 +1249,7 @@ def generate_k12_lesson_plan(
 
     # Provider decisions affect real instructional sequencing and practice
     # framing, but never supply the mathematical state or free-form narration.
-    directive, trace = choose_directive(req=req, cap=cap, plan=plan, provider=provider)
+    directive, trace = choose_directive(req=req, cap=cap, plan=plan, provider=provider, worked=worked)
     applied_actions = apply_directive(plan, directive)
     inst_plan.instructional_actions.extend(applied_actions)
     inst_plan.director_decision = directive.model_dump(mode="json")
