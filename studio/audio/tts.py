@@ -410,7 +410,7 @@ def align_words(
 # Optional local Kokoro-82M backend (falls back to edge-tts when unavailable)
 # ---------------------------------------------------------------------------
 KOKORO_SAMPLE_RATE = 24000
-_KOKORO_PIPELINES: dict[str, object] = {}
+_KOKORO_PIPELINES: dict[tuple[str, str], object] = {}
 _KOKORO_LOCK = threading.Lock()
 
 
@@ -420,32 +420,61 @@ def kokoro_available() -> bool:
     return importlib.util.find_spec("kokoro") is not None
 
 
-def _synth_kokoro_trimmed(text: str, voice: str, speed: float, out_wav: Path) -> tuple[list[list], float, float]:
-    """Synthesize with Kokoro, resample 24->48kHz & trim silence in memory (zero FFmpeg spawn)."""
-    from contextlib import nullcontext
-    from kokoro import KPipeline  # type: ignore[import-not-found]
-
+def _kokoro_device() -> str:
+    requested = os.environ.get("STUDIO_KOKORO_DEVICE", "auto").lower()
+    if requested not in ("auto", "cuda", "cpu"):
+        raise ValueError("STUDIO_KOKORO_DEVICE must be auto, cuda or cpu")
+    if requested == "cpu" or _KOKORO_CUDA_FAILED:
+        return "cpu"
     try:
         import torch
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    except (ImportError, RuntimeError, OSError):
+        return "cpu"
 
-        inf_ctx = torch.inference_mode()
+
+_KOKORO_CUDA_FAILED = False
+
+
+def _kokoro_pipeline(lang: str, device: str):
+    """Caller owns _KOKORO_LOCK. Keep one language/device resident at a time."""
+    from kokoro import KPipeline
+    key = (lang, device)
+    if key not in _KOKORO_PIPELINES:
+        _KOKORO_PIPELINES.clear()
+        _KOKORO_PIPELINES[key] = KPipeline(lang_code=lang, repo_id="hexgrad/Kokoro-82M", device=device)
+    return _KOKORO_PIPELINES[key]
+
+
+def _disable_kokoro_cuda() -> None:
+    global _KOKORO_CUDA_FAILED
+    _KOKORO_CUDA_FAILED = True
+    _KOKORO_PIPELINES.clear()
+    import gc
+    gc.collect()
+    try:
+        import torch
+        torch.cuda.empty_cache()
     except Exception:
-        inf_ctx = nullcontext()
+        pass
 
+
+def _synth_kokoro_trimmed(text: str, voice: str, speed: float, out_wav: Path) -> tuple[list[list], float, float]:
+    """Synthesize on CUDA where usable; retry a whole segment on CPU if CUDA fails."""
+    from contextlib import nullcontext
+    try:
+        import torch
+        context = torch.inference_mode
+    except ImportError:
+        context = nullcontext
     lang = voice[0] if voice and voice[0].isalpha() else "a"
-    chunks: list[np.ndarray] = []
-    words: list[list] = []
-    offset = 0.0
-    with _KOKORO_LOCK:
-        pipe = _KOKORO_PIPELINES.get(lang)
-        if pipe is None:
-            kokoro_cache = Path.home() / ".cache" / "huggingface" / "hub" / "models--hexgrad--Kokoro-82M"
-            if kokoro_cache.exists():
-                os.environ.setdefault("HF_HUB_OFFLINE", "1")
-            pipe = KPipeline(lang_code=lang, repo_id="hexgrad/Kokoro-82M")
-            _KOKORO_PIPELINES[lang] = pipe
-        with inf_ctx:
-            for result in pipe(text, voice=voice, speed=speed):  # type: ignore[operator]
+    def synth(device: str):
+        chunks = []
+        words = []
+        offset = 0.0
+        pipe = _kokoro_pipeline(lang, device)
+        with context():
+            for result in pipe(text, voice=voice, speed=speed):
                 audio = result.audio
                 audio = audio.detach().cpu().numpy() if hasattr(audio, "detach") else np.asarray(audio)
                 for tok in result.tokens or []:
@@ -453,7 +482,24 @@ def _synth_kokoro_trimmed(text: str, voice: str, speed: float, out_wav: Path) ->
                         words.append([tok.text, offset + float(tok.start_ts), offset + float(tok.end_ts)])
                 offset += len(audio) / float(KOKORO_SAMPLE_RATE)
                 chunks.append(audio)
-    pcm_f32 = np.concatenate(chunks) if chunks else np.zeros(1, dtype=np.float32)
+        if not chunks:
+            raise RuntimeError("Kokoro produced no audio")
+        return chunks, words
+    with _KOKORO_LOCK:
+        device = _kokoro_device()
+        failed = False
+        try:
+            chunks, words = synth(device)
+        except (RuntimeError, OSError) as exc:
+            if device != "cuda":
+                raise
+            print(f"      ! Kokoro CUDA failed ({type(exc).__name__}); retrying on CPU")
+            failed = True
+        if failed:
+            # Run outside the exception scope so traceback references to GPU tensors are released.
+            _disable_kokoro_cuda()
+            chunks, words = synth("cpu")
+    pcm_f32 = np.concatenate(chunks)
     pcm_48k = _resample_mono_to_target_i16(pcm_f32, KOKORO_SAMPLE_RATE, SAMPLE_RATE)
     dur, head_trim = _write_trimmed_mono_wav(pcm_48k, out_wav, sr=SAMPLE_RATE)
     return words, dur, head_trim
@@ -520,7 +566,7 @@ def build_voice_timeline(
             k_voice, e_voice = speaker_voices[beat.speaker]
             beat_voice = k_voice if engine == "kokoro" else e_voice
         eff_pitch = "" if engine == "kokoro" else pitch
-        key = hashlib.sha1(f"v4|{engine}|{beat_voice}|{rate}|{eff_pitch}|{spoken}".encode("utf-8")).hexdigest()[:12]
+        key = hashlib.sha1(f"v5|{engine}|{beat_voice}|{rate}|{eff_pitch}|{spoken}".encode("utf-8")).hexdigest()[:12]
         raw_path = segments_dir / f"{beat.id}_{key}.mp3"
         wav_path = segments_dir / f"{beat.id}_{key}.wav"
         words_path = segments_dir / f"{beat.id}_{key}.words.json"
