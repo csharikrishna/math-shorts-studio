@@ -108,6 +108,7 @@ class VideoReviewReport(BaseModel):
     category_statuses: dict[str, str] = Field(default_factory=dict)
     contact_sheet_path: str = ""
     verification_summary: VerificationCoverageSummary = Field(default_factory=VerificationCoverageSummary)
+    semantic_coverage: dict[str, Any] = Field(default_factory=dict)
     notes: list[VisualReviewNote] = Field(default_factory=list)
     metrics: list[str] = Field(default_factory=list)
     summary: str = ""
@@ -307,6 +308,12 @@ def export_review_md(report: VideoReviewReport, out_path: Path | None = None) ->
         f"- `human_review_required`: {cov.human_review_required}",
         "",
     ]
+    if report.semantic_coverage:
+        lines.append("## Semantic Evidence Scope")
+        for key, value in report.semantic_coverage.items():
+            if key != "scenes":
+                lines.append(f"- {key}: {value}")
+        lines.append("")
     if report.metrics:
         lines.append("## Measured Metrics")
         lines.extend(f"- {m}" for m in report.metrics)
