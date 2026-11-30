@@ -110,6 +110,9 @@ class SweepKeyframe(BaseModel):
     body_pos: list[float] = Field(default_factory=list)
     curve_pts: list[list[float]] = Field(default_factory=list)
     bar_values: list[float] = Field(default_factory=list)
+    bar_highlight_indices: list[int] | None = None
+    bar_reference_value: float | None = None
+    bar_reference_label: str = ""
     # World-space rectangles: [left, bottom, right, top].
     rectangles: list[list[float]] = Field(default_factory=list)
     label: str = ""
