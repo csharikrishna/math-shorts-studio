@@ -909,8 +909,10 @@ def build_runtime_js(payload_json: str) -> str:
         observed.bar_count=bars.length;
         observed.bar_highlight_indices=bars.filter(b=>num(b,"stroke-width")>=3 && b.getAttribute("stroke")!=="none").map(b=>Number(b.getAttribute("data-hf-bar")));
         const reference=node.querySelector('[data-hf-bar-reference="line"]');
+        observed.bar_reference_present=Boolean(reference);
         if(reference) {{
           observed.bar_reference_y=num(reference,"y1");
+          observed.bar_reference_y2=num(reference,"y2");
           observed.bar_reference_label=node.querySelector('[data-hf-bar-reference="label"]')?.textContent||"";
         }}
         for(const bar of bars) {{
