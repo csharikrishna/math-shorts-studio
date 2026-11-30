@@ -474,9 +474,10 @@ def exact_definite_integral(expr_str: str, a: float, b: float) -> dict[str, Any]
     midpoint_exact=bool(sp.simplify(q4-exact_expr)==0 and sp.simplify(q8-exact_expr)==0)
     linear=sp.Poly(sym_expr,x).degree()<=1
     exact_kind="for this linear function" if linear else "for this interval"
+    t4,t8=(str(q4),str(q8)) if midpoint_exact else (format(r4,".10g"),format(r8,".10g"))
     steps=(
-        [f"Midpoint rectangles already give the exact area {r4:g} {exact_kind}.",
-         f"Doubling to eight rectangles preserves the exact value {r8:g}.",
+        [f"Midpoint rectangles already give the exact area {t4} {exact_kind}.",
+         f"Doubling to eight rectangles preserves the exact value {t8}.",
          f"The exact definite integral is {exact_text}."]
         if midpoint_exact else
         [f"Slice the interval [{a:g}, {b:g}] into 4 midpoint rectangles giving an approximation of {r4:g}.",
@@ -496,6 +497,8 @@ def exact_definite_integral(expr_str: str, a: float, b: float) -> dict[str, Any]
         "midpoint_linear": bool(linear),
         "riemann_n4": r4,
         "riemann_n8": r8,
+        "riemann_n4_text": t4,
+        "riemann_n8_text": t8,
         "steps": steps,
     }
 
