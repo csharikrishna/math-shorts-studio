@@ -842,10 +842,10 @@ def _build_hook_and_visual_scenes(
         margin = max(.4, (ymax-ymin)*.15)
         exact_midpoint=integ["midpoint_exact"]
         exact_label="exact for linear" if integ["midpoint_linear"] else "exact on this interval"
-        narration_result=(f"The four-slice midpoint sum is already exact at {integ['riemann_n4']:g}." if exact_midpoint else f"The first approximation is {integ['riemann_n4']:g}.")
-        refined_result=(f"The exact value remains {integ['riemann_n8']:g}." if exact_midpoint else f"The refined approximation is {integ['riemann_n8']:g}.")
-        steps=[f"4 slices ({exact_label if exact_midpoint else 'approx.'}) -> {integ['riemann_n4']:g}",
-               f"8 slices ({'exact' if exact_midpoint else 'approx.'}) -> {integ['riemann_n8']:g}",
+        narration_result=(f"The four-slice midpoint sum is already exact at {integ['riemann_n4_text']}." if exact_midpoint else f"The first approximation is {integ['riemann_n4_text']}.")
+        refined_result=(f"The exact value remains {integ['riemann_n8_text']}." if exact_midpoint else f"The refined approximation is {integ['riemann_n8_text']}.")
+        steps=[f"4 slices ({exact_label if exact_midpoint else 'approx.'}) -> {integ['riemann_n4_text']}",
+               f"8 slices ({'exact' if exact_midpoint else 'approx.'}) -> {integ['riemann_n8_text']}",
                f"Exact integral -> {integ['integral_exact_text']}"]
         s1 = SceneV3(
             scene_id="s1_hook_visual",
