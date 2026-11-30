@@ -447,6 +447,10 @@ class VideoPlanV3(BaseModel):
     title: str = ""
     audience: str = "general"
     strategy: str = ""
+    # Compiler-authored media settings, frozen with the reviewed plan.
+    format: Annotated[str, SkipJsonSchema()] = "widescreen_hd"
+    theme: Annotated[str, SkipJsonSchema()] = ""
+    tone: Annotated[str, SkipJsonSchema()] = ""
     target_duration_s: float = 55.0
     math_models: list[LinkedMathModelSpec] = Field(default_factory=list)
     instructional_provenance: Annotated[list[dict[str, Any]], SkipJsonSchema()] = Field(default_factory=list)
