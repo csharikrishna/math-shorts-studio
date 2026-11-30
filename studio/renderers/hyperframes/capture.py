@@ -15,6 +15,7 @@ from typing import Any, Callable
 from pathlib import Path
 
 from studio.audio.tts import AudioTimeline
+from studio.audio.master import frame_budget
 from studio.config import FormatProfile
 from studio.education.workspace_store import atomic_json
 from studio.renderers.hyperframes.semantic_timeline import schedule_frames
@@ -67,7 +68,7 @@ def capture_frames_to_ffmpeg(
 ) -> tuple[int, int, list[str]]:
     """Run deterministic __HF_STEP capture over CDP, piping JPEG frames directly into FFmpeg."""
     fps = prof.fps
-    total_frames = max(1, int((audio_timeline.total_duration * fps) + 0.9999) + 2)
+    total_frames, _ = frame_budget(audio_timeline.total_duration, fps)
     layout_issues: list[str] = []
     semantic_frames = schedule_frames(semantic_schedule or [], fps, total_frames)
     observations: list[dict[str, Any]] = []
