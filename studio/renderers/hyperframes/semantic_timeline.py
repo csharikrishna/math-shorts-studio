@@ -103,10 +103,13 @@ def checkpoint(*, scene_id: str, element: dict[str, Any], u: float,
                 raise ValueError("Invalid bar highlight indices")
             expected["bar_highlight_indices"] = sorted(selected)
         reference = k.get("bar_reference_value")
+        if selected is not None or reference is not None:
+            expected["bar_reference_present"] = reference is not None
         if reference is not None:
             if not math.isfinite(reference) or not 0 <= reference <= scale or not k.get("bar_reference_label"):
                 raise ValueError("Invalid bar reference")
             expected["bar_reference_y"] = element["box"][1] + element["box"][3] * (.84 - .62 * reference / scale)
+            expected["bar_reference_y2"] = expected["bar_reference_y"]
             expected["bar_reference_label"] = k["bar_reference_label"]
         for i, v in enumerate(values):
             expected[f"bar_height_{i}"] = element["box"][3] * .62 * v / scale
@@ -149,7 +152,7 @@ def compare_observation(expected: dict[str, Any], observed: Any) -> list[str]:
         actual = observed.get(name)
         if isinstance(value, (int, float)) and not isinstance(value, bool):
             # Pixel coordinates use a small tolerance; discrete counts are exact.
-            tol = 0.5 if name in ("cx", "cy", "x1", "x2", "y1", "y2", "bar_reference_y") or name.startswith(("bar_height_", "rect_")) else 0.0
+            tol = 0.5 if name in ("cx", "cy", "x1", "x2", "y1", "y2", "bar_reference_y", "bar_reference_y2") or name.startswith(("bar_height_", "rect_")) else 0.0
             ok = isinstance(actual, (int, float)) and not isinstance(actual, bool) and math.isclose(actual, value, abs_tol=tol, rel_tol=0)
         else:
             ok = actual == value
