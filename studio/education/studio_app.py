@@ -495,6 +495,7 @@ function showDraft(data) {
     make("p", "Class "+ip.grade+" · "+ip.provider_used+" · "+module.spec.curriculum_ref.verification_status,card);
     if(ip.director_decision) make("p", "Teaching direction: "+Object.entries(ip.director_decision).map(([k,v])=>k+": "+v).join(" · ")+(ip.fallback_used?" (deterministic fallback)":""),card);
     make("pre","Objectives:\\n"+ip.learning_objectives.join("\\n")+"\\nPrerequisites:\\n"+ip.prerequisites.join("\\n"),card);
+    if(ip.worked_example.objective_variant) make("p","Assessment goal: "+ip.worked_example.objective_variant,card);
     make("h2","Worked example",card);
     make("pre",ip.worked_example.problem+"\\n"+ip.worked_example.steps.join("\\n")+"\\nAnswer: "+ip.worked_example.final_answer,card);
     make("h2","Independent practice",card);
