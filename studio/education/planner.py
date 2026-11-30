@@ -11,6 +11,7 @@ from studio.ai.expr import compile_expr
 from studio.education.teaching_steps import linear_states
 from studio.education.visual_progressions import sharing_states, row_counts, percent_model, midpoint_rectangles, sorting_states, median_indices
 from studio.education.director import choose_directive, apply_directive
+from studio.education.worked_inputs import validate_worked_inputs
 from studio.ai.v3_schema import (
     AnimationEvent,
     SceneObject,
@@ -948,6 +949,7 @@ def generate_k12_lesson_plan(
     practice_seed: int = 42,
     worked_seed: int = 10,
     allow_out_of_band: bool = False,
+    worked_inputs: dict[str, Any] | None = None,
 ) -> tuple[LessonSpec, VideoPlanV3, InstructionalPlan]:
     """V4.4 Instructional Director: capability resolution + seeded problem gen + Gemini planning + math check."""
     res = resolve_topic_capability(req.topic, req.grade, allow_out_of_band=allow_out_of_band)
@@ -967,7 +969,10 @@ def generate_k12_lesson_plan(
         spec.curriculum_ref.learning_objectives = list(cap.learning_objectives)
 
     prof = spec.grade_profile
-    worked = generate_worked_example(cap.capability_id, grade=req.grade, difficulty=req.difficulty, seed=worked_seed)
+    exact_inputs = validate_worked_inputs(cap.capability_id, worked_inputs) if worked_inputs is not None else {}
+    worked = generate_worked_example(cap.capability_id, grade=req.grade, difficulty=req.difficulty, seed=worked_seed, **exact_inputs)
+    if worked_inputs is not None and worked.params != exact_inputs:
+        raise ValueError("The worked example did not preserve the exact teacher inputs.")
     question = generate_practice_question(cap.capability_id, grade=req.grade, difficulty=req.difficulty, seed=practice_seed, worked=worked)
 
     aspect = "9:16" if req.format_name.startswith("shorts") else "16:9"
@@ -1115,7 +1120,7 @@ def generate_k12_lesson_plan(
         if (req.grade <= 2 and full_est < target_s * 0.90) or (req.grade > 2 and full_est < target_s * 0.84):
             if req.grade <= 2:
                 answer_scene.narration += " Count each block one by one to double check your answer!"
-                solution_scene.narration += " Counting on carefully from the larger group keeps every sum exact."
+                solution_scene.narration += f" Remember: {cap.learning_objectives[0]}."
             else:
                 answer_scene.narration += " Trace the diagram step by step to verify why this answer holds."
                 solution_scene.narration += f" Remember: {cap.learning_objectives[0]}."
