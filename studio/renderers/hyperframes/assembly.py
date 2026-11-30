@@ -9,20 +9,20 @@ import json
 import tempfile
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from studio.ai.env import PROJECT_ROOT
 from studio.education.workspace_store import atomic_json
 from studio.audio.bgm import generate_ambient_bgm
-from studio.audio.master import _pick_encoder, build_audio_mix_graph, measure_loudnorm_filter
+from studio.audio.master import _pick_encoder, _libx264_flags, build_audio_mix_graph, measure_loudnorm_filter
 from studio.audio.sfx import SfxLibrary
 from studio.audio.tts import AudioTimeline, BeatSpec, build_voice_timeline, find_ffmpeg
 from studio.captions import normalize_caption_style
 from studio.config import FORMATS
 from studio.design.spec import default_design_spec, resolve_look
 from studio.renderers.base import BackendRenderResult, RenderBackend
-from studio.renderers.hyperframes.browser import _current_process_rss_mb, _start_loopback_server
-from studio.renderers.hyperframes.capture import capture_frames_to_ffmpeg
+from studio.renderers.hyperframes.browser import _current_process_rss_mb, _start_loopback_server, close_warm_browser
+from studio.renderers.hyperframes.capture import EncoderFailure, capture_frames_to_ffmpeg
 from studio.renderers.hyperframes.compiler import compile_plan_to_html
 from studio.renderers.hyperframes.typography import stage_fonts_to_site, stage_katex_to_site
 
@@ -54,6 +54,7 @@ class HyperFramesBackend(RenderBackend):
         pitch: str = "-2Hz",
         video_only: bool = False,
         cancel_event: object | None = None,
+        progress: Callable[[str, int, int], None] | None = None,
     ) -> BackendRenderResult:
         def check_cancelled() -> None:
             if cancel_event is not None and cancel_event.is_set():
@@ -76,6 +77,8 @@ class HyperFramesBackend(RenderBackend):
             stage_katex_to_site(site_dir)
         # Asset copies and design setup do not depend on aligned speech.
         # Compile the final timed scene graph only after actual audio is available.
+        if progress is not None:
+            progress("audio", 0, 0)
         prep_start = time.perf_counter()
         with ThreadPoolExecutor(max_workers=1, thread_name_prefix="hf-assets") as executor:
             assets = executor.submit(prepare_assets)
@@ -119,6 +122,8 @@ class HyperFramesBackend(RenderBackend):
             )
         shared_cap_ir = CaptionIR.model_validate_json(cap_ir_file.read_text(encoding="utf-8")) if cap_ir_file.exists() else None
 
+        if progress is not None:
+            progress("compile", 0, 0)
         compile_start = time.perf_counter()
         html_doc, _total_dur = compile_plan_to_html(
             plan,
@@ -152,6 +157,7 @@ class HyperFramesBackend(RenderBackend):
                 if enc_name == "h264_nvenc"
                 else ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", "-pix_fmt", "yuv420p"]
             )
+            codec_flags = seg_v_flags
             ff_cmd = [
                 ffmpeg_bin,
                 "-y",
@@ -160,7 +166,7 @@ class HyperFramesBackend(RenderBackend):
                 "-framerate", str(fps),
                 "-i", "-",
                 "-an",
-                *seg_v_flags,
+                *codec_flags,
                 "-fps_mode", "cfr",
                 "-t", f"{audio_timeline.total_duration:.4f}",
                 str(out_mp4),
@@ -206,23 +212,58 @@ class HyperFramesBackend(RenderBackend):
             ]
 
         check_cancelled()
+        # Encode in a private sibling directory: failed attempts never replace an existing MP4.
+        attempts: list[dict] = []
         server, port = _start_loopback_server(site_dir)
-        tmp_profile = Path(tempfile.mkdtemp(prefix="hf_chrome_"))
         try:
-            captured_frames, total_frames, layout_issues = capture_frames_to_ffmpeg(
-                port=port,
-                prof=prof,
-                audio_timeline=audio_timeline,
-                ff_cmd=ff_cmd,
-                tmp_profile=tmp_profile,
-                cancel_event=cancel_event,
-                semantic_schedule=semantic_schedule,
-                semantic_evidence_path=semantic_evidence_path,
-            )
+            with tempfile.TemporaryDirectory(prefix=".hf_encode_", dir=out_mp4.parent) as staging:
+                stage = Path(staging)
+                partial = stage / "render.mp4"
+                ff_cmd[-1] = str(partial)
+                for attempt in (1, 2):
+                    check_cancelled()
+                    partial.unlink(missing_ok=True)
+                    semantic_evidence_path.unlink(missing_ok=True)
+                    try:
+                        captured_frames, total_frames, layout_issues = capture_frames_to_ffmpeg(
+                            port=port, prof=prof, audio_timeline=audio_timeline,
+                            ff_cmd=ff_cmd, tmp_profile=stage / f"profile_{attempt}",
+                            cancel_event=cancel_event, semantic_schedule=semantic_schedule,
+                            semantic_evidence_path=semantic_evidence_path,
+                            force_cold=attempt > 1, progress=progress,
+                        )
+                    except EncoderFailure as exc:
+                        attempts.append({"attempt": attempt, "encoder": enc_name,
+                                         "success": False, "returncode": exc.returncode,
+                                         "frame": exc.frame, "stderr_tail": exc.stderr})
+                        atomic_json(bdir / "encoder_attempts.json", attempts)
+                        check_cancelled()
+                        if attempt == 2:
+                            raise
+                        close_warm_browser()
+                        if enc_name == "h264_nvenc":
+                            # Replace the exact encoder option block, not input/audio options.
+                            start = ff_cmd.index("-c:v")
+                            ff_cmd[start:start + len(codec_flags)] = (
+                                ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", "-pix_fmt", "yuv420p"]
+                                if video_only else _libx264_flags()
+                            )
+                            enc_name = "libx264"
+                            end_flags = ff_cmd.index("-fps_mode", start)
+                            codec_flags = ff_cmd[start:end_flags]
+                        if progress is not None:
+                            progress("retry", 0, 0)
+                        continue
+                    attempts.append({"attempt": attempt, "encoder": enc_name, "success": True})
+                    atomic_json(bdir / "encoder_attempts.json", attempts)
+                    check_cancelled()
+                    if not partial.is_file() or partial.stat().st_size == 0:
+                        raise RuntimeError("Encoder returned no video.")
+                    os.replace(partial, out_mp4)
+                    break
         finally:
             server.shutdown()
             server.server_close()
-            shutil.rmtree(tmp_profile, ignore_errors=True)
 
         check_cancelled()
         dt = time.perf_counter() - t0
@@ -233,6 +274,8 @@ class HyperFramesBackend(RenderBackend):
         rep_obj = None
         rev_md_p = bdir / "REVIEW.md"
         if not video_only:
+            if progress is not None:
+                progress("qa", 0, 0)
             from studio.qa.engine import audit_educational_quality
 
             sheet_p = bdir / f"{slug}_sheet.png"
@@ -305,6 +348,7 @@ class HyperFramesBackend(RenderBackend):
                     "audio_and_asset_prep_s": round(audio_assets_s,3),
                     "compile_s": round(compile_s,3),
                     "encoder": enc_name,
+                    "encoder_attempt_count": len(attempts),
                     "encoder_flags": codec_flags,
                     "fps": fps,
                     "total_frames": total_frames,
