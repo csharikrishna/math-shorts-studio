@@ -62,7 +62,7 @@ def allowed_sequences(plan: Any) -> list[str]:
     return ["baseline"]
 
 
-def choose_directive(*, req: Any, cap: Any, plan: Any, provider: Any = None) -> tuple[TeachingDirective, dict[str, Any] | None]:
+def choose_directive(*, req: Any, cap: Any, plan: Any, provider: Any = None, worked: Any = None) -> tuple[TeachingDirective, dict[str, Any] | None]:
     options = allowed_sequences(plan)
     default = TeachingDirective(**_STYLE_DIRECTIVES.get(req.teaching_style, {}))
     requested_support = getattr(req, "practice_support", "auto")
@@ -79,7 +79,8 @@ def choose_directive(*, req: Any, cap: Any, plan: Any, provider: Any = None) -> 
     if provider is None:
         return default, None
     trace: dict[str, Any] = {"stage": "k12_instructional_director", "topic": req.topic,
-                            "provider": getattr(provider, "name", "unknown"), "applied": False}
+                            "provider": getattr(provider, "name", "unknown"), "applied": False,
+                            "assessment_goal": getattr(worked, "objective_variant", "") or getattr(worked, "goal", "")}
     try:
         if getattr(provider, "free_only", True) is False:
             raise ValueError("A paid provider is not permitted for the reviewed lesson director")
@@ -91,6 +92,9 @@ def choose_directive(*, req: Any, cap: Any, plan: Any, provider: Any = None) -> 
             + json.dumps({"grade": req.grade, "duration_minutes": req.duration_minutes,
                           "requested_style": req.teaching_style, "topic": req.topic,
                           "capability": cap.capability_id, "objectives": cap.learning_objectives,
+                          "assessment_goal": getattr(worked, "objective_variant", ""),
+                          "verified_worked_goal": getattr(worked, "goal", ""),
+                          "visual_kinds": sorted({o.kind for sc in plan.scenes for o in sc.objects}),
                           "prerequisites": cap.prerequisites, "allowed_sequences": options,
                           "opening_options": list(_OPENING_TEXT), "practice_options": list(_PRACTICE_TEXT),
                           "support_options": ([requested_support] if requested_support != "auto" else
