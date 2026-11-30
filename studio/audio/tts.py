@@ -65,6 +65,8 @@ class SyncedBeat:
     word_provenance: list[str] = field(default_factory=list)
     raw_word_boundaries: list = field(default_factory=list)
     timing_repairs: list[dict] = field(default_factory=list)
+    synthesized_voice: str = ""
+    tts_engine: str = ""
 
 
 @dataclass
@@ -552,6 +554,21 @@ def build_voice_timeline(
         engine = "edge"
 
     from studio.audio.pronounce import normalize_for_speech_with_map
+    from studio.creative.dialogue import is_kokoro_voice
+
+    if is_kokoro_voice(voice):
+        kokoro_voice, voice = voice, "en-US-AndrewNeural"
+    elif os.environ.get("STUDIO_KOKORO_VOICE"):
+        configured = os.environ["STUDIO_KOKORO_VOICE"]
+        if not is_kokoro_voice(configured):
+            raise ValueError("STUDIO_KOKORO_VOICE must be an English Kokoro voice ID.")
+        kokoro_voice = configured
+
+    def resolved_voice(beat: BeatSpec, engine: str, default: str) -> str:
+        if speaker_voices and beat.speaker in speaker_voices:
+            k_voice, e_voice = speaker_voices[beat.speaker]
+            return k_voice if engine == "kokoro" else e_voice
+        return default
 
     norm_map = {beat.id: normalize_for_speech_with_map(beat.narration) for beat in beats}
 
@@ -563,10 +580,7 @@ def build_voice_timeline(
     ) -> tuple[BeatSpec, Path, float, list[list]]:
         mapped = norm_map[beat.id]
         spoken = str(mapped["spoken"])
-        beat_voice = active_voice
-        if speaker_voices and beat.speaker in speaker_voices:
-            k_voice, e_voice = speaker_voices[beat.speaker]
-            beat_voice = k_voice if engine == "kokoro" else e_voice
+        beat_voice = resolved_voice(beat, engine, active_voice)
         eff_pitch = "" if engine == "kokoro" else pitch
         key = hashlib.sha1(f"v5|{engine}|{beat_voice}|{rate}|{eff_pitch}|{spoken}".encode("utf-8")).hexdigest()[:12]
         raw_path = segments_dir / f"{beat.id}_{key}.mp3"
@@ -715,6 +729,8 @@ def build_voice_timeline(
                 word_provenance=token_provs,
                 raw_word_boundaries=raw_evidence,
                 timing_repairs=repairs,
+                synthesized_voice=resolved_voice(beat, engine, active_voice),
+                tts_engine=engine,
             )
         )
         cursor_samples += len(pcm) + pause_samples
