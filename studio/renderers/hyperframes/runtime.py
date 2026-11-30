@@ -163,6 +163,7 @@ def build_runtime_js(payload_json: str) -> str:
         extra = `:${{Math.round(springEval(t - el.show_at, enterDur, 0.72, 180) * 500)}}`;
       }}
       if(el.kind==="equation_balance" && el.sweep_segments) extra += ":pending"+el.sweep_segments.findIndex(s=>t>=s.t0&&t<s.t1);
+      if(el.step_times) extra += ":steps"+el.step_times.filter(at=>t>=at).length;
       // Transforms must participate in static-frame signatures; otherwise an animated
       // scale/translation can freeze after its initial entrance.
       for(const tr of el.transforms || []) {{
@@ -319,8 +320,8 @@ def build_runtime_js(payload_json: str) -> str:
           yt.textContent = fmtTick(yVal);
           g.appendChild(yt);
         }}
-        g.appendChild(svgEl("line", {{ x1: bx, y1: oyClamped, x2: bx + bw, y2: oyClamped, stroke: DATA.look.ink_muted, "stroke-width": 2.2 }}));
-        g.appendChild(svgEl("line", {{ x1: oxClamped, y1: by + bh, x2: oxClamped, y2: by, stroke: DATA.look.ink_muted, "stroke-width": 2.2 }}));
+        g.appendChild(svgEl("line", {{ x1: bx, y1: oyClamped, x2: bx + bw, y2: oyClamped, stroke: DATA.look.ink_muted, "stroke-width": 2.2, "marker-end":"url(#hf-axis-arrow)" }}));
+        g.appendChild(svgEl("line", {{ x1: oxClamped, y1: by + bh, x2: oxClamped, y2: by, stroke: DATA.look.ink_muted, "stroke-width": 2.2, "marker-end":"url(#hf-axis-arrow)" }}));
         if (el.x_label) {{
           const xl = svgEl("text", {{ x: bx + bw, y: by + bh + 42, fill: DATA.look.ink_primary, "font-size": Math.max(17, DATA.typo.body_px - 6), "text-anchor": "end", "font-weight": "600" }});
           xl.textContent = el.x_label;
@@ -349,6 +350,14 @@ def build_runtime_js(payload_json: str) -> str:
           : el.polyline;
         const nVis = swi >= 0 ? activeLine.length : Math.max(2, Math.floor(activeLine.length * p));
         const ptsStr = activeLine.slice(0, nVis).map(pt => `${{pt[0]}},${{pt[1]}}`).join(" ");
+        if(el.area_fill_px && p>.95) {{
+          const id="hf-area-"+el.id;
+          const def=svgEl("linearGradient",{{id,x1:"0%",y1:"0%",x2:"0%",y2:"100%"}});
+          def.appendChild(svgEl("stop",{{offset:"0%","stop-color":el.color,"stop-opacity":.15}}));
+          def.appendChild(svgEl("stop",{{offset:"100%","stop-color":el.color,"stop-opacity":.03}}));
+          svgTarget.appendChild(def);
+          svgTarget.appendChild(svgEl("polygon",{{points:el.area_fill_px.map(pt=>pt.join(",")).join(" "),fill:"url(#"+id+")",stroke:"none"}}));
+        }}
         svgTarget.appendChild(svgEl("polyline", {{
           points: ptsStr, fill: "none", stroke: el.color, "stroke-width": 4.0, "stroke-linecap": "round", "stroke-linejoin": "round",
           "data-hf-elem": el.id
@@ -770,9 +779,10 @@ def build_runtime_js(payload_json: str) -> str:
           const head = Math.round(body * 1.18);
           const header = wrap(el.concept_card.title || "", head, 700);
           const practice = el.concept_card.mode === "practice";
-          const wrapped = (el.concept_card.steps || []).map((v, i) => wrap(practice ? v : (i + 1) + ". " + v, body, 500));
+          const isKey=(i)=>/^(Answer|Exact|Result|Final)/i.test((el.concept_card.steps||[])[i]||"");
+          const wrapped = (el.concept_card.steps || []).map((v, i) => wrap(practice ? v : (i + 1) + ". " + v, body, isKey(i)?700:500));
           if (!header || wrapped.some(v => v === null)) continue;
-          const rows = wrapped.flatMap((lines,i)=>lines.map((line,j)=>({{line,choice:practice&&i>0,first:j===0,key:/^(Answer|Exact|Result|Final)/i.test((el.concept_card.steps||[])[i]||"")}})));
+          const rows = wrapped.flatMap((lines,i)=>lines.map((line,j)=>({{line,choice:practice&&i>0,first:j===0,key:isKey(i),step:i}})));
           const headH = head * 1.24, rowH = body * 1.30;
           const cardH = 2 * pad + header.length * headH + (rows.length ? 12 : 0) + rows.length * rowH + rows.filter(r=>r.choice&&r.first).length*8;
           if (cardH <= bh * 0.90) {{
@@ -791,10 +801,15 @@ def build_runtime_js(payload_json: str) -> str:
         }});
         if(fit.rows.length) g.appendChild(svgEl("line", {{x1:cx0+pad,x2:cx0+cw-pad,y1:y+3,y2:y+3,stroke:DATA.look.grid_line,"stroke-opacity":.65}}));
         y += fit.rows.length ? 12 : 0;
+        const shown = el.step_times ? el.step_times.filter(at=>t>=at).length : Infinity;
         fit.rows.forEach(row => {{
           if(row.choice&&row.first) y+=8;
-          const txt = svgEl("text", {{x: cx0 + pad, y: y + fit.body, fill: row.key ? el.color : DATA.look.ink_primary, "font-size": fit.body, "font-weight": row.key ? "700" : "500"}});
-          txt.textContent = row.line; g.appendChild(txt); y += fit.rowH;
+          if(row.step<shown) {{
+            if(el.step_times && row.step===shown-1) g.appendChild(svgEl("rect",{{x:cx0+pad-7,y:y+1,width:available+14,height:fit.rowH,rx:7,fill:el.color,"fill-opacity":.10}}));
+            const txt = svgEl("text", {{x: cx0 + pad, y: y + fit.body, fill: row.key ? el.color : DATA.look.ink_primary, "font-size": fit.body, "font-weight": row.key ? "700" : "500"}});
+            txt.textContent = row.line; g.appendChild(txt);
+          }}
+          y+=fit.rowH;
         }});
         svgTarget.appendChild(g);
       }} else if (el.kind === "equation") {{
