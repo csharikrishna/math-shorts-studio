@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
+import shutil
 import threading
 import uuid
-import shutil
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,7 @@ from studio.providers import get_provider
 from studio.provenance import sha256_file
 from studio.renderers import get_backend
 
+_LOG = logging.getLogger(__name__)
 _JOBS: dict[str, dict[str, Any]] = {}
 _CANCEL_EVENTS: dict[str, threading.Event] = {}
 _JOBS_LOCK = threading.Lock()
@@ -59,13 +61,16 @@ def _load_persisted_jobs() -> None:
         raw = json.loads(JOBS_STORE_PATH.read_text(encoding="utf-8"))
         if not isinstance(raw, dict):
             raise ValueError("Expected a job dictionary")
+        restored = {}
+        for jid, data in raw.items():
+            if not isinstance(data, dict) or data.get("job_id") != jid:
+                raise ValueError(f"Invalid persisted job entry: {jid}")
+            if data.get("status") in _ACTIVE:
+                data["status"] = "interrupted_recoverable"
+                data["progress"] = "Production interrupted. Retry from the saved draft."
+            restored[jid] = data
         with _JOBS_LOCK:
-            for jid, data in raw.items():
-                if not isinstance(data, dict):
-                    continue
-                if data.get("status") in _ACTIVE:
-                    data["status"] = "interrupted_recoverable"
-                    data["progress"] = "Production interrupted. Retry from the saved draft."
+            for jid, data in restored.items():
                 _JOBS.setdefault(jid, data)
     except (OSError, ValueError) as exc:
         # Never silently discard a corrupt durable job index.
@@ -79,10 +84,11 @@ _load_persisted_jobs()
 def _update_job_locked(job_id: str, **changes: Any) -> None:
     """Update and persist under the same lock; no published state on write failure."""
     old = dict(_JOBS[job_id])
+    _JOBS[job_id].pop("persistence_error", None)
     _JOBS[job_id].update(changes)
     try:
         _persist_jobs_locked()
-    except OSError as exc:
+    except (OSError, ValueError, TypeError) as exc:
         _JOBS[job_id] = {**old, "persistence_error": str(exc)}
         raise
 
@@ -222,8 +228,16 @@ def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> N
         try:
             _update_job(job_id, status="cancelled" if cancel_ev.is_set() else "failed",
                         progress="Production stopped.", error=str(exc))
-        except OSError:
-            pass  # _update_job already records the persistence error for local inspection.
+        except (OSError, ValueError, TypeError):
+            # A dead worker must not remain active in memory and prevent retry.
+            # Do not advertise any artifact that could not be durably published.
+            with _JOBS_LOCK:
+                job = _JOBS[job_id]
+                job.update(status="interrupted_recoverable",
+                           progress="Could not save final job state. Retry the saved draft.")
+                job.pop("video_path", None)
+                job.pop("manifest_path", None)
+            _LOG.exception("Could not persist terminal state for job %s", job_id)
     finally:
         if acquired:
             _RENDER_SEMAPHORE.release()
@@ -240,7 +254,8 @@ def _enqueue(draft_id: str, *, retry_of: str | None = None) -> dict[str, Any]:
         # Concurrent submissions of the same frozen draft share the active job.
         # Completed jobs may be deliberately rendered again.
         for existing_id, existing in _JOBS.items():
-            if existing.get("draft_id") == draft_id and existing.get("status") in _ACTIVE and not existing.get("cancel_requested"):
+            if (existing_id in _CANCEL_EVENTS and existing.get("draft_id") == draft_id
+                    and existing.get("status") in _ACTIVE and not existing.get("cancel_requested")):
                 return {"job_id": existing_id, "status": existing["status"], "draft_id": draft_id, "deduplicated": True}
         if len(_CANCEL_EVENTS) >= MAX_ACTIVE_JOBS:
             raise RuntimeError("Production queue is full. Wait for or cancel an existing job.")
@@ -374,7 +389,7 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
                             break
                         self.wfile.write(data)
                         remain -= len(data)
-            except ConnectionError:
+            except (ConnectionError, OSError):
                 return
 
         def do_GET(self) -> None:
@@ -423,38 +438,36 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
 
         def do_POST(self) -> None:
             if not self._is_local():
-                try:
-                    n_rem = int(self.headers.get("Content-Length", "0") or 0)
-                    if 0 < n_rem <= MAX_REQUEST_BYTES:
-                        self.rfile.read(n_rem)
-                except Exception:
-                    pass
                 self.close_connection = True
                 self._send_json({"error": "Forbidden"}, 403); return
             path = urlparse(self.path).path
             try:
+                body = self._body()
                 if path.startswith("/api/jobs/") and path.endswith("/cancel"):
+                    if body:
+                        raise ValueError("Cancel does not accept request fields.")
                     jid = path.split("/")[-2]
                     with _JOBS_LOCK:
                         ev = _CANCEL_EVENTS.get(jid)
                         if ev is None or _JOBS[jid].get("status") not in _ACTIVE:
                             self._send_json({"error":"No active job"}, 409); return
                         was_queued = _JOBS[jid].get("status") == "queued"
-                        ev.set()
                         changes = {"cancel_requested": True,
                                    "progress": "Cancelled while queued." if was_queued else "Cancellation requested..."}
                         if was_queued:
                             changes["status"] = "cancelled"
                         _update_job_locked(jid, **changes)
+                        ev.set()
                     self._send_json({"job_id":jid,"cancel_requested":True}); return
                 if path.startswith("/api/jobs/") and path.endswith("/retry"):
+                    if body:
+                        raise ValueError("Retry does not accept request fields.")
                     jid = path.split("/")[-2]
                     with _JOBS_LOCK:
                         job = dict(_JOBS.get(jid, {}))
                     if job.get("status") not in _RETRYABLE or not job.get("draft_id"):
                         self._send_json({"error":"No retryable saved draft"},409); return
                     self._send_json(_enqueue(job["draft_id"], retry_of=jid), 202); return
-                body = self._body()
                 if path == "/api/jobs":
                     if set(body) != {"draft_id"}:
                         raise ValueError("Preview and review a lesson first; submit only its draft_id.")
