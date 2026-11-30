@@ -233,6 +233,15 @@ def compile_plan_to_html(
                 ann_idx_local=ann_idx_local,
                 panel_box=panel_boxes.get(obj.id),
             )
+            if obj.step_anchor_marks:
+                if obj.kind != "concept_card" or len(obj.step_anchor_marks) != len(obj.steps_list):
+                    raise ValueError(f"{obj.id}: one spoken anchor per card step required")
+                if any(mark not in marks_for_scene for mark in obj.step_anchor_marks):
+                    raise ValueError(f"{obj.id}: missing spoken card step anchor")
+                step_times = [float(marks_for_scene[mark]) for mark in obj.step_anchor_marks]
+                if any(not obj_show <= at < t_end for at in step_times) or any(b <= a for a,b in zip(step_times,step_times[1:])):
+                    raise ValueError(f"{obj.id}: card step anchors must be ordered within visible scene")
+                el["step_times"] = step_times
             elements_payload.append(el)
 
         # Compile state-changing transform events (move, rotate, scale, zoom) + synchronized sweep state segments
@@ -595,6 +604,9 @@ html, body {{
 <div id="canvas-root">
   <svg id="svg-stage" viewBox="0 0 {sz.width} {sz.height}" xmlns="http://www.w3.org/2000/svg">
     <defs>
+      <marker id="hf-axis-arrow" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto">
+        <polygon points="0 0, 7 3.5, 0 7" fill="{lk.ink_muted}" />
+      </marker>
       <marker id="hf-arrow" markerWidth="10" markerHeight="10" refX="7" refY="3.5" orient="auto">
         <polygon points="0 0, 8 3.5, 0 7" fill="{lk.accent_primary}" />
       </marker>
