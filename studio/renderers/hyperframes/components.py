@@ -124,6 +124,7 @@ def compile_scene_object_element(
         "hide_at": hide_at,
         "box": [round(v, 1) for v in box],
         "label": obj.label,
+        "point_label": obj.point_label,
         "x_label": getattr(obj, "x_label", "") or "",
         "y_label": getattr(obj, "y_label", "") or "",
         "legend_items": [
@@ -223,7 +224,7 @@ def compile_scene_object_element(
         xr, yr, ax_box = axes_specs.get(obj.axes_id or "", (default_geom_xr, default_geom_yr, box))
         p0 = _to_px(obj.coords or [0.0, 0.0], ax_box, xr, yr)
         p1 = _to_px(obj.end_coords or [1.0, 1.0], ax_box, xr, yr)
-        el["segment"] = {"x1": p0[0], "y1": p0[1], "x2": p1[0], "y2": p1[1], "arrow": obj.kind == "vector"}
+        el["segment"] = {"x1": p0[0], "y1": p0[1], "x2": p1[0], "y2": p1[1], "arrow": obj.kind == "vector" or obj.line_arrow, "style": obj.line_style}
     elif obj.kind == "equation":
         el["eq_text"] = _pretty_math_label(obj.tex or obj.label or "x")
         el["tex"] = obj.tex or obj.label or "x"
