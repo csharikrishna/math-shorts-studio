@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import os
 from concurrent.futures import ThreadPoolExecutor
 import json
 import tempfile
@@ -136,6 +137,14 @@ class HyperFramesBackend(RenderBackend):
         fps = prof.fps
         ffmpeg_bin = find_ffmpeg()
         enc_name, codec_flags = _pick_encoder()
+        if enc_name == "h264_nvenc" and not video_only:
+            # Draft speed vs production clarity; keep explicit user overrides.
+            preset = os.environ.get("STUDIO_NVENC_PRESET", "p1" if fps<=30 else "p2")
+            cq = int(os.environ.get("STUDIO_HF_NVENC_CQ", "26" if fps<=30 else "22"))
+            if preset not in {f"p{i}" for i in range(1,8)} or not 0<=cq<=51:
+                raise ValueError("NVENC preset must be p1..p7 and CQ must be 0..51")
+            codec_flags = ["-c:v","h264_nvenc","-preset",preset,"-rc","vbr","-cq",str(cq),
+                           "-spatial-aq","1","-b:v","0","-pix_fmt","yuv420p","-profile:v","high"]
         if video_only:
             # Hybrid segment path: skip redundant SFX/BGM/loudnorm/AAC encode (concat + master_video handles audio)
             seg_v_flags = (
@@ -296,6 +305,7 @@ class HyperFramesBackend(RenderBackend):
                     "audio_and_asset_prep_s": round(audio_assets_s,3),
                     "compile_s": round(compile_s,3),
                     "encoder": enc_name,
+                    "encoder_flags": codec_flags,
                     "fps": fps,
                     "total_frames": total_frames,
                 },
