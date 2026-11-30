@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import subprocess
 import time
 import tempfile
@@ -15,7 +16,7 @@ from studio.audio.tts import AudioTimeline
 from studio.config import FormatProfile
 from studio.education.workspace_store import atomic_json
 from studio.renderers.hyperframes.semantic_timeline import schedule_frames
-from studio.renderers.hyperframes.browser import close_process, _CDPClient, browser_lease
+from studio.renderers.hyperframes.browser import close_process, close_warm_browser, _CDPClient, browser_lease
 
 
 def _validated_step_length(value: Any, max_run: int, frame: int) -> int:
@@ -53,38 +54,64 @@ def capture_frames_to_ffmpeg(
 
     try:
         url = f"http://127.0.0.1:{port}/index.html"
-        page_ws = lease.enter_context(browser_lease(url, prof.pixel_width, prof.pixel_height, tmp_profile))
-        cdp = _CDPClient(page_ws)
-        cdp.call("Fetch.enable", {"patterns": [{"urlPattern": "*"}]})
-        cdp.call(
-            "Emulation.setDeviceMetricsOverride",
-            {
-                "width": prof.pixel_width,
-                "height": prof.pixel_height,
-                "deviceScaleFactor": 1,
-                "mobile": False,
-            },
-        )
-        cdp.call("Page.enable")
-        cdp.call("Page.navigate", {"url": url})
-        ready = False
-        deadline = time.perf_counter() + 15.0
-        while time.perf_counter() < deadline:
-            if cancel_event is not None and cancel_event.is_set():
-                raise RuntimeError("Render cancelled during browser startup.")
-            chk = cdp.call(
-                "Runtime.evaluate",
-                {
-                    "expression": "document.readyState === 'complete' && typeof window.__HF_STEP_BATCH === 'function' && (!document.fonts || document.fonts.status === 'loaded')",
-                    "returnByValue": True,
-                },
-            )
-            if bool(chk.get("result", {}).get("value")):
-                ready = True
-                break
-            time.sleep(0.02)
-        if not ready:
-            raise RuntimeError("HyperFrames runtime did not become ready.")
+
+        def _open_ready_cdp(profile_dir: Path, *, use_warm: bool) -> _CDPClient:
+            if not use_warm:
+                prev_warm = os.environ.get("STUDIO_CHROME_WARM")
+                os.environ["STUDIO_CHROME_WARM"] = "0"
+            try:
+                page_ws = lease.enter_context(browser_lease(url, prof.pixel_width, prof.pixel_height, profile_dir))
+            finally:
+                if not use_warm:
+                    if prev_warm is None:
+                        os.environ.pop("STUDIO_CHROME_WARM", None)
+                    else:
+                        os.environ["STUDIO_CHROME_WARM"] = prev_warm
+            client = _CDPClient(page_ws)
+            try:
+                client.call("Fetch.enable", {"patterns": [{"urlPattern": "*"}]})
+                client.call(
+                    "Emulation.setDeviceMetricsOverride",
+                    {
+                        "width": prof.pixel_width,
+                        "height": prof.pixel_height,
+                        "deviceScaleFactor": 1,
+                        "mobile": False,
+                    },
+                )
+                client.call("Page.enable")
+                client.call("Page.navigate", {"url": url})
+                deadline = time.perf_counter() + 30.0
+                while time.perf_counter() < deadline:
+                    if cancel_event is not None and cancel_event.is_set():
+                        raise RuntimeError("Render cancelled during browser startup.")
+                    chk = client.call(
+                        "Runtime.evaluate",
+                        {
+                            "expression": "document.readyState === 'complete' && typeof window.__HF_STEP_BATCH === 'function' && (!document.fonts || document.fonts.status === 'loaded')",
+                            "returnByValue": True,
+                        },
+                    )
+                    if bool(chk.get("result", {}).get("value")):
+                        return client
+                    time.sleep(0.02)
+                raise RuntimeError("HyperFrames runtime did not become ready.")
+            except BaseException:
+                client.close()
+                raise
+
+        try:
+            cdp = _open_ready_cdp(tmp_profile, use_warm=(os.environ.get("STUDIO_CHROME_WARM", "0") == "1"))
+        except RuntimeError as exc:
+            if os.environ.get("STUDIO_CHROME_WARM", "0") != "1" or "cancelled" in str(exc).lower():
+                raise
+            print("      ! Warm Chromium tab timed out; retrying with isolated cold browser")
+            lease.close()
+            lease = ExitStack()
+            close_warm_browser()
+            cold_dir = tmp_profile / "cold_retry"
+            cold_dir.mkdir(parents=True, exist_ok=True)
+            cdp = _open_ready_cdp(cold_dir, use_warm=False)
 
         # A pipe for stderr can fill while frames are still being written. Use a disk-backed log.
         ff_log = tempfile.TemporaryFile()
