@@ -1,0 +1,51 @@
+name: Verification
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verification-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-regression:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    env:
+      STUDIO_RUN_BROWSER_TESTS: "1"
+      STUDIO_KOKORO_DEVICE: cpu
+      STUDIO_CHROME_GPU: cpu
+      STUDIO_CHROME_WARM: "0"
+      STUDIO_ENCODER: libx264
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install locked dependencies
+        run: |
+          uv python install 3.13
+          uv sync --frozen --extra kokoro
+      - name: Ensure FFmpeg is available
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg -y --no-progress
+            Add-Content -Path $env:GITHUB_PATH -Value "$env:ChocolateyInstall\bin"
+          }
+      - name: Compile and verify
+        shell: pwsh
+        run: |
+          uv run --frozen python -m compileall -q studio tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run --frozen python -W error::ResourceWarning -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git diff --check
+      - name: Build and inspect wheel
+        shell: pwsh
+        run: |
+          uv build --wheel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run --frozen python -c "from pathlib import Path; from zipfile import ZipFile; p=next(Path('dist').glob('*.whl')); z=ZipFile(p); required={'studio/education/workspace_ui/'+n for n in ('index.html','studio.css','studio.js')}; assert required <= set(z.namelist()), required-set(z.namelist()); z.close()"
