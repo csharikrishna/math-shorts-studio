@@ -11,6 +11,8 @@ import hashlib
 import json
 import math
 import re
+import shutil
+import tempfile
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -20,6 +22,7 @@ from studio.education.objective_variants import VARIANTS
 from studio.renderers.hyperframes.semantic_timeline import verify_evidence
 
 _SHA = re.compile(r"[0-9a-f]{40}\Z")
+_SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _SAMPLE = re.compile(r"[a-zA-Z0-9_-]{1,100}\Z")
 MAX_JSON = 16 * 1024 * 1024
 MAX_VIDEO = 512 * 1024 * 1024
@@ -55,6 +58,30 @@ def _number(value: Any) -> bool:
         return type(value) in (int,float) and math.isfinite(value)
     except OverflowError:
         return False
+
+
+def _verify_hd_media(z: zipfile.ZipFile, name: str, manifest: dict[str, Any]) -> None:
+    """Probe the actual archived MP4, not self-reported manifest metadata."""
+    from studio.provenance import probe_mp4_streams
+    if z.getinfo(name).file_size > MAX_VIDEO:
+        raise ValueError(f"Artifact too large: {name}")
+    with tempfile.TemporaryDirectory(prefix="studio-release-") as root:
+        path = Path(root) / "sample.mp4"
+        with z.open(name) as source, path.open("wb") as target:
+            shutil.copyfileobj(source, target, length=65536)
+        actual = probe_mp4_streams(path)
+    declared = manifest["stream_info"]
+    width, height = HD_STREAM_DIMS[manifest["format_name"]]
+    if (actual.get("width") != width or actual.get("height") != height
+            or not _number(actual.get("fps")) or abs(actual["fps"] - 60) > .1
+            or not _number(actual.get("v_dur")) or actual["v_dur"] <= 0
+            or not _number(actual.get("a_dur")) or actual["a_dur"] <= 0
+            or abs(actual["v_dur"] - actual["a_dur"]) > .1
+            or actual.get("sample_rate") != 48000 or actual.get("channels") != 2):
+        raise ValueError("Archived MP4 failed live HD/audio stream verification")
+    for key in ("width", "height", "sample_rate", "channels"):
+        if actual[key] != declared.get(key):
+            raise ValueError(f"Archived MP4 contradicts manifest: {key}")
 
 
 def review_scores(reviewers: Any, samples: set[str]) -> tuple[dict[str,float], list[str]]:
@@ -97,6 +124,7 @@ def audit_bundle(path: Path, commit: str) -> dict[str,Any]:
         raise ValueError("Supply a full lowercase Git commit SHA")
     issues: list[str] = []
     samples: set[str] = set()
+    verified_media: dict[str, tuple[int, dict[str, Any]]] = {}
     exact_caps: set[str] = set()
     variants: set[tuple[str,str]] = set()
     formats: set[str] = set()
@@ -131,6 +159,7 @@ def audit_bundle(path: Path, commit: str) -> dict[str,Any]:
                 mp4=f"videos/{sid}.mp4"
                 if _hash(z,mp4,MAX_VIDEO)!=man["final_mp4_sha256"] or z.getinfo(mp4).file_size!=man["file_size_bytes"]:
                     raise ValueError("MP4 identity mismatch")
+                _verify_hd_media(z, mp4, man)
                 for filename,expected in (
                     ("reviewed_lesson.json",cfg["reviewed_lesson_sha256"]),
                     ("REVIEW.json",cfg["qa_evidence_sha256"]),
@@ -186,6 +215,10 @@ def audit_bundle(path: Path, commit: str) -> dict[str,Any]:
                         local_variants.add((cid,variant))
                 if not any(n.startswith(prefix+"frames/") and n.endswith(".png") for n in names):
                     raise ValueError("Decoded sample frames missing")
+                media_hash = man["final_mp4_sha256"]
+                if media_hash in verified_media:
+                    raise ValueError("Duplicate video content cannot count as another acceptance sample")
+                verified_media[media_hash] = (man["file_size_bytes"], sinfo)
                 samples.add(sid)
                 exact_caps.update(local_exact)
                 variants.update(local_variants)
@@ -236,6 +269,7 @@ def audit_bundle(path: Path, commit: str) -> dict[str,Any]:
                 issues.append(f"Require at least {MIN_RENDER_JOBS} genuine MP4 rendering workload jobs")
             else:
                 rids=set()
+                used_media=set()
                 rsuccess=0
                 for job in rjobs:
                     jid=job.get("job_id") if isinstance(job,dict) else None
@@ -245,13 +279,19 @@ def audit_bundle(path: Path, commit: str) -> dict[str,Any]:
                         not isinstance(jid,str) or not jid or jid in rids or job.get("commit")!=commit
                         or type(job.get("success")) is not bool or not _number(job.get("duration_s")) or job["duration_s"]<=0
                         or not _number(job.get("peak_rss_mb")) or job["peak_rss_mb"]<=0
-                        or (job.get("success") and (not isinstance(mp4_h,str) or len(mp4_h)!=64 or not _number(fsize) or fsize<=0))
+                        or (job.get("success") and (not isinstance(mp4_h,str) or not _SHA256.fullmatch(mp4_h)
+                            or type(fsize) is not int or fsize<=0 or mp4_h in used_media
+                            or mp4_h not in verified_media or verified_media[mp4_h] != (fsize, job.get("stream_info"))))
                     ):
                         issues.append("Malformed, duplicate or unbacked rendering workload record"); break
                     rids.add(jid)
+                    if job["success"]:
+                        used_media.add(mp4_h)
                     rsuccess+=job["success"]
                 rrate=rsuccess/len(rjobs)
                 result["render_workload_success_rate"]=rrate
+                result["artifact_backed_render_jobs"]=len(used_media)
+                result["sustained_100_render_target_met"]=len(rjobs)>=100 and len(used_media)>=99 and rrate>=MIN_SUCCESS_RATE
                 if rrate<MIN_SUCCESS_RATE:
                     issues.append(f"Rendering workload success {rrate:.2%} below {MIN_SUCCESS_RATE:.0%}")
             ratings, review_issues=review_scores(release.get("reviewers"),samples)
