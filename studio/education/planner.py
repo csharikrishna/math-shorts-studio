@@ -605,8 +605,9 @@ def _build_hook_and_visual_scenes(
                 bar_labels=[str(i+1) for i in range(len(vals))], panel_slot="left",
                 color_role="primary", label="Data positions", sweep_keyframes=keys)
             obj_r = SceneObject(id="st_info", kind="concept_card", persist=False, panel_slot="right",
-                label="Mean & Median", steps_list=[f"Sorted: {st_r['sorted']}",
-                f"Mean = {st_r['mean']}", f"Median = {st_r['median']}", f"Range = {st_r['range']}"], color_role="secondary")
+                label="Data summaries", steps_list=[f"Sorted: {st_r['sorted']}",
+                f"Median = {st_r['median']}", f"Mean = {st_r['mean']}"] + ([f"Range = {st_r['range']}"] if range_goal else []),
+                step_anchor_marks=["sorted_ready","median_ready","mean_ready"] + (["range_ready"] if range_goal else []), color_role="secondary")
             sort_instruction = ("The data is already sorted; check the ordering." if vals == sorted(vals)
                                 else "Swap out-of-order neighboring values until they are in ascending order.")
             nar1 = (f"Look at the original data in order. <bookmark mark='show_ratio'/> {sort_instruction} "
@@ -653,7 +654,7 @@ def _build_hook_and_visual_scenes(
             if range_goal:
                 s1.events.append(AnimationEvent(op="animate_param",target_id=obj_l.id,anchor_mark="range_start",
                     end_anchor_mark="range_ready",expected_end_param=last+3,param_range=[mean_u,1]))
-            s1.events.append(AnimationEvent(op="reveal",target_id=obj_r.id,anchor_mark="range_ready" if range_goal else "mean_ready"))
+            s1.events.append(AnimationEvent(op="reveal",target_id=obj_r.id,anchor_mark="sorted_ready"))
         if cap_id == "exponents_powers":
             s1.events = [AnimationEvent(op="animate_param",target_id=obj_l.id,param_range=[0,1],anchor_mark="show_ratio",end_anchor_mark="powers_ready",expected_end_param=ex), AnimationEvent(op="reveal",target_id=obj_r.id,anchor_mark="powers_ready")]
         s2 = SceneV3(
@@ -855,7 +856,7 @@ def _build_hook_and_visual_scenes(
         s1 = SceneV3(
             scene_id="s1_hook_visual",
             purpose=f"Area under {ex_s} on [{a_b:g}, {b_b:g}]",
-            narration=f"Consider f(x) = {ex_s} from {a_b:g} to {b_b:g}. <bookmark mark='show_int'/> Divide the interval into four equal slices and use the height at each midpoint. <bookmark mark='four_ready'/> {narration_result} <bookmark mark='refine_int'/> Double the number of slices to eight, using narrower rectangles. <bookmark mark='eight_ready'/> {refined_result} The exact definite integral is {integ['integral_exact_text']}.",
+            narration=f"Consider f(x) = {ex_s} from {a_b:g} to {b_b:g}. <bookmark mark='show_int'/> Divide the interval into four equal slices and use the height at each midpoint. <bookmark mark='four_ready'/> {narration_result} <bookmark mark='refine_int'/> Double the number of slices to eight, using narrower rectangles. <bookmark mark='eight_ready'/> {refined_result} <bookmark mark='exact_ready'/> The exact definite integral is {integ['integral_exact_text']}.",
             composition=comp_split,  # type: ignore[arg-type]
             objects=[
                 SceneObject(id="int_ax", kind="axes", persist=False, x_range=[min(0.0, a_b)-.4, max(0.0, b_b)+.8], y_range=[ymin-margin, ymax+margin], x_label="x", y_label="f(x)", panel_slot="left", color_role="secondary"),
@@ -865,8 +866,8 @@ def _build_hook_and_visual_scenes(
                         SweepKeyframe(param=4, u=.5, rectangles=rectangles[4]),
                         SweepKeyframe(param=8, u=1, rectangles=rectangles[8]),
                     ]),
-                SceneObject(id="int_curve", kind="function_plot", persist=False, expr=ex_py, axes_id="int_ax", color_role="primary", label=f"y = {ex_s}"),
-                SceneObject(id="int_info", kind="concept_card", persist=False, panel_slot="right", label="Riemann Sums -> Integral", steps_list=steps, color_role="highlight"),
+                SceneObject(id="int_curve", kind="function_plot", persist=False, expr=ex_py, axes_id="int_ax", color_role="primary", label=f"y = {ex_s}", area_fill_interval=[a_b,b_b]),
+                SceneObject(id="int_info", kind="concept_card", persist=False, panel_slot="right", label="Riemann Sums -> Integral", steps_list=steps, step_anchor_marks=["four_ready","eight_ready","exact_ready"], color_role="highlight"),
             ],
             events=[
                 AnimationEvent(op="create", target_id="int_ax"),
@@ -876,7 +877,7 @@ def _build_hook_and_visual_scenes(
                     end_anchor_mark="four_ready", expected_end_param=4, param_range=[0,.5]),
                 AnimationEvent(op="animate_param", target_id="int_rects", anchor_mark="refine_int",
                     end_anchor_mark="eight_ready", expected_end_param=8, param_range=[.5,1]),
-                AnimationEvent(op="reveal", target_id="int_info", anchor_mark="eight_ready"),
+                AnimationEvent(op="reveal", target_id="int_info", anchor_mark="four_ready"),
             ],
             claims=[claim],
         )
@@ -993,7 +994,7 @@ def _compact_replay(worked: WorkedExample) -> str | None:
                 f"<bookmark mark='four_ready'/> {label} {r['riemann_n4_text']}. "
                 f"<bookmark mark='refine_int'/> Eight narrower rectangles give "
                 f"<bookmark mark='eight_ready'/> {label} {r['riemann_n8_text']}. "
-                f"The integral is exactly {r['integral_exact_text']}.")
+                f"<bookmark mark='exact_ready'/> The integral is exactly {r['integral_exact_text']}.")
     if worked.capability_id == "coordinate_points":
         r=exact_coordinate_slope(**p)
         nar="<bookmark mark='draw_sl'/> Connect the two plotted points. <bookmark mark='line_ready'/> "
@@ -1024,7 +1025,8 @@ def _visual_worked_demo(hook: SceneV3, demo: SceneV3, scene_id: str, *, worked: 
     if any(event.end_anchor_mark for event in result.events):
         # Prefer a different, deliberately authored explanation with every
         # required bookmark. Otherwise preserve the original timing contract.
-        required = {mark for event in result.events for mark in (event.anchor_mark, event.end_anchor_mark) if mark}
+        required = ({mark for event in result.events for mark in (event.anchor_mark, event.end_anchor_mark) if mark}
+                    | {mark for obj in result.objects for mark in obj.step_anchor_marks})
         candidate = _compact_replay(worked) if compact and worked is not None else None
         candidate = candidate or demo.narration
         mark_pattern = r"<bookmark\s+mark=[\x27\x22](\w+)[\x27\x22]\s*/>"
