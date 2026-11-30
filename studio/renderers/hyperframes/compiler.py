@@ -545,6 +545,15 @@ html, body {{
   justify-content: center;
   text-align: center;
   gap: 6px;
+  isolation: isolate;
+}}
+#caption-band::before {{
+  content: "";
+  position: absolute;
+  inset: 0 -12px -18px;
+  z-index: -1;
+  background: linear-gradient(to bottom, transparent, {lk.ground} 45%);
+  pointer-events: none;
 }}
 #speaker-badge {{
   font-family: {tp.display_font};
