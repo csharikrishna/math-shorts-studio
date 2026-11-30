@@ -1,0 +1,2 @@
+# Preserve exact upstream bytes for the SHA-256 verified offline renderer assets.
+assets/vendor/katex/** -text
