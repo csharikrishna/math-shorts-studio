@@ -20,6 +20,7 @@ from studio.education.planner import (
 )
 from studio.education.profiles import LessonRequest
 from studio.provenance import current_git_commit, current_working_tree_state, sha256_json
+from studio.renderers.hyperframes.semantic_timeline import summarize_semantic_scope
 
 DRAFT_SCHEMA = 1
 MAX_MODULES = 3
@@ -171,6 +172,7 @@ def build_reviewed_draft(req: LessonRequest, *, seed: int = 42,
         "instructional_plan": modules[0]["instructional_plan"],
         "plan": body,
         "plan_sha256": sha256_json(body),
+        "semantic_scope": summarize_semantic_scope(final),
         "preflight": {"issues": report.get("issues", []), "verified": report.get("verified", []),
                       "unsupported": report.get("unsupported", [])},
     }
