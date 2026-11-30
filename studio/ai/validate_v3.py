@@ -159,6 +159,11 @@ def verify_v3_plan_detailed(plan: VideoPlanV3, require_claims: bool = False) -> 
             elif obj.kind == "bar_chart":
                 if not obj.values or any(not np.isfinite(v) for v in obj.values):
                     issues.append(f"{where} obj {obj.id}: bar_chart requires finite non-empty values.")
+                for kf in obj.sweep_keyframes:
+                    if kf.bar_highlight_indices is not None and (len(set(kf.bar_highlight_indices)) != len(kf.bar_highlight_indices) or any(not 0 <= i < len(obj.values) for i in kf.bar_highlight_indices)):
+                        issues.append(f"{where} obj {obj.id}: invalid bar highlights.")
+                    if kf.bar_reference_value is not None and (not math.isfinite(kf.bar_reference_value) or kf.bar_reference_value < 0 or not kf.bar_reference_label):
+                        issues.append(f"{where} obj {obj.id}: invalid bar reference.")
                 if obj.bar_labels and len(obj.bar_labels) != len(obj.values):
                     issues.append(f"{where} obj {obj.id}: bar_labels length must match values.")
                 if obj.log_scale and any(v <= 0 for v in obj.values):
