@@ -7,6 +7,7 @@ import json
 import subprocess
 import time
 import tempfile
+from contextlib import ExitStack
 from typing import Any
 from pathlib import Path
 
@@ -15,7 +16,16 @@ from studio.config import FormatProfile
 from studio.education.workspace_store import atomic_json
 from studio.renderers.hyperframes.semantic_timeline import schedule_frames
 from studio.renderers.hyperframes.browser import close_process, _CDPClient, browser_lease
-from contextlib import ExitStack
+
+
+def _validated_step_length(value: Any, max_run: int, frame: int) -> int:
+    """Reject corrupt browser responses instead of silently duplicating frames."""
+    if (not isinstance(value, dict) or type(value.get("changed")) is not bool
+            or type(value.get("runLen")) is not int
+            or not 1 <= value["runLen"] <= max_run
+            or not isinstance(value.get("issues", []), list)):
+        raise RuntimeError(f"Invalid browser step result at frame {frame}.")
+    return value["runLen"]
 
 
 def capture_frames_to_ffmpeg(
@@ -102,8 +112,7 @@ def capture_frames_to_ffmpeg(
                 },
             )
             val = step.get("result", {}).get("value")
-            if not isinstance(val, dict) or "runLen" not in val or "changed" not in val:
-                raise RuntimeError(f"Invalid browser step result at frame {f_idx}.")
+            run_len = _validated_step_length(val, max_run, f_idx)
             for v in val.get("issues") or []:
                 if v not in seen_issues:
                     seen_issues.add(v)
@@ -123,8 +132,8 @@ def capture_frames_to_ffmpeg(
                 shot = cdp.call("Page.captureScreenshot", {"format": "jpeg", "quality": 92})
                 last_jpeg = base64.b64decode(shot["data"])
                 captured_frames += 1
-            run_len = max(1, min(max_run, int(val.get("runLen", 1) or 1)))
-            assert ff_proc.stdin is not None
+            if ff_proc.stdin is None or last_jpeg is None:
+                raise RuntimeError("Frame pipe or screenshot is unavailable.")
             # Bounded chunks avoid a potentially huge 240-frame allocation,
             # without turning static-frame skipping into one write per frame.
             chunk_size = max(1, min(16, (4 * 1024 * 1024) // max(1, len(last_jpeg))))
