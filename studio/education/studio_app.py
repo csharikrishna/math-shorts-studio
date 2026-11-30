@@ -271,6 +271,14 @@ STUDIO_HTML = """<!doctype html>
   </select>
   <label>Supported Topic</label>
   <textarea id="topic" rows="3" maxlength="600">Adding fractions with different denominators</textarea><p style="font-size:12px;margin-top:5px">One supported objective per line, up to three. Allocate at least 90 seconds each.</p>
+  <label><input id="exact_mode" type="checkbox" /> Use an exact teacher-authored worked example</label>
+  <div id="exact_panel" hidden>
+    <label for="exact_cap">Mathematical capability (selected grade)</label>
+    <select id="exact_cap"></select>
+    <div id="exact_fields"></div>
+    <p id="exact_restriction" style="font-size:12px"></p>
+    <p style="font-size:12px">Edit the example values below. Independent practice is generated separately. Exact mode currently supports one objective in the browser.</p>
+  </div>
   <label>Teaching Style &amp; Difficulty</label>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
     <select id="teaching_style">
@@ -284,6 +292,13 @@ STUDIO_HTML = """<!doctype html>
       <option value="challenge">Challenge</option>
     </select>
   </div>
+  <label for="practice_support">Practice support</label>
+  <select id="practice_support">
+    <option value="auto">Adaptive (grade and difficulty)</option>
+    <option value="standard">Standard: choices then hint</option>
+    <option value="hint_first">Scaffold: hint before choices</option>
+    <option value="retrieval">Independent retrieval (Class 6+)</option>
+  </select>
   <label>Duration, Theme &amp; Seed</label>
   <div style="display:grid;grid-template-columns:1fr 1fr 70px;gap:6px;">
     <select id="duration"><option value="1.5">Quick (90s)</option><option value="3.0">3 minutes</option><option value="4.5">4.5 minutes</option><option value="6.0">6 minutes</option><option value="8.0">8 minutes</option></select>
@@ -321,14 +336,78 @@ for (let g = 1; g <= 12; g++) {
   o.value = String(g); if (g === 5) o.selected = true;
 }
 let activeJobId = null, draft = null, previewVersion = 0, submitting = false;
+let capabilityCatalog = [];
+function syncExactCapabilities() {
+  const grade = Number($("grade").value), old = $("exact_cap").value;
+  const select = $("exact_cap");
+  select.replaceChildren();
+  for (const c of capabilityCatalog) {
+    if (!c.supported_grade_bands.some(b => {
+      const [lo,hi] = b.split("-").map(Number); return grade>=lo && grade<=hi;
+    })) continue;
+    const opt = make("option", c.title, select);
+    opt.value = c.capability_id;
+  }
+  if (Array.from(select.options).some(o=>o.value===old)) select.value=old;
+  renderExactFields();
+}
+function renderExactFields() {
+  const wrap=$("exact_fields"); wrap.replaceChildren();
+  const c=capabilityCatalog.find(c=>c.capability_id===$("exact_cap").value);
+  const contract=c?.worked_input_contract;
+  $("exact_restriction").textContent=contract?.restriction || "";
+  if (!contract) return;
+  for (const f of contract.fields) {
+    const lab=make("label", f.name.replaceAll("_"," "), wrap);
+    const node=make(f.type==="choice"?"select":"input",null,wrap);
+    node.id="exact_"+f.name; lab.htmlFor=node.id;
+    const sample=contract.example[f.name];
+    if(f.type==="choice") {
+      for(const option of f.options) { const o=make("option",option,node);o.value=option; }
+      node.value=sample;
+    } else if(f.type==="int_list") {
+      node.type="text";node.value=sample.join(", ");node.placeholder="5–7 comma-separated integers";
+    } else {
+      node.type="number";node.min=f.min;node.max=f.max;node.step=f.type==="number"?"0.5":"1";node.value=sample;
+    }
+    node.addEventListener("input",invalidate);
+  }
+}
+function exactPayload() {
+  const c=capabilityCatalog.find(c=>c.capability_id===$("exact_cap").value);
+  if(!c) throw new Error("Choose an available capability.");
+  const out={};
+  for(const f of c.worked_input_contract.fields) {
+    const raw=$("exact_"+f.name).value.trim();
+    if(!raw) throw new Error("Enter "+f.name+".");
+    if(f.type==="choice") out[f.name]=raw;
+    else if(f.type==="int_list") {
+      const parts=raw.split(",").map(s=>s.trim());
+      if(parts.some(s=>!/^[-+]?\\d+$/.test(s))) throw new Error("Enter comma-separated integers.");
+      out[f.name]=parts.map(Number);
+    } else {
+      const v=Number(raw);
+      if(!Number.isFinite(v)||(f.type==="int"&&!Number.isInteger(v))) throw new Error("Invalid "+f.name+".");
+      out[f.name]=v;
+    }
+  }
+  return {topics:[c.capability_id],worked_inputs:[out]};
+}
 function status(msg) { $("status-box").style.display = "block"; $("status-box").textContent = msg; }
 function invalidate() { previewVersion++; draft = null; $("render-btn").disabled = true; }
-for (const id of ["grade","board","topic","teaching_style","difficulty","duration","theme","format_name","seed"])
+for (const id of ["grade","board","topic","teaching_style","difficulty","duration","theme","format_name","seed","practice_support","exact_mode","exact_cap"])
   $(id).addEventListener("input", invalidate);
+$("grade").addEventListener("change",syncExactCapabilities);
+$("exact_cap").addEventListener("change",renderExactFields);
+$("exact_mode").addEventListener("change",()=>{
+  $("exact_panel").hidden=!$("exact_mode").checked;
+  $("topic").disabled=$("exact_mode").checked;
+});
 function payloadFromUI() {
   const topics = $("topic").value.split(/\\n/).map(s=>s.trim()).filter(Boolean);
+  const exact=$("exact_mode").checked?exactPayload():{topics};
   return {grade:Number($("grade").value), board:$("board").value, subject:"Mathematics",
-    topic:topics.join("; "), topics, teaching_style:$("teaching_style").value, difficulty:$("difficulty").value,
+    topic:exact.topics.join("; "), ...exact, practice_support:$("practice_support").value, teaching_style:$("teaching_style").value, difficulty:$("difficulty").value,
     duration_minutes:Number($("duration").value), theme:$("theme").value, format_name:$("format_name").value,
     seed:Number($("seed").value || 42)};
 }
@@ -343,6 +422,8 @@ async function request(url, body) {
 async function loadCapabilities() {
   try {
     const data = await request("/api/capabilities");
+    capabilityCatalog=data.capabilities;
+    syncExactCapabilities();
     $("caps-box").replaceChildren();
     for (const c of data.capabilities) {
       const p=make("div", c.title + " (" + c.supported_grade_bands.join(", ") + ")", $("caps-box"));
