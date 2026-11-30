@@ -2,7 +2,7 @@
 
 A local educational video workspace for creating mathematically verified K–12 lessons. Choose a supported topic or enter a worked example, review the lesson, and render a narrated video with captions and practice questions.
 
-V5.0 is in release stabilization. The last evaluated code revision passed 202 tests and generated 14 HD acceptance samples; subsequent maintenance changes require fresh verification. See [acceptance report](docs/V5_0_FINAL_ACCEPTANCE.md).
+V5.0 is in release stabilization. The last evaluated stabilization revision reported 214 passing tests, 14 HD acceptance samples and 98/100 sustained render successes. Subsequent release-closure changes require fresh verification. See [stabilization report](docs/V5_0_FINAL_STABILIZATION_REPORT.md).
 
 ## Install and run
 
@@ -21,9 +21,9 @@ Open the loopback URL printed by the command (normally http://127.0.0.1:8770/). 
 2. Optionally choose exact inputs for the worked example. Values outside the implemented bounds are rejected rather than silently replaced.
 3. Preview the instructional plan, worked solution, independent practice and storyboard.
 4. Render the reviewed draft. Changing settings requires a new preview.
-5. Review the completed video and its QA evidence before publishing.
+5. Review the completed video and its QA evidence before publishing. Completed workspace jobs provide caption downloads and the QA category breakdown. Capture progress shows actual submitted frames and a capture-only estimate, not a guaranteed end-to-end ETA.
 
-The browser supports a single exact-input objective; the reviewed lesson API also supports compound lessons. There are 20 bounded mathematical capabilities, not unrestricted coverage of every K–12 topic. The workspace uses local Kokoro speech without Edge fallback. Optional Gemini direction can fall back to deterministic teaching; mathematical results are not delegated to the model.
+The browser and reviewed lesson API support one to three exact-input objectives; each must fit the selected grade and duration. There are 20 bounded mathematical capabilities, not unrestricted coverage of every K–12 topic. The workspace uses local Kokoro speech without Edge fallback. Optional Gemini direction can fall back to deterministic teaching; mathematical results are not delegated to the model.
 
 | Format | Resolution | FPS |
 |---|---|---:|
