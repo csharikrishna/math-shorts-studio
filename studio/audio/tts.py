@@ -482,8 +482,8 @@ def _synth_kokoro_trimmed(text: str, voice: str, speed: float, out_wav: Path) ->
                         words.append([tok.text, offset + float(tok.start_ts), offset + float(tok.end_ts)])
                 offset += len(audio) / float(KOKORO_SAMPLE_RATE)
                 chunks.append(audio)
-        if not chunks:
-            raise RuntimeError("Kokoro produced no audio")
+        if not chunks or any(a.ndim != 1 or not np.isfinite(a).all() for a in chunks):
+            raise RuntimeError("Kokoro produced missing or invalid audio")
         return chunks, words
     with _KOKORO_LOCK:
         device = _kokoro_device()
@@ -500,6 +500,8 @@ def _synth_kokoro_trimmed(text: str, voice: str, speed: float, out_wav: Path) ->
             _disable_kokoro_cuda()
             chunks, words = synth("cpu")
     pcm_f32 = np.concatenate(chunks)
+    if pcm_f32.size == 0 or float(np.max(np.abs(pcm_f32))) < 1e-4:
+        raise RuntimeError("Kokoro produced silent audio")
     pcm_48k = _resample_mono_to_target_i16(pcm_f32, KOKORO_SAMPLE_RATE, SAMPLE_RATE)
     dur, head_trim = _write_trimmed_mono_wav(pcm_48k, out_wav, sr=SAMPLE_RATE)
     return words, dur, head_trim
@@ -634,15 +636,17 @@ def build_voice_timeline(
         synthesized = asyncio.run(_run_all(engine, active_voice))
 
     # Assemble master 48kHz mono WAV with exact beat offsets
-    cursor = lead_in
+    cursor_samples = int(round(max(0.0, lead_in) * SAMPLE_RATE))
     synced_beats: list[SyncedBeat] = []
-    chunks: list[np.ndarray] = [np.zeros(int(lead_in * SAMPLE_RATE), dtype=np.int16)]
+    chunks: list[np.ndarray] = [np.zeros(cursor_samples, dtype=np.int16)]
 
     for beat, wav_path, speech_dur, boundaries, raw_evidence, repairs in synthesized:
         with wave.open(str(wav_path), "rb") as wf:
             pcm = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16)
+        cursor = cursor_samples / SAMPLE_RATE
+        speech_dur = len(pcm) / SAMPLE_RATE
         chunks.append(pcm)
-        pause_samples = int(max(0.0, beat.pause_after) * SAMPLE_RATE)
+        pause_samples = int(round(max(0.0, beat.pause_after) * SAMPLE_RATE))
         if pause_samples > 0:
             chunks.append(np.zeros(pause_samples, dtype=np.int16))
 
@@ -694,7 +698,7 @@ def build_voice_timeline(
             for name, i in mark_idx.items()
         }
 
-        total_beat_dur = speech_dur + beat.pause_after
+        total_beat_dur = (len(pcm) + pause_samples) / SAMPLE_RATE
         synced_beats.append(
             SyncedBeat(
                 id=beat.id,
@@ -713,7 +717,7 @@ def build_voice_timeline(
                 timing_repairs=repairs,
             )
         )
-        cursor += total_beat_dur
+        cursor_samples += len(pcm) + pause_samples
 
     master_pcm = np.concatenate(chunks)
     master_wav = build_dir / "voiceover_master.wav"
@@ -727,7 +731,7 @@ def build_voice_timeline(
         voice=active_voice,
         rate=rate,
         master_voice_wav=str(master_wav),
-        total_duration=round(cursor, 4),
+        total_duration=cursor_samples / SAMPLE_RATE,
         beats=synced_beats,
     )
     timeline.save(build_dir / "timeline.json")
