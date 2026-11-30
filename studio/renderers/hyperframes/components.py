@@ -135,7 +135,7 @@ def compile_scene_object_element(
 
     if getattr(obj, "sweep_keyframes", None) and (
         obj.model_output in ("winding_curve", "centroid_point", "centroid_vector", "restoring_force", "spectrum_peak", "time_point", "mechanical_body", "body_point", "phase_orbit", "energy_bars", "readout", "trajectory", "loss_curve", "end_point", "sweep", "secant_chord", "secant_point")
-        or obj.kind in ("fraction_bar", "fraction_circle", "counting_group", "number_line", "line", "point", "array_grid", "polygon", "equation_balance", "bar_chart")
+        or obj.kind in ("fraction_bar", "fraction_circle", "counting_group", "number_line", "line", "point", "array_grid", "polygon", "equation_balance", "bar_chart", "rectangle_set")
     ):
         fb_xr = obj.x_range or ([-2.4, 2.4] if obj.kind == "mechanical_body" else default_geom_xr)
         fb_yr = obj.y_range or ([-1.5, 1.5] if obj.kind == "mechanical_body" else default_geom_yr)
@@ -157,6 +157,11 @@ def compile_scene_object_element(
                     "vec_end_px": list(_to_px(kf.vector_end, ax_sw, xr_sw, yr_sw)) if len(kf.vector_end) >= 2 else [],
                     "polyline_px": [list(_to_px(q[:2], ax_sw, xr_sw, yr_sw)) for q in kf.curve_pts] if (kf.curve_pts and obj.model_output in ("winding_curve", "phase_orbit", "trajectory", "loss_curve")) else [],
                     "bar_values": [round(float(v), 5) for v in (getattr(kf, "bar_values", None) or [])],
+                    "rectangles_px": [
+                        [min(p[0], q[0]), min(p[1], q[1]), abs(q[0]-p[0]), abs(q[1]-p[1])]
+                        for p, q in [(_to_px(r[:2], ax_sw, xr_sw, yr_sw),
+                                      _to_px(r[2:], ax_sw, xr_sw, yr_sw)) for r in kf.rectangles]
+                    ] if obj.kind == "rectangle_set" else [],
                     "label": kf.label,
                     "lhs": kf.lhs, "rhs": kf.rhs, "operation": kf.operation,
                 }
