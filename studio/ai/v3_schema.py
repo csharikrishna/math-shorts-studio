@@ -39,6 +39,7 @@ ObjectKind = Literal[
     "counting_group",
     "equation_balance",
     "concept_card",
+    "rectangle_set",
 ]
 
 EventOp = Literal[
@@ -109,6 +110,8 @@ class SweepKeyframe(BaseModel):
     body_pos: list[float] = Field(default_factory=list)
     curve_pts: list[list[float]] = Field(default_factory=list)
     bar_values: list[float] = Field(default_factory=list)
+    # World-space rectangles: [left, bottom, right, top].
+    rectangles: list[list[float]] = Field(default_factory=list)
     label: str = ""
     u: Optional[float] = None
     lhs: str = ""
