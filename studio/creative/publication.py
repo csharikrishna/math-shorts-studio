@@ -73,7 +73,7 @@ class PublicationText(BaseModel):
 
 
 def _plain(value: Any, limit: int) -> str:
-    return " ".join(re.sub(r"<[^>]*>", "", str(value or "")).replace("*", "").split())[:limit].strip()
+    return " ".join(re.sub(r"<[^>]*>", "", str(value or "")).replace("*", "").replace("<", "").replace(">", "").split())[:limit].strip()
 
 
 def _safe_title(value: str) -> str:
@@ -103,9 +103,7 @@ def publication_copy(*, title: str, topic: str, narration: list[str],
         objectives.extend(_plain(x, 160) for x in ip.get("learning_objectives", []))
     hook = hooks[0] if hooks else "Can you explain the result before the final step?"
     if len(hooks) > 1:
-        caption = "Work through " + str(len(hooks)) + " connected lesson objectives, with visual explanations and independent practice. Try each problem before the solution appears."
-        # Modules may deliberately be unrelated; do not invent a connection.
-        caption = caption.replace("connected lesson objectives", "lesson objectives")
+        caption = f"{safe_title}. Work through {len(hooks)} lesson objectives with visual explanations and independent practice. Try each problem before the solution appears."
     elif modules:
         caption = f"{safe_title}. Follow the worked example, then try the independent practice question before the solution appears."
     else:
