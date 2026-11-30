@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import shutil
 import os
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -28,6 +27,74 @@ from studio.renderers.hyperframes.typography import stage_fonts_to_site, stage_k
 
 if TYPE_CHECKING:
     from studio.ai.v3_schema import VideoPlanV3
+
+
+def _permanent_encoder_error(stderr: str) -> bool:
+    """Do not retry known disk/permission/configuration failures."""
+    text = stderr.lower()
+    return any(token in text for token in (
+        "no space left on device", "disk full", "not enough space", "permission denied",
+        "invalid argument", "unrecognized option", "no such file or directory",
+    ))
+
+
+def _encode_with_retry(*, port, prof, audio_timeline, ff_cmd, out_mp4, bdir,
+                       semantic_schedule, semantic_evidence_path, cancel_event,
+                       enc_name, codec_flags, video_only, progress, check_cancelled):
+    """Try once, then restart from frame zero in a clean staging directory.
+
+    Only encoder failures are retried; cancellation, invalid scene state and
+    unrelated I/O errors propagate. Record both attempts before publication.
+    """
+    attempts: list[dict] = []
+    with tempfile.TemporaryDirectory(prefix=".hf_encode_", dir=out_mp4.parent) as staging:
+        stage = Path(staging)
+        partial = stage / "render.mp4"
+        ff_cmd = [*ff_cmd[:-1], str(partial)]
+        for attempt in (1, 2):
+            check_cancelled()
+            partial.unlink(missing_ok=True)
+            semantic_evidence_path.unlink(missing_ok=True)
+            profile = stage / f"profile_{attempt}"
+            profile.mkdir()
+            try:
+                captured_frames, total_frames, layout_issues = capture_frames_to_ffmpeg(
+                    port=port, prof=prof, audio_timeline=audio_timeline,
+                    ff_cmd=ff_cmd, tmp_profile=profile,
+                    cancel_event=cancel_event, semantic_schedule=semantic_schedule,
+                    semantic_evidence_path=semantic_evidence_path,
+                    force_cold=attempt > 1, progress=progress,
+                )
+            except EncoderFailure as exc:
+                attempts.append({"attempt": attempt, "encoder": enc_name,
+                                 "success": False, "returncode": exc.returncode,
+                                 "frame": exc.frame, "stderr_tail": exc.stderr})
+                atomic_json(bdir / "encoder_attempts.json", attempts)
+                check_cancelled()
+                if attempt == 2 or _permanent_encoder_error(exc.stderr):
+                    raise
+                close_warm_browser()
+                if enc_name == "h264_nvenc":
+                    # Replace the exact encoder option block, not input/audio options.
+                    start = ff_cmd.index("-c:v")
+                    ff_cmd[start:start + len(codec_flags)] = (
+                        ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", "-pix_fmt", "yuv420p"]
+                        if video_only else _libx264_flags()
+                    )
+                    enc_name = "libx264"
+                    end_flags = ff_cmd.index("-fps_mode", start)
+                    codec_flags = ff_cmd[start:end_flags]
+                if progress is not None:
+                    progress("retry", 0, 0)
+                continue
+            attempts.append({"attempt": attempt, "encoder": enc_name, "success": True})
+            atomic_json(bdir / "encoder_attempts.json", attempts)
+            check_cancelled()
+            if not partial.is_file() or partial.stat().st_size == 0:
+                raise RuntimeError("Encoder returned no video.")
+            os.replace(partial, out_mp4)
+            return captured_frames, total_frames, layout_issues, enc_name, codec_flags, attempts
+    raise RuntimeError("Encoder attempts exhausted.")
 
 
 class HyperFramesBackend(RenderBackend):
@@ -212,55 +279,15 @@ class HyperFramesBackend(RenderBackend):
             ]
 
         check_cancelled()
-        # Encode in a private sibling directory: failed attempts never replace an existing MP4.
-        attempts: list[dict] = []
         server, port = _start_loopback_server(site_dir)
         try:
-            with tempfile.TemporaryDirectory(prefix=".hf_encode_", dir=out_mp4.parent) as staging:
-                stage = Path(staging)
-                partial = stage / "render.mp4"
-                ff_cmd[-1] = str(partial)
-                for attempt in (1, 2):
-                    check_cancelled()
-                    partial.unlink(missing_ok=True)
-                    semantic_evidence_path.unlink(missing_ok=True)
-                    try:
-                        captured_frames, total_frames, layout_issues = capture_frames_to_ffmpeg(
-                            port=port, prof=prof, audio_timeline=audio_timeline,
-                            ff_cmd=ff_cmd, tmp_profile=stage / f"profile_{attempt}",
-                            cancel_event=cancel_event, semantic_schedule=semantic_schedule,
-                            semantic_evidence_path=semantic_evidence_path,
-                            force_cold=attempt > 1, progress=progress,
-                        )
-                    except EncoderFailure as exc:
-                        attempts.append({"attempt": attempt, "encoder": enc_name,
-                                         "success": False, "returncode": exc.returncode,
-                                         "frame": exc.frame, "stderr_tail": exc.stderr})
-                        atomic_json(bdir / "encoder_attempts.json", attempts)
-                        check_cancelled()
-                        if attempt == 2:
-                            raise
-                        close_warm_browser()
-                        if enc_name == "h264_nvenc":
-                            # Replace the exact encoder option block, not input/audio options.
-                            start = ff_cmd.index("-c:v")
-                            ff_cmd[start:start + len(codec_flags)] = (
-                                ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", "-pix_fmt", "yuv420p"]
-                                if video_only else _libx264_flags()
-                            )
-                            enc_name = "libx264"
-                            end_flags = ff_cmd.index("-fps_mode", start)
-                            codec_flags = ff_cmd[start:end_flags]
-                        if progress is not None:
-                            progress("retry", 0, 0)
-                        continue
-                    attempts.append({"attempt": attempt, "encoder": enc_name, "success": True})
-                    atomic_json(bdir / "encoder_attempts.json", attempts)
-                    check_cancelled()
-                    if not partial.is_file() or partial.stat().st_size == 0:
-                        raise RuntimeError("Encoder returned no video.")
-                    os.replace(partial, out_mp4)
-                    break
+            captured_frames, total_frames, layout_issues, enc_name, codec_flags, attempts = _encode_with_retry(
+                port=port, prof=prof, audio_timeline=audio_timeline, ff_cmd=ff_cmd,
+                out_mp4=out_mp4, bdir=bdir, semantic_schedule=semantic_schedule,
+                semantic_evidence_path=semantic_evidence_path, cancel_event=cancel_event,
+                enc_name=enc_name, codec_flags=codec_flags, video_only=video_only,
+                progress=progress, check_cancelled=check_cancelled,
+            )
         finally:
             server.shutdown()
             server.server_close()
