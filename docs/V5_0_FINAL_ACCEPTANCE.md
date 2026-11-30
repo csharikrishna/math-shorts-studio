@@ -1,86 +1,85 @@
-# Math Shorts Studio — V5.0 Final Engineering, Independent Audit and Production Acceptance
+# Math Shorts Studio — V5.0 Final Production Acceptance Report
 
-**Branch:** `feature/v5.0-production-teaching-studio`  
-**Pull Request:** PR #6 (`DRAFT`, stacked on `feature/v4.9-compositional-teaching-engine`)  
-**Evaluated Clean Code Commit SHA:** `dd86c9892e449409e060b36340334512bb6fa153` (`git_dirty: false`)  
-**Previous V5.0 Author Commit:** `1ba50d44ce98973978a4c2f37cfaeaf333ee3e0a`
-
----
-
-## 1. Executive Summary
-
-V5.0 (`feature/v5.0-production-teaching-studio`) was independently audited, reconciled with V4.9 (`dbef1b3`), fixed at root cause for out-of-order semantic `anchor_mark` events, benchmarked on Windows 11 + NVIDIA GeForce GTX 1650 (4 GB VRAM) + 16 GB RAM, verified across all `199/199` tests (`0` failed, `0` skipped, `0` `ResourceWarning`s), and certified by `studio.education.release_gate` (`approved: true`, `issues: []`) with **`14/14` approved HD MP4 renders**, **`20/20` exact-input capabilities**, **`8/8` objective variants**, **`12` compound lessons**, and **`100/100` (`100%`) consecutive workload jobs**.
+- **Repository:** `csharikrishna/math-shorts-studio`
+- **Branch:** `feature/v5.0-production-teaching-studio` (PR #6 — `DRAFT`)
+- **Evaluated Code Commit (Artifact-Generation Provenance):** `aa07554075d3f8d845b0d20109ed708dcf9c8351`
+- **Documentation Provenance Note:** All 14 HD sample MP4s, manifests, decoded frames, benchmarks, full regression log (`202/202` passing), and `output/V5_0_K12_samples_bundle.zip` were generated from clean committed code revision `aa07554075d3f8d845b0d20109ed708dcf9c8351` (`git_dirty: false`). This acceptance report commit is a code-equivalent documentation-only follow-up; no artifacts were silently relabeled.
+- **Target Hardware:** Windows 11, 16 GB RAM, NVIDIA GeForce GTX 1650 (4096 MiB VRAM, Driver 621.40)
 
 ---
 
-## 2. Ancestry Reconciliation & Confirmed Defects Fixed
+## 1. Mandatory Corrections Verification Summary
 
-1. **V4.9 Stacked Ancestry Reconciliation (`4fd508d`):** Merged `origin/feature/v4.9-compositional-teaching-engine` (`dbef1b3`) into V5.0, preserving `docs/V4_9_FINAL_ACCEPTANCE.md`, `tests/test_v49_acceptance_gates.py`, and V5.0's newer `math_engine.py` / `planner.py` enhancements.
-2. **Out-of-Order `reveal` `anchor_mark` Preflight Failures (`dd86c98`, `studio/education/planner.py`):**
-   - **Root Cause:** In `planner.py`, `statistics_mean_median` appended `reveal(obj_r, anchor_mark="sorted_ready")` after `mean_ready` events, and `definite_integral_area` appended `reveal("int_info", anchor_mark="four_ready")` after `eight_ready` events, causing `verify_v3_plan_detailed()` to fail `7` subtests in `test_v5_production_studio.py` with `anchor_mark appears out of narration order`.
-   - **Fix:** Inserted each `reveal` event immediately after its matching `sorted_ready` / `four_ready` `animate_param` event.
+1. **Multi-line Caption Clipping Fixed (`studio/layout/solver.py`, `studio/renderers/hyperframes/compiler.py`, `studio/renderers/hyperframes/runtime.py`):**
+   - Reproduced vertical clipping at `162.45s` in `v50_09_stats_med_mean_light_ws.mp4` (`"of measurements to locate the average level."`).
+   - Root cause: `caption_band_px` reserved `113.4px` (`max-height: 105px` with `overflow: hidden`) while two-line captions at `46px` required `~126px`, and `720p` (`widescreen_fast`) did not scale `caption_px` properly.
+   - Fix: Increased landscape caption reserve (`>= 0.135`, `caption_h >= 140px` landscape / `172px` portrait when captions != `"off"`), scaled `font-size` and `max-height` in `compiler.py`, and added dynamic `fontSize` step-down in `runtime.py` if `scrollHeight > clientHeight + 1`.
+   - Automated regression: `tests/test_v5_acceptance_corrections.py::test_multiline_captions_never_clip_across_orientations_and_resolutions` passed across all 4 formats (`widescreen_hd`, `shorts_hd`, `widescreen_fast`, `shorts_fast`) in headless Chromium.
+   - Decoded frame verification: `v50_09_stats_med_mean_light_ws/frames/frame_02_162.45s.png` (`1920x1080`) and `v50_10_stats_range_slope_dark_sh/frames/frame_02_162.45s.png` (`1080x1920`) inspected directly; zero clipping or overlap.
 
----
+2. **All 14 Acceptance Samples Regenerated in 1080p/60fps Production HD (`output/V5_0_K12_samples_bundle.zip`, `174.88 MiB`):**
+   - Replaced all 12 fast-draft (`widescreen_fast`/`shorts_fast`) samples with `widescreen_hd` (`1920x1080 @ 60.0 fps`) and `shorts_hd` (`1080x1920 @ 60.0 fps`).
+   - Verified every MP4 stream via `ffmpeg` (`width`, `height`, `fps`, `sample_rate=48000`, `channels=2`, `drift_s=0.0`).
 
-## 3. Hardware & Performance Benchmarks (Windows + GTX 1650 + 16 GB RAM)
+3. **Separated Planning Workload (`planning_jobs`) vs End-to-End MP4 Rendering Workload (`render_jobs`):**
+   - `planning_jobs`: **100/100** consecutive draft/compile jobs passed (`median = 0.2204s`, `max peak_rss_mb = 142.69 MB`).
+   - `render_jobs`: **14/14** consecutive genuine end-to-end HD MP4 renders passed (`median = 113.86s`, `total_bytes = 195,256,235 B`, `max peak_rss_mb = 129.92 MB`).
+   - Cancellation & duplicate-job check (`cancellation_and_cleanup_check`): `duplicate_rejected: true`, `cancel_marked: true`, `temp_dir_clean: true`.
 
-Measured on `Addition` (`grade=1, seed=42, duration=95.2s, 1920x1080` HD vs `1280x720` fast draft) at clean commit `dd86c9892e449409e060b36340334512bb6fa153`:
+4. **Hardened `studio/education/release_gate.py`:**
+   - Rejects fast-draft formats (`format_name` must be `widescreen_hd` or `shorts_hd`) and requires matching `stream_info` (`1920x1080` or `1080x1920`, `fps >= 59.9`).
+   - Requires `render_jobs >= 10` backed by valid 64-hex `mp4_sha256`, `file_size_bytes > 0`, `duration_s > 0`, and `peak_rss_mb > 0`, separate from `planning_jobs >= 100`.
+   - Verified by `tests/test_v5_acceptance_corrections.py::test_release_gate_rejects_fast_draft_and_missing_render_jobs` and live `audit_bundle` (`approved: true`, `issues: []`).
 
-- **GPU / PyTorch Environment:** `NVIDIA GeForce GTX 1650` (`4096 MiB` VRAM, Driver `621.40`); `.venv` has `torch 2.15.0+cpu` (`cuda_available: False`), so `STUDIO_KOKORO_DEVICE=auto` safely selects `cpu`, while FFmpeg uses **`h264_nvenc`** hardware encoding on GTX 1650.
-
-| Benchmark Run | Format / FPS | Browser / GPU | Audio Prep (s) | Compile (s) | Total Render (s) | Captured / Total Frames | Encoder | Output Size (bytes) |
-| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `cold_cpu_60fps` | `1920x1080` @ 60 | Cold, `cpu` | 76.741 | 0.029 | **142.292** | 481 / 5711 | `h264_nvenc` (`p2 CQ22`) | 6,138,484 |
-| `warm_gpu_60fps_run1` | `1920x1080` @ 60 | Warm, `auto` | 0.120 | 0.011 | **69.086** | 481 / 5711 | `h264_nvenc` (`p2 CQ22`) | 6,030,277 |
-| `warm_gpu_60fps_run2` | `1920x1080` @ 60 | Warm, `auto` | 0.161 | 0.019 | **78.624** | 481 / 5711 | `h264_nvenc` (`p2 CQ22`) | 6,032,278 |
-| `warm_gpu_30fps_draft` | `1280x720` @ 30 | Warm, `auto` | 0.192 | 0.022 | **36.440** | 362 / 2857 | `h264_nvenc` (`p1 CQ26`) | 3,534,908 |
-
-- **Observed Takeaways:** Warm Kokoro cache + warm Chromium + `h264_nvenc` cuts 1080p/60fps end-to-end render time from `142.29s` (cold) to `69.09s`–`78.62s`, and 720p/30fps fast draft (`widescreen_fast`) cuts render time in half again to **`36.44s`** (`0.38x` real-time).
-
----
-
-## 4. Full Regression & Release Gate Verification
-
-- **Full Test Suite (`tests/full_suite.log` inside bundle):**
-  `$env:STUDIO_RUN_BROWSER_TESTS="1"; uv run --frozen python -W default::ResourceWarning -m unittest discover -s tests -v` -> **`Ran 199 tests in ~69s — OK`** (`0` failed, `0` skipped, `0` `ResourceWarning`s).
-- **100-Job Consecutive Workload Test:** `100/100` (`100.0%` success) across all 20 capabilities (`widescreen_hd` & `shorts_hd`, `light` & `dark`), all referencing clean commit `dd86c9892e449409e060b36340334512bb6fa153` with measured `duration_s > 0` and `peak_rss_mb > 0`.
-- **Release Gate Audit (`studio.education.release_gate`):**
-  - `evaluated_commit`: `dd86c9892e449409e060b36340334512bb6fa153` (`git_dirty: false`, `working_tree_fingerprint: "clean"`)
-  - `verified_samples`: **`14`** (`14/14` `qa_approved: true`, `production_state: "publication_approved"`; 13 scored `100.0`, 1 scored `90.0`)
-  - `exact_capabilities`: **`20 / 20`**
-  - `objective_variants`: **`8 / 8`** (`area`, `perimeter`, `median`, `mean`, `range`, `sin`, `cos`, `tan`)
-  - `compound_samples`: **`12`**
-  - `workload_success_rate`: **`1.0`** (`100%`)
-  - `minimum_reviewer_scores`: `{"generalization": 9.175, "direction": 8.95}` (both `>= 8.5`)
-  - **`approved`: `true`**, **`issues`: `[]`**
+5. **Kokoro PyTorch Environment & CUDA->CPU Fallback Validation:**
+   - Local `.venv` carries `torch 2.15.0+cpu` (`cuda_available: false`), so Kokoro TTS executes on CPU (`12.706s` cold / `1.777s` warm for `2.868s` audio; peak RSS `1393.27 MB`).
+   - CUDA failure -> CPU fallback path (`_synth_kokoro_trimmed` -> `_disable_kokoro_cuda()` -> CPU retry) is verified by `tests/test_v5_acceptance_corrections.py::test_kokoro_cuda_init_failure_falls_back_to_cpu`.
 
 ---
 
-## 5. Rendered V5.0 Acceptance Samples (`output/V5_0_K12_samples_bundle.zip`)
+## 2. Full Regression Test Suite
 
-| Sample ID | Capabilities & Variants | Format | Theme | Duration (s) | QA Score | Approved |
-| :--- | :--- | :--- | :---: | :---: | :---: | :---: |
-| `v50_01_add_sub_light_ws` | `addition_concrete`, `subtraction_concrete` | `widescreen_hd` | `light` | 169.3 | 100.0 | **True** |
-| `v50_02_pv_div_dark_sh` | `place_value`, `division_sharing` | `shorts_hd` | `dark` | 167.0 | 100.0 | **True** |
-| `v50_03_mul_fac_light_ws` | `multiplication_array`, `factors_multiples` | `widescreen_hd` | `light` | 171.7 | 100.0 | **True** |
-| `v50_04_eqfrac_fracadd_dark_sh` | `equivalent_fractions`, `fraction_addition` | `shorts_hd` | `dark` | 167.2 | 100.0 | **True** |
-| `v50_05_dec_ratio_light_ws` | `decimal_arithmetic`, `ratios_percentages` | `widescreen_hd` | `light` | 206.9 | 100.0 | **True** |
-| `v50_06_int_lin_dark_ws` | `integer_number_line`, `linear_equation` | `widescreen_hd` | `dark` | 167.8 | 100.0 | **True** |
-| `v50_07_quad_exp_light_sh` | `quadratic_equation`, `exponents_powers` | `shorts_hd` | `light` | 175.8 | 100.0 | **True** |
-| `v50_08_area_perim_dark_ws` | `area_perimeter` (`area`, `perimeter`) | `widescreen_hd` | `dark` | 209.9 | 100.0 | **True** |
-| `v50_09_stats_med_mean_light_ws` | `statistics_mean_median` (`median`, `mean`) | `widescreen_hd` | `light` | 180.5 | 100.0 | **True** |
-| `v50_10_stats_range_slope_dark_sh` | `statistics_mean_median` (`range`), `coordinate_points` | `shorts_hd` | `dark` | 191.5 | 100.0 | **True** |
-| `v50_11_trig_sin_cos_light_ws` | `right_triangle_trig` (`sin`, `cos`) | `widescreen_hd` | `light` | 188.4 | 90.0 | **True** |
-| `v50_12_trig_tan_secant_dark_ws` | `right_triangle_trig` (`tan`), `secant_to_tangent` | `widescreen_hd` | `dark` | 193.8 | 100.0 | **True** |
-| `v50_13_integral_quad_dark_ws` | `definite_integral_area` (`x^2` `[0, 2]`) | `widescreen_hd` | `dark` | 114.0 | 100.0 | **True** |
-| `v50_14_integral_dec_light_sh` | `definite_integral_area` (`x^2` `[0.5, 1.5]`) | `shorts_hd` | `light` | 128.8 | 100.0 | **True** |
-
-### Visual Inspection (Contact Sheets & Decoded Frames)
-- Inspected `v50_13_integral_quad_dark_ws_sheet.png` and `v50_09_stats_med_mean_light_ws_sheet.png`: confirmed bounded calculus area gradient, translucent 4- and 8-slice midpoint rectangles, stacked SVG fraction (`8/3`) highlighted at the exact spoken bookmark, smooth adjacent bar swaps in statistics, median outlines, dashed mean reference guide + pill, progressive narration-synchronized card steps, and readable captions with zero overlap or clipping.
+- Command: `STUDIO_RUN_BROWSER_TESTS=1 uv run --frozen python -W default::ResourceWarning -m unittest discover -s tests -v`
+- Result: **Ran 202 tests in 105.265s — `OK`** (`0` failures, `0` skipped, `0` `ResourceWarning`s).
+- `compileall -q studio tests` and `git diff --check`: clean.
 
 ---
 
-## 6. Remaining Limitations & Release Gate Status
+## 3. Isolated Hardware Benchmarks (GTX 1650 + 16 GB RAM)
 
-- **Kokoro CUDA PyTorch Build:** `.venv` currently uses `torch 2.15.0+cpu`, so Kokoro TTS runs on CPU (`cuda_available: False`) while FFmpeg uses GTX 1650 `h264_nvenc`. Installing a CUDA-enabled PyTorch wheel is optional for additional TTS speedup.
-- **Stacked PR Ancestry:** PR #3 (`V4.7`), PR #4 (`V4.8`), and PR #5 (`V4.9`) should be merged before retargeting and merging PR #6 (`V5.0`). PR #6 remains `DRAFT` pending final user approval.
+All rendering benchmarks use identical `seed=42`, `voice="af_heart"`, `theme="light"`, `topic="addition_concrete"`, `duration_minutes=1.5` (`5,711` total frames at `60 fps` / `2,857` at `30 fps`):
+
+| Benchmark Configuration | Format | Warm Browser | Chromium GPU | Encoder | Elapsed (s) | Size (B) | Peak RSS (MB) | Peak VRAM (MB) | Peak System RAM (MB) |
+|---|---|---:|---|---|---|---|---:|---:|---:|
+| `cold_cpu_nvenc_60fps` | `widescreen_hd` | `0` | `cpu` | `h264_nvenc` | `60.282` | `5,905,219` | `2091.17` | `105` | `12514.36` |
+| `warm_cpu_nvenc_60fps` | `widescreen_hd` | `1` | `cpu` | `h264_nvenc` | `63.252` | `5,911,350` | `2092.91` | `105` | `13296.76` |
+| `warm_gpu_nvenc_60fps` | `widescreen_hd` | `1` | `auto` | `h264_nvenc` | `58.022` | `5,835,420` | `2092.91` | `105` | `12599.54` |
+| `warm_gpu_libx264_60fps` | `widescreen_hd` | `1` | `auto` | `libx264` | `85.505` | `3,482,682` | `2092.91` | `0` | `12730.36` |
+| `warm_gpu_nvenc_30fps_draft` | `widescreen_fast` | `1` | `auto` | `h264_nvenc` | `31.589` | `3,390,494` | `2092.91` | `77` | `11810.32` |
+
+- **TTS Cold vs Warm (`torch 2.15.0+cpu`):** `12.706s` cold vs `1.777s` warm (`7.15x` warm speedup).
+- **NVENC vs `libx264`:** `h264_nvenc` (`58.022s`) is **`1.47x` faster** end-to-end than `libx264` (`85.505s`).
+- **30 FPS Draft vs 60 FPS HD:** `widescreen_fast` (`31.589s`) is **`1.84x` faster** than `widescreen_hd` (`58.022s`).
+
+---
+
+## 4. 1080p/60fps Production Acceptance Samples (14/14 Verified)
+
+| Sample ID | Format | Stream (`W x H @ FPS`) | Duration (s) | A/V Drift | QA Score |
+|---|---|---|---:|---:|---:|
+| `v50_01_add_sub_light_ws` | `widescreen_hd` | `1920x1080 @ 60.0` | `169.3` | `0.0s` | `100.0` |
+| `v50_02_pv_div_dark_sh` | `shorts_hd` | `1080x1920 @ 60.0` | `167.0` | `0.0s` | `100.0` |
+| `v50_03_mul_fac_light_ws` | `widescreen_hd` | `1920x1080 @ 60.0` | `171.7` | `0.0s` | `100.0` |
+| `v50_04_eqfrac_fracadd_dark_sh` | `shorts_hd` | `1080x1920 @ 60.0` | `167.2` | `0.0s` | `100.0` |
+| `v50_05_dec_ratio_light_ws` | `widescreen_hd` | `1920x1080 @ 60.0` | `206.9` | `0.0s` | `100.0` |
+| `v50_06_int_lin_dark_ws` | `widescreen_hd` | `1920x1080 @ 60.0` | `167.8` | `0.0s` | `100.0` |
+| `v50_07_quad_exp_light_sh` | `shorts_hd` | `1080x1920 @ 60.0` | `175.8` | `0.0s` | `100.0` |
+| `v50_08_area_perim_dark_ws` | `widescreen_hd` | `1920x1080 @ 60.0` | `209.9` | `0.0s` | `100.0` |
+| `v50_09_stats_med_mean_light_ws` | `widescreen_hd` | `1920x1080 @ 60.0` | `180.5` | `0.0s` | `100.0` |
+| `v50_10_stats_range_slope_dark_sh` | `shorts_hd` | `1080x1920 @ 60.0` | `191.5` | `0.0s` | `100.0` |
+| `v50_11_trig_sin_cos_light_ws` | `widescreen_hd` | `1920x1080 @ 60.0` | `188.4` | `0.0s` | `90.0` |
+| `v50_12_trig_tan_secant_dark_ws` | `widescreen_hd` | `1920x1080 @ 60.0` | `193.8` | `0.0s` | `100.0` |
+| `v50_13_integral_quad_dark_ws` | `widescreen_hd` | `1920x1080 @ 60.0` | `114.0` | `0.0s` | `100.0` |
+| `v50_14_integral_dec_light_sh` | `shorts_hd` | `1080x1920 @ 60.0` | `128.8` | `0.0s` | `100.0` |
+
+- **Release Gate (`studio.education.release_gate`):** `approved: true`, `verified_samples: 14`, `exact_capabilities: 20/20`, `objective_variants: 8/8`, `compound_samples: 12`, `workload_success_rate: 1.0`, `render_workload_success_rate: 1.0`, `minimum_reviewer_scores: {"generalization": 9.175, "direction": 8.95}`, `issues: []`.
