@@ -14,6 +14,7 @@ from studio.ai.validate_v3 import verify_v3_plan_detailed
 from studio.config import FORMATS, THEMES
 from studio.education.capabilities import resolve_topic_capability
 from studio.education.director import module_bridge
+from studio.education.worked_inputs import validate_worked_inputs
 from studio.education.planner import (
     UnsupportedTopicError, _namespace_example_scene, generate_k12_lesson_plan,
 )
@@ -104,6 +105,9 @@ def compose_modules(plans: list[VideoPlanV3], req: LessonRequest, *, bridges: li
         title=f"Class {req.grade}: " + " / ".join(p.topic for p in plans),
         audience=f"Class {req.grade}",
         strategy="k12_capability_lesson",
+        format=req.format_name,
+        theme=plans[0].theme,
+        tone=plans[0].tone,
         instructional_provenance=[entry for p in plans for entry in p.instructional_provenance],
         target_duration_s=req.duration_minutes * 60,
         scenes=scenes,
@@ -111,14 +115,24 @@ def compose_modules(plans: list[VideoPlanV3], req: LessonRequest, *, bridges: li
 
 
 def build_reviewed_draft(req: LessonRequest, *, seed: int = 42,
-                         topics: list[str] | None = None, provider: Any = None) -> dict[str, Any]:
+                         topics: list[str] | None = None, provider: Any = None,
+                         worked_inputs: list[dict[str, Any] | None] | None = None) -> dict[str, Any]:
     clean = check_request(req, topics if topics is not None else [req.topic], seed)
+    # Validate ALL authored examples before invoking any provider.
+    if worked_inputs is None:
+        inputs = [None] * len(clean)
+    elif not isinstance(worked_inputs, list) or len(worked_inputs) != len(clean):
+        raise ValueError("Worked inputs must contain one object or null per objective.")
+    else:
+        inputs = [validate_worked_inputs(resolve_topic_capability(topic, req.grade).capability.capability_id, raw)
+                  if raw is not None else None for topic, raw in zip(clean, worked_inputs)]
     modules, plans = [], []
     for i, topic in enumerate(clean):
         child = req.model_copy(update={"topic": topic, "duration_minutes": req.duration_minutes / len(clean)})
         worked_seed, practice_seed = seed + i * 1009, seed + i * 1009 + 10
         spec, plan, inst = generate_k12_lesson_plan(child, provider=provider,
-                                                    worked_seed=worked_seed, practice_seed=practice_seed)
+                                                    worked_seed=worked_seed, practice_seed=practice_seed,
+                                                    worked_inputs=inputs[i])
         if not inst.topic_verified or not inst.worked_example.verified or not inst.practice_question.verified:
             raise ValueError(f"Objective {topic!r} did not produce verified examples.")
         if inst.worked_example.problem == inst.practice_question.question:
@@ -126,6 +140,7 @@ def build_reviewed_draft(req: LessonRequest, *, seed: int = 42,
         plans.append(plan)
         modules.append({
             "topic": topic,
+            "worked_inputs": inputs[i],
             "worked_seed": worked_seed,
             "practice_seed": practice_seed,
             "spec": spec.model_dump(mode="json"),
@@ -148,6 +163,7 @@ def build_reviewed_draft(req: LessonRequest, *, seed: int = 42,
         "source_tree": current_working_tree_state()[1],
         "request": req.model_dump(mode="json"),
         "topics": clean,
+        "worked_inputs": inputs,
         "seed": seed,
         "modules": modules,
         # Keep the original preview response fields for single-objective clients.
@@ -174,6 +190,8 @@ def read_render_draft(payload: dict[str, Any]) -> tuple[LessonRequest, VideoPlan
     expected_ids = [sid for mod in payload["modules"] for sid in mod["scene_ids"]]
     if [s.scene_id for s in plan.scenes] != expected_ids:
         raise ValueError("Module coverage differs from the frozen scene sequence.")
+    if plan.format != req.format_name:
+        raise ValueError("Draft format differs from its reviewed request.")
     if abs(plan.target_duration_s - req.duration_minutes * 60) > 1e-6:
         raise ValueError("Draft duration differs from its reviewed request.")
     return req, plan
