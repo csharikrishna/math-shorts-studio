@@ -87,7 +87,7 @@ def choose_directive(*, req: Any, cap: Any, plan: Any, provider: Any = None, wor
         prompt = (
             "Choose an instructional directive for this verified mathematics lesson. "
             "Do not generate math, narration, equations, answers, or new scenes. "
-            "Return only the typed opening, sequence, and practice choices. "
+            "Return only the typed opening, sequence, practice, and support choices. "
             "Respect the teacher's requested style and grade. The compiler applies the directive. "
             + json.dumps({"grade": req.grade, "duration_minutes": req.duration_minutes,
                           "requested_style": req.teaching_style, "topic": req.topic,
