@@ -152,6 +152,7 @@ def list_output_library() -> list[dict[str, Any]]:
             "theme": man.get("look_name", "light"),
             "media_url": f"/api/media/{jid}" if jid else None,
             "review_url": f"/api/artifacts/{jid}/review" if jid else None,
+            "publication_url": f"/api/artifacts/{jid}/publication" if jid and (mp4.parent / "PUBLICATION.json").is_file() else None,
             "caption_urls": {ext: f"/api/artifacts/{jid}/{ext}" for ext in ("srt", "vtt")
                              if jid and mp4.with_name(mp4.stem.rsplit("_", 2)[0] + "." + ext).is_file()},
         })
@@ -198,6 +199,7 @@ def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> N
                 labels = {
                     "audio": "Preparing narration and assets",
                     "compile": "Compiling timed lesson",
+                    "mix": "Mixing and mastering synchronized audio",
                     "capture": "Capturing and encoding frames",
                     "finalize": "Finalizing video and audio",
                     "retry": "Encoder interrupted; retrying once",
@@ -238,13 +240,16 @@ def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> N
                       "caption_ir.json": man.get("caption_ir_sha256"), "REVIEW.md": man.get("qa_report_sha256"),
                       "semantic_schedule.json": man.get("renderer_config", {}).get("semantic_schedule_sha256"),
                       "semantic_evidence.json": man.get("renderer_config", {}).get("semantic_evidence_sha256")}
+            if payload.get("publication"):
+                checks["PUBLICATION.json"] = man.get("renderer_config", {}).get("publication_sha256")
             for name, expected in checks.items():
                 src = bdir / name
                 if not expected or not src.is_file() or sha256_file(src) != expected:
                     raise ValueError(f"Production evidence failed integrity verification: {name}")
             # Export immutable lesson material and QA alongside the video, without exposing arbitrary paths.
             for name in ("reviewed_lesson.json", "plan.json", "instructional_plan.json",
-                         "caption_ir.json", "REVIEW.md", "REVIEW.json", "semantic_schedule.json", "semantic_evidence.json"):
+                         "caption_ir.json", "REVIEW.md", "REVIEW.json", "semantic_schedule.json", "semantic_evidence.json",
+                         *(("PUBLICATION.json",) if payload.get("publication") else ())):
                 src = bdir / name
                 if not src.is_file():
                     raise ValueError(f"Required production artifact missing: {name}")
@@ -342,6 +347,8 @@ def _artifact_path(job_id: str, kind: str) -> Path:
     video = _media_path(job_id)
     if kind == "review":
         candidate = video.parent / "REVIEW.json"
+    elif kind == "publication":
+        candidate = video.parent / "PUBLICATION.json"
     elif kind in ("srt", "vtt"):
         candidate = video.with_name(video.stem.rsplit("_", 2)[0] + "." + kind)
     else:
@@ -349,10 +356,11 @@ def _artifact_path(job_id: str, kind: str) -> Path:
     if (not candidate.resolve().is_relative_to(video.parent.resolve())
             or not candidate.is_file() or candidate.stat().st_size > 8 * 1024 * 1024):
         raise FileNotFoundError("Completed artifact not found.")
-    if kind == "review":
+    if kind in ("review", "publication"):
         manifest = json.loads(video.with_suffix(".manifest.json").read_text(encoding="utf-8"))
-        if sha256_file(candidate) != manifest.get("renderer_config", {}).get("qa_evidence_sha256"):
-            raise ValueError("QA evidence does not match manifest.")
+        hash_key = "qa_evidence_sha256" if kind == "review" else "publication_sha256"
+        if sha256_file(candidate) != manifest.get("renderer_config", {}).get(hash_key):
+            raise ValueError("Artifact does not match manifest.")
     return candidate
 
 
@@ -458,8 +466,8 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
                 self._send_json({"error": "Completed artifact not available"}, 404)
                 return
             self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8" if kind == "review" else "text/plain; charset=utf-8")
-            if kind != "review":
+            self.send_header("Content-Type", "application/json; charset=utf-8" if kind in ("review", "publication") else "text/plain; charset=utf-8")
+            if kind in ("srt", "vtt"):
                 self.send_header("Content-Disposition", f'attachment; filename="captions.{kind}"')
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("X-Content-Type-Options", "nosniff")
@@ -488,7 +496,7 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
                 self._send_json(job or {"error":"Job not found"}, status=200 if job else 404); return
             if path.startswith("/api/media/"):
                 self._send_video(path.rsplit("/",1)[-1]); return
-            match = re.fullmatch(r"/api/artifacts/([0-9a-f]{32})/(review|srt|vtt)", path)
+            match = re.fullmatch(r"/api/artifacts/([0-9a-f]{32})/(review|publication|srt|vtt)", path)
             if match:
                 self._send_artifact(*match.groups()); return
             if path in _UI_ASSETS:
