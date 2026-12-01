@@ -150,81 +150,83 @@ class TestWorkspaceResponsiveBrowser(unittest.TestCase):
         import base64
         import time
 
-        out_dir = Path("output/v50_stabilization")
-        out_dir.mkdir(parents=True, exist_ok=True)
         srv, url = app.create_studio_server(port=0, use_llm=False)
         try:
-            for label, w, h in (("desktop", 1440, 900), ("tablet", 960, 800), ("mobile", 390, 844)):
-                with self.subTest(viewport=label), tempfile.TemporaryDirectory() as td:
-                    proc, ws_url = _launch_chrome_cdp(url, w, h, Path(td) / "prof")
-                    cdp = None
-                    try:
-                        cdp = _CDPClient(ws_url)
-                        cdp.call("Runtime.enable")
-                        cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": label == "mobile"})
-                        cdp.call("Page.navigate", {"url": url})
-                        for _ in range(100):
-                            r = cdp.call("Runtime.evaluate", {"expression": "Boolean(document.getElementById('preview-btn') && document.querySelectorAll('#caps-box .capability').length >= 20)", "returnByValue": True})
-                            if r.get("result", {}).get("value"):
-                                break
-                            time.sleep(0.05)
-
-                        # Trigger preview click and wait for draft to render
-                        cdp.call("Runtime.evaluate", {"expression": "document.getElementById('preview-btn').click()"})
-                        for _ in range(120):
-                            r = cdp.call("Runtime.evaluate", {"expression": "document.getElementById('render-btn').disabled === false", "returnByValue": True})
-                            if r.get("result", {}).get("value"):
-                                break
-                            time.sleep(0.05)
-
-                        metrics = cdp.call("Runtime.evaluate", {
-                            "expression": """(() => ({
-                                innerW: window.innerWidth,
-                                scrollW: document.documentElement.scrollWidth,
-                                renderDisabled: document.getElementById('render-btn').disabled,
-                                hasDraft: document.getElementById('workspace').textContent.includes('Reviewed lesson draft'),
-                                capCount: document.querySelectorAll('#caps-box .capability').length
-                            }))()""",
-                            "returnByValue": True,
-                        })["result"]["value"]
-                        self.assertFalse(metrics["renderDisabled"], f"{label}: preview failed: {metrics}")
-                        self.assertTrue(metrics["hasDraft"], f"{label}: draft missing: {metrics}")
-                        self.assertLessEqual(metrics["scrollW"], metrics["innerW"] + 1, f"{label}: horizontal overflow: {metrics}")
-                        self.assertGreaterEqual(metrics["capCount"], 20)
-
-                        if label == "desktop":
-                            # Existing compound API must be reachable from the real UI,
-                            # with separate teacher inputs and no silent substitutions.
-                            cdp.call("Runtime.evaluate", {"expression": """(() => {
-                                const set=(id,v)=>{const el=document.getElementById(id);el.value=v;el.dispatchEvent(new Event('input'));el.dispatchEvent(new Event('change'));};
-                                set('grade','2');
-                                document.getElementById('exact_mode').click();
-                                set('exact_count','2');
-                                set('exact_cap','addition_concrete');
-                                set('exact_cap_1','subtraction_concrete');
-                                set('exact_a','5');set('exact_b','6');
-                                set('exact_total_1','13');set('exact_take_away_1','4');
-                                set('duration','3.0');
-                                document.getElementById('preview-btn').click();
-                            })()"""})
-                            for _ in range(150):
-                                result = cdp.call("Runtime.evaluate", {"expression": "document.getElementById('render-btn').disabled === false", "returnByValue": True})
-                                if result.get("result", {}).get("value"):
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root_td:
+                out_dir = Path(root_td)
+                for label, w, h in (("desktop", 1440, 900), ("tablet", 960, 800), ("mobile", 390, 844)):
+                    with self.subTest(viewport=label), tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                        proc, ws_url = _launch_chrome_cdp(url, w, h, Path(td) / "prof")
+                        cdp = None
+                        try:
+                            cdp = _CDPClient(ws_url)
+                            cdp.call("Runtime.enable")
+                            cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": label == "mobile"})
+                            cdp.call("Page.navigate", {"url": url})
+                            for _ in range(100):
+                                r = cdp.call("Runtime.evaluate", {"expression": "Boolean(document.getElementById('preview-btn') && document.querySelectorAll('#caps-box .capability').length >= 20)", "returnByValue": True})
+                                if r.get("result", {}).get("value"):
                                     break
                                 time.sleep(0.05)
-                            compound = cdp.call("Runtime.evaluate", {
-                                "expression": """({enabled: !document.getElementById('render-btn').disabled,
-                                    inputs: typeof draft !== 'undefined' && draft ? draft.modules.map(m=>m.worked_inputs) : null})""",
+
+                            # Trigger preview click and wait for draft to render
+                            cdp.call("Runtime.evaluate", {"expression": "document.getElementById('preview-btn').click()"})
+                            for _ in range(120):
+                                r = cdp.call("Runtime.evaluate", {"expression": "document.getElementById('render-btn').disabled === false", "returnByValue": True})
+                                if r.get("result", {}).get("value"):
+                                    break
+                                time.sleep(0.05)
+
+                            metrics = cdp.call("Runtime.evaluate", {
+                                "expression": """(() => ({
+                                    innerW: window.innerWidth,
+                                    scrollW: document.documentElement.scrollWidth,
+                                    renderDisabled: document.getElementById('render-btn').disabled,
+                                    hasDraft: document.getElementById('workspace').textContent.includes('Reviewed lesson draft'),
+                                    capCount: document.querySelectorAll('#caps-box .capability').length
+                                }))()""",
                                 "returnByValue": True,
                             })["result"]["value"]
-                            self.assertTrue(compound["enabled"], compound)
-                            self.assertEqual(compound["inputs"], [{"a":5,"b":6},{"total":13,"take_away":4}])
-                        shot = cdp.call("Page.captureScreenshot", {"format": "png"})
-                        (out_dir / f"ui_{label}.png").write_bytes(base64.b64decode(shot["data"]))
-                    finally:
-                        if cdp is not None:
-                            cdp.close()
-                        close_process(proc)
+                            self.assertFalse(metrics["renderDisabled"], f"{label}: preview failed: {metrics}")
+                            self.assertTrue(metrics["hasDraft"], f"{label}: draft missing: {metrics}")
+                            self.assertLessEqual(metrics["scrollW"], metrics["innerW"] + 1, f"{label}: horizontal overflow: {metrics}")
+                            self.assertGreaterEqual(metrics["capCount"], 20)
+
+                            if label == "desktop":
+                                # Existing compound API must be reachable from the real UI,
+                                # with separate teacher inputs and no silent substitutions.
+                                cdp.call("Runtime.evaluate", {"expression": """(() => {
+                                    const set=(id,v)=>{const el=document.getElementById(id);el.value=v;el.dispatchEvent(new Event('input'));el.dispatchEvent(new Event('change'));};
+                                    set('grade','2');
+                                    document.getElementById('exact_mode').click();
+                                    set('exact_count','2');
+                                    set('exact_cap','addition_concrete');
+                                    set('exact_cap_1','subtraction_concrete');
+                                    set('exact_a','5');set('exact_b','6');
+                                    set('exact_total_1','13');set('exact_take_away_1','4');
+                                    set('duration','3.0');
+                                    document.getElementById('preview-btn').click();
+                                })()"""})
+                                for _ in range(150):
+                                    result = cdp.call("Runtime.evaluate", {"expression": "document.getElementById('render-btn').disabled === false", "returnByValue": True})
+                                    if result.get("result", {}).get("value"):
+                                        break
+                                    time.sleep(0.05)
+                                compound = cdp.call("Runtime.evaluate", {
+                                    "expression": """({enabled: !document.getElementById('render-btn').disabled,
+                                        inputs: typeof draft !== 'undefined' && draft ? draft.modules.map(m=>m.worked_inputs) : null})""",
+                                    "returnByValue": True,
+                                })["result"]["value"]
+                                self.assertTrue(compound["enabled"], compound)
+                                self.assertEqual(compound["inputs"], [{"a":5,"b":6},{"total":13,"take_away":4}])
+                            shot = cdp.call("Page.captureScreenshot", {"format": "png"})
+                            img_path = out_dir / f"ui_{label}.png"
+                            img_path.write_bytes(base64.b64decode(shot["data"]))
+                            self.assertGreater(img_path.stat().st_size, 0)
+                        finally:
+                            if cdp is not None:
+                                cdp.close()
+                            close_process(proc)
         finally:
             srv.shutdown()
             srv.server_close()

@@ -354,7 +354,7 @@ def run_stochastic_ensemble(
     if not s_vars or len(s_vars) != len(drift_exprs) or len(s_vars) != len(initial_state):
         raise ValueError("Stochastic ensemble requires matching state_vars, drift_exprs, and initial_state.")
     sigmas = [float(diffusion_stds[i]) if i < len(diffusion_stds) else 0.1 for i in range(len(s_vars))]
-    t0, t1 = float(t_range[0]), float(t_range[1]) if len(t_range) >= 2 else (0.0, 6.0)
+    t0, t1 = (float(t_range[0]), float(t_range[1])) if len(t_range) >= 2 else (0.0, 6.0)
     n_st = max(10, min(400, int(steps)))
     n_p = max(2, min(32, int(n_paths)))
     dt = (t1 - t0) / float(n_st)

@@ -145,6 +145,15 @@ def _start_loopback_server(root_dir: Path) -> tuple[socketserver.TCPServer, int]
 def close_process(proc: subprocess.Popen, *, timeout: float = 5.0) -> None:
     """Reap the process (and Windows child tree) and close owned streams, even on startup failure."""
     try:
+        if os.name == "nt" and proc.pid and proc.poll() is None:
+            # Terminate the full Windows process tree while helpers (crashpad/GPU/renderer)
+            # are still attached to the parent PID so profile locks are released cleanly.
+            subprocess.run(
+                ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
         if proc.poll() is None:
             proc.terminate()
             try:
@@ -163,7 +172,6 @@ def close_process(proc: subprocess.Popen, *, timeout: float = 5.0) -> None:
         else:
             proc.wait()
         if os.name == "nt" and proc.pid:
-            # Ensure detached Chromium helper children (crashpad/GPU/renderer) do not hold user_data_dir locks.
             subprocess.run(
                 ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
                 stdout=subprocess.DEVNULL,
@@ -208,6 +216,8 @@ def _launch_chrome_once(url: str, width: int, height: int, user_data_dir: Path, 
         "--no-default-browser-check",
         "--disable-background-networking",
         "--disable-extensions",
+        "--disable-crash-reporter",
+        "--noerrdialogs",
         "--mute-audio",
         f"--user-data-dir={user_data_dir}",
         "--remote-debugging-port=0",

@@ -13,7 +13,7 @@ from studio.ai.expr import compile_expr
 from studio.ai.scene_schema import AnimationEvent, SceneObject, VideoPlanV3
 from studio.ai.world_model import materialize_constructions
 from studio.audio.tts import BeatSpec
-from studio.config import CAPTION_FONT, HEADER_FONT, MATH_SERIF_FONT
+from studio.config import CAPTION_FONT, MATH_SERIF_FONT
 from studio.design.fonts import effective_px_scale, manimgx_font_paths, px_to_manim_font_size
 from studio.layout import CaptionCard, fit_mobject
 from studio.layout.solver import (
@@ -29,13 +29,11 @@ from studio.scene import StoryScene
 
 _FONT_KWARGS: dict = {"font_paths": manimgx_font_paths()} if manimgx_font_paths() else {}
 
-DEFAULT_SCENE_PLAN = Path(__file__).resolve().parent.parent / "plans" / "zero_point_nine.json"
+DEFAULT_SCENE_PLAN = Path(__file__).resolve().parent.parent / "plans" / "euler_identity_rotation.json"
 SCENE_PLAN_PATH = Path(os.environ.get("STUDIO_SCENE_PLAN") or os.environ.get("STUDIO_V3_PLAN", str(DEFAULT_SCENE_PLAN)))
-SCENE_PLAN = (
-    materialize_constructions(VideoPlanV3.model_validate_json(SCENE_PLAN_PATH.read_text(encoding="utf-8")))
-    if SCENE_PLAN_PATH.exists()
-    else VideoPlanV3(topic="Demo", title="Demo", scenes=[])
-)
+SCENE_PLAN = materialize_constructions(VideoPlanV3.model_validate_json(
+    SCENE_PLAN_PATH.read_text(encoding="utf-8")
+))
 
 ROLE_TO_THEME = {
     "primary": "accent_primary",
@@ -352,7 +350,7 @@ class ComposableScene(StoryScene):
                     tgt_anchored = ev.target_id in anchored_create_ids
                     if (tgt_anchored and ev.op in ("rotate", "move", "scale", "zoom", "transform", "morph")) or (src_anchored and ev.op in ("transform", "morph")):
                         anchor_match = ev.target_id if tgt_anchored else ev.source_id
-                        for mk, evl in cues.items():
+                        for _mk, evl in cues.items():
                             if any(ce.target_id == anchor_match for ce in evl):
                                 evl.append(ev)
                                 break
@@ -1497,6 +1495,7 @@ class ComposableScene(StoryScene):
     def _build_data_series_mob(self, obj: SceneObject, color: str) -> m.Mobject:
         """Render polyline points_list or animated sweep_keyframes cleanly onto axes or stage."""
         L = self.layout
+        T = self.theme
         if getattr(obj, "sweep_keyframes", None):
             kfs = [kf for kf in obj.sweep_keyframes if kf.curve_pts and len(kf.curve_pts) >= 2]
             if kfs:

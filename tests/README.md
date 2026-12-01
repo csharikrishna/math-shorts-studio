@@ -1,6 +1,6 @@
 # `tests/` — Automated Verification Suite
 
-Modular `unittest` suite (`228` tests across `31` files) organized by functional domain.
+Modular `unittest` suite organized by functional domain. The CI log is the authoritative test count.
 
 ## Running Tests
 
@@ -18,6 +18,7 @@ uv run --frozen python -W error::ResourceWarning -m unittest discover -s tests -
 ### Core, Math Truth, Providers & Scene Contracts
 | File | Coverage |
 |---|---|
+| `test_repository_integrity.py` | Saved-plan routing, static module references across all Python roots, portable filenames, configuration precedence and speech cache integrity |
 | `test_core.py` | Safe AST expression evaluation, script parsing/alignment, video filters, and `ShortPlan` validation |
 | `test_providers_and_timeline.py` | Free-only AI provider guards, NVIDIA structured repair, pronunciation normalization, `MasterTimeline` exports, SQLite `JobStore`, and `VideoPlan` checks |
 | `test_scene_math_and_lifecycle.py` | SymPy math truth, object lifecycle validation, Pythagorean geometry proof verification, and clipped plotting |

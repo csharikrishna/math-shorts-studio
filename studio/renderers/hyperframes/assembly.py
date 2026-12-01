@@ -46,7 +46,7 @@ def _encode_with_retry(*, port, prof, audio_timeline, ff_cmd, out_mp4, bdir,
     unrelated I/O errors propagate. Record both attempts before publication.
     """
     attempts: list[dict] = []
-    with tempfile.TemporaryDirectory(prefix=".hf_encode_", dir=out_mp4.parent) as staging:
+    with tempfile.TemporaryDirectory(prefix=".hf_encode_", dir=out_mp4.parent, ignore_cleanup_errors=True) as staging:
         stage = Path(staging)
         partial = stage / "render.mp4"
         ff_cmd = [*ff_cmd[:-1], str(partial)]
@@ -128,7 +128,9 @@ class HyperFramesBackend(RenderBackend):
 
         check_cancelled()
         t0 = time.perf_counter()
-        prof = FORMATS.get(format_name, FORMATS["widescreen_hd"])
+        if format_name not in FORMATS:
+            raise ValueError(f"Unknown video format: {format_name}")
+        prof = FORMATS[format_name]
         resolved_look = resolve_look(look_name).name
         resolved_cap = normalize_caption_style(caption_style, default="editorial")
         bdir = build_dir or (PROJECT_ROOT / "build" / f"backend_hyperframes_{slug}_{format_name}")
@@ -182,10 +184,11 @@ class HyperFramesBackend(RenderBackend):
         from studio.timeline import MasterTimeline
 
         cap_ir_file = bdir / "caption_ir.json"
-        if not cap_ir_file.exists():
-            MasterTimeline(audio=audio_timeline).export_subtitles(
-                bdir, slug, caption_style=resolved_cap, format_name=format_name, look_name=resolved_look
-            )
+        # Subtitles are cheap compared with TTS and capture. Regenerate from the
+        # current timeline rather than trusting a stale file in a reused build.
+        MasterTimeline(audio=audio_timeline).export_subtitles(
+            bdir, slug, caption_style=resolved_cap, format_name=format_name, look_name=resolved_look
+        )
         shared_cap_ir = CaptionIR.model_validate_json(cap_ir_file.read_text(encoding="utf-8")) if cap_ir_file.exists() else None
 
         if progress is not None:

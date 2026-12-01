@@ -30,7 +30,7 @@ class TestBrowserCompositionalCheckpoints(unittest.TestCase):
         for grade, topic, fmt in [(12, "Definite integrals", "widescreen_hd"),
                                   (8, "Coordinate geometry", "shorts_hd"),
                                   (7, "Mean and median", "shorts_hd")]:
-            with self.subTest(topic=topic), tempfile.TemporaryDirectory() as td:
+            with self.subTest(topic=topic), tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
                 root = Path(td)
                 site = root / "site"
                 site.mkdir()
@@ -59,8 +59,8 @@ class TestBrowserCompositionalCheckpoints(unittest.TestCase):
                         "deviceScaleFactor": 1, "mobile": False})
                     cdp.call("Page.enable")
                     cdp.call("Page.navigate", {"url": url})
-                    def evaluate(expression):
-                        return cdp.call("Runtime.evaluate", {
+                    def evaluate(expression, _cdp=cdp):
+                        return _cdp.call("Runtime.evaluate", {
                             "expression": expression, "returnByValue": True
                         }).get("result", {}).get("value")
                     deadline = time.monotonic() + 15

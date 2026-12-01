@@ -7,6 +7,10 @@ from typing import Dict
 # Pinned offline OFL-1.1 typography defaults (assets/fonts).
 # Override via STUDIO_CAPTION_FONT / STUDIO_HEADER_FONT if needed.
 import os as _os
+from studio.ai.env import load_project_env
+
+load_project_env()
+
 CAPTION_FONT: str = _os.environ.get("STUDIO_CAPTION_FONT", "Source Sans 3")
 HEADER_FONT: str = _os.environ.get("STUDIO_HEADER_FONT", "Inter")
 MATH_SERIF_FONT: str = _os.environ.get("STUDIO_MATH_SERIF_FONT", "STIX Two Text")

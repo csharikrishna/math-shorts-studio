@@ -816,7 +816,7 @@ class CaptionCard:
                 self.pill.scale(target / self._pill_scale)
                 self.pill.move_to(self._pill_center)
                 self._pill_scale = target
-        if emph:
+        if emph and self._bounce_part is not None:
             if (self.minimal or self.style == "neon") and not getattr(self, "_spring", False):
                 spring = 1.0 + self._bounce_amp * float(np.exp(-age * 14.0))  # plain words: quick pop
             else:

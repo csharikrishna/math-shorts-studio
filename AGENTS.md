@@ -42,9 +42,9 @@ Only modify active source under these tracked roots (`archives/`, `build/`, `out
 
 ### K–12 Reviewed Workspace Flow
 
-1. `POST /api/preview` in `studio/education/studio_app.py` calls `check_request()` and `build_reviewed_draft()` in `studio/education/reviewed_lesson.py`.
+1. `POST /api/generate` in `studio/education/studio_app.py` calls `check_request()` and `build_reviewed_draft()` in `studio/education/reviewed_lesson.py`.
 2. `build_reviewed_draft()` resolves `MathCapability` (`capabilities.py`), validates strict teacher parameters (`worked_inputs.py`), computes exact rational/symbolic solutions (`math_engine.py`, `teaching_steps.py`), builds `SceneV3` sequences with `<bookmark/>` deadline contracts (`planner.py`), applies bounded instructional direction (`director.py`), runs `verify_scene_plan_detailed(..., require_claims=True)`, and hashes the immutable payload (`plan_sha256`, git commit + working tree fingerprint).
-3. `POST /api/render` executes `read_render_draft()` (refusing modified hashes or dirty/stale code revisions — **never regenerating lessons at render time**).
+3. `POST /api/jobs` queues a job whose worker executes `read_render_draft()` (refusing modified hashes or dirty/stale code revisions — **never regenerating lessons at render time**).
 4. `HyperFramesBackend.render()` (`studio/renderers/hyperframes/assembly.py`) stages voice-first audio (`prepare_synchronized_audio`), compiles HTML/SVG + `semantic_schedule.json` (`compiler.py`), captures deterministic Chromium CDP frames with exact semantic DOM snapshots at spoken deadline frames (`capture.py`, `runtime.py`), masters MP4 + AAC audio (`-3.5 dB` limiter, `192k` AAC), runs `audit_educational_quality()` (`REVIEW.json`/`REVIEW.md`), and writes `.manifest.json` (`provenance.py`).
 
 ### Autonomous & CLI Plan Flow

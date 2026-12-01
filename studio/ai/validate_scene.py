@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import math
 import re
+from typing import Any
+
 import numpy as np
 
 from studio.ai.expr import ExprError, compile_expr
@@ -805,9 +807,9 @@ def verify_scene_plan_detailed(plan: VideoPlanV3, require_claims: bool = False) 
                 elif cl.kind == "conservation_law":
                     inv_expr = (cl.expr or "").strip()
                     derived_m = dict(m_data.get("derived") or {})
-                    seq: list[float] = []
+                    inv_seq: list[float] = []
                     if inv_expr and inv_expr in derived_m:
-                        seq = [float(v) for v in derived_m[inv_expr]]
+                        inv_seq = [float(v) for v in derived_m[inv_expr]]
                     elif inv_expr:
                         from studio.ai.simulation import evaluate_derived_observables, SimulationResult
 
@@ -819,7 +821,7 @@ def verify_scene_plan_detailed(plan: VideoPlanV3, require_claims: bool = False) 
                             states=list(m_data.get("states") or []),
                         )
                         try:
-                            seq = evaluate_derived_observables(
+                            inv_seq = evaluate_derived_observables(
                                 sim_tmp,
                                 {"inv": inv_expr},
                                 params=(m_spec.params if m_spec else None),
@@ -829,15 +831,15 @@ def verify_scene_plan_detailed(plan: VideoPlanV3, require_claims: bool = False) 
                             issues.append(msg); failed_claims.append(msg)
                             continue
                     elif "conserved_invariant" in derived_m:
-                        seq = [float(v) for v in derived_m["conserved_invariant"]]
+                        inv_seq = [float(v) for v in derived_m["conserved_invariant"]]
                     elif "total_energy" in derived_m:
-                        seq = [float(v) for v in derived_m["total_energy"]]
-                    if len(seq) < 2:
+                        inv_seq = [float(v) for v in derived_m["total_energy"]]
+                    if len(inv_seq) < 2:
                         msg = f"{where} claim conservation_law: requires expr or model derived conserved observable."
                         issues.append(msg); unsupported_claims.append(msg)
                     else:
-                        ref_v = seq[0]
-                        rel_drift = max(abs(v - ref_v) for v in seq) / max(1.0, abs(ref_v))
+                        ref_v = inv_seq[0]
+                        rel_drift = max(abs(v - ref_v) for v in inv_seq) / max(1.0, abs(ref_v))
                         tol_use = max(cl.tolerance, 5e-3)
                         if rel_drift > tol_use:
                             msg = f"{where} claim conservation_law: quantity varied by rel_drift={rel_drift:.5f} > {tol_use}."
@@ -889,7 +891,8 @@ def verify_scene_plan_detailed(plan: VideoPlanV3, require_claims: bool = False) 
                         left_idx = next((i for i, d in enumerate(dists) if d > 0.12), None)
                         ret_idx = next((i for i in range((left_idx or 0) + 4, len(dists)) if dists[i] <= max(cl.tolerance * 20.0, 0.05)), None) if left_idx is not None else None
                         if span_orbit <= 0.05 or ret_idx is None:
-                            msg = f"{where} claim periodicity: trajectory does not complete a near-periodic return (max_disp={span_orbit:.4f}, min_post_dist={min(dists[left_idx+4:] or [1.0]):.4f})."
+                            post_dists = dists[left_idx + 4:] if left_idx is not None else dists
+                            msg = f"{where} claim periodicity: trajectory does not complete a near-periodic return (max_disp={span_orbit:.4f}, min_post_dist={min(post_dists or [1.0]):.4f})."
                             issues.append(msg); failed_claims.append(msg)
                         else:
                             est_period = float(t_ax[ret_idx]) - float(t_ax[0])

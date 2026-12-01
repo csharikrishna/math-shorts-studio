@@ -28,6 +28,8 @@ uv build --wheel
 
 ---
 
+The supported production installation is a Git source checkout with the locked editable environment. Building a wheel checks Python packaging and UI assets; it does not certify a standalone deployment with external assets or Git-based provenance. Do not install the wheel alone and assume rendering is supported.
+
 ## 2. Running the Studio & CLI
 
 ### Local Educational Studio
@@ -92,6 +94,10 @@ Update in lockstep:
 
 ---
 
-## 5. Archiving Instead of Deleting
+## 5. Cache and configuration lifecycle
+
+The project `.env` loads only recognized application settings at startup, with explicit process settings taking precedence. Restart after changes. Shared TTS entries now publish WAV and word-boundary evidence in a single atomic archive; incomplete entries are regenerated. Existing valid legacy cache pairs can still be read. Do not run concurrent jobs in the same explicit build directory. Captions are regenerated from the current timeline on each HyperFrames render.
+
+## 6. Archiving Instead of Deleting
 
 When retiring outdated scripts, legacy documents, or experimental prototypes, move them into a descriptive subfolder inside `archives/` (`archives/` is listed in `.gitignore`) and document them in `archives/ARCHIVE_MANIFEST.md`. Never delete user outputs (`output/`) or historical drafts silently.

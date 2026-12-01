@@ -27,6 +27,8 @@ jobs:
       - name: Install locked dependencies
         run: |
           uv python install 3.13
+          uv lock --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv sync --frozen --extra kokoro
       - name: Ensure FFmpeg is available
         shell: pwsh
@@ -38,7 +40,7 @@ jobs:
       - name: Compile and verify
         shell: pwsh
         run: |
-          uv run --frozen python -m compileall -q studio tests
+          uv run --frozen python -m compileall -q studio scenes scripts tests
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv run --frozen python -W error::ResourceWarning -m unittest discover -s tests -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

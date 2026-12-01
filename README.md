@@ -69,19 +69,22 @@
 ### Prerequisites
 
 1. **Python 3.13+** and **[uv](https://docs.astral.sh/uv/)**
-2. **FFmpeg** (with **FFprobe** recommended on `PATH`)
+2. **FFmpeg** (with **FFprobe** recommended on `PATH`; e.g., `winget install Gyan.FFmpeg` or `choco install ffmpeg` on Windows)
 3. **Google Chrome, Chromium, or Microsoft Edge** (required for HyperFrames HTML5/SVG rendering and browser tests)
-4. *Optional:* NVIDIA GPU + drivers for NVENC encoding and ManimGX hardware acceleration (CPU fallback works everywhere)
+4. **Target Hardware:** 16 GB system RAM (tested on Windows 11 with NVIDIA GTX 1650, 4 GB VRAM for optional NVENC / Chromium GPU compositing / ManimGX Vulkan acceleration; HyperFrames renders cleanly with CPU fallback)
 
 ### Fresh Install
 
-```bash
+```powershell
 git clone https://github.com/csharikrishna/math-shorts-studio.git
 cd math-shorts-studio
 
 # Install locked dependencies + local Kokoro neural TTS
 uv sync --frozen --extra kokoro
+Copy-Item .env.example .env   # PowerShell (use `cp` on macOS/Linux)
 ```
+
+Run from the source checkout (the editable installation may also expose `math-shorts-studio`). The wheel is a Python packaging artifact, not a standalone distribution: rendering requires the checkout's `assets/`, `scenes/` and `plans/`, and reviewed production evidence requires Git provenance.
 
 *(Note: On first Kokoro run, `hexgrad/Kokoro-82M` weights are downloaded and cached locally; subsequent runs are offline.)*
 
@@ -89,7 +92,7 @@ uv sync --frozen --extra kokoro
 
 ## Configuration & Environment Variables
 
-Copy `.env.example` to `.env` and fill in optional values as needed. **Never commit `.env` or API keys.**
+Copy `.env.example` to `.env` and fill in optional values as needed. Supported settings load at startup; process environment variables take precedence. Restart the studio after editing `.env`. Quoted values and whitespace-delimited inline comments are supported. **Never commit `.env` or API keys.**
 
 ```bash
 cp .env.example .env
@@ -172,6 +175,18 @@ uv run --frozen python -W error::ResourceWarning -m unittest discover -s tests -
 git diff --check
 uv lock --check
 ```
+
+---
+
+## Cache, Output Layout & Known Limitations
+
+- **Output Directory (`output/`):** Reviewed studio renders publish into `output/prod_<job_id>/` alongside frozen `reviewed_lesson.json`, `plan.json`, `instructional_plan.json`, `semantic_schedule.json`, `semantic_evidence.json`, `REVIEW.json`, `REVIEW.md`, `PUBLICATION.json`, `.manifest.json`, and `.srt`/`.vtt` captions. CLI plan renders write `output/{HF|HYB|Scene}_<stem>_<format>.mp4`.
+- **Cache Management (`build/`):** Shared atomic TTS speech archives live under `build/shared_cache/voice_segments/` (disable via `STUDIO_SHARED_CACHE=0`), frozen drafts under `build/lesson_drafts/`, and studio queue state in `build/studio_jobs.json`.
+- **Supported Deployment & Known Limitations:**
+  - Use a Git source checkout (`uv sync --frozen --extra kokoro`); wheel builds test Python packaging and UI assets but are not standalone distributions.
+  - Concurrent jobs must never target the same explicit `build_dir`.
+  - Default `uv.lock` installs CPU PyTorch (`torch+cpu`), so Kokoro CUDA acceleration is inactive unless CUDA PyTorch wheels are separately installed (CPU fallback runs cleanly).
+  - Reviewed K–12 Studio supports **20 verified capability families** across Classes 1–12; open-ended topics outside those capabilities are explicitly rejected in `--studio` (use autonomous CLI `--topic --ai` with a free provider key or local Ollama).
 
 ---
 

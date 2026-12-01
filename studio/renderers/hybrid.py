@@ -101,7 +101,9 @@ class HybridRenderBackend(RenderBackend):
 
         plan = materialize_constructions(plan)
         t0 = time.perf_counter()
-        prof = FORMATS.get(format_name, FORMATS["widescreen_hd"])
+        if format_name not in FORMATS:
+            raise ValueError(f"Unknown video format: {format_name}")
+        prof = FORMATS[format_name]
         resolved_look = resolve_look(look_name).name
         resolved_cap = normalize_caption_style(caption_style, default="editorial")
 

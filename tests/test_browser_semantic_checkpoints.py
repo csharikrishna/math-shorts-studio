@@ -16,7 +16,7 @@ from studio.design.spec import default_design_spec
 from studio.education.planner import generate_k12_lesson_plan
 from studio.education.profiles import LessonRequest
 from studio.renderers.hyperframes.browser import (
-    _CDPClient, _launch_chrome_cdp, _start_loopback_server,
+    _CDPClient, _launch_chrome_cdp, _start_loopback_server, close_process,
 )
 from studio.renderers.hyperframes.compiler import compile_plan_to_html
 from studio.renderers.hyperframes.semantic_timeline import schedule_frames, verify_evidence
@@ -29,7 +29,7 @@ class TestBrowserSemantic(unittest.TestCase):
     def test_capture_state_at_spoken_deadlines(self):
         for grade, topic in [(8, "Integers on a number line"), (8, "Linear equations"),
                              (5, "Adding fractions with different denominators")]:
-            with self.subTest(topic=topic), tempfile.TemporaryDirectory() as td:
+            with self.subTest(topic=topic), tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
                 root = Path(td)
                 site = root / "site"
                 site.mkdir()
@@ -58,8 +58,8 @@ class TestBrowserSemantic(unittest.TestCase):
                         "deviceScaleFactor": 1, "mobile": False})
                     cdp.call("Page.enable")
                     cdp.call("Page.navigate", {"url": url})
-                    def evaluate(expression):
-                        return cdp.call("Runtime.evaluate", {
+                    def evaluate(expression, _cdp=cdp):
+                        return _cdp.call("Runtime.evaluate", {
                             "expression": expression, "returnByValue": True
                         }).get("result", {}).get("value")
                     deadline = time.monotonic() + 15
@@ -105,12 +105,7 @@ class TestBrowserSemantic(unittest.TestCase):
                     if cdp is not None:
                         cdp.close()
                     if proc is not None:
-                        proc.terminate()
-                        try:
-                            proc.wait(timeout=5)
-                        except Exception:
-                            proc.kill()
-                            proc.wait()
+                        close_process(proc)
                     server.shutdown()
                     server.server_close()
 

@@ -51,6 +51,7 @@ class ManimGXBackend(RenderBackend):
         resolved_theme = resolve_look(look_name).name
         final_mp4 = run_plan(
             plan_file,
+            backend="manimgx",
             format_name=format_name,
             theme_name=resolved_theme,
             caption_style=caption_style,

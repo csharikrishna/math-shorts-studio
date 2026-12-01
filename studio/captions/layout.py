@@ -37,7 +37,7 @@ _CAPTION_STOPWORDS = _ORPHAN_TAILS | {
     "means", "shows", "builds", "creates", "becomes", "starts", "ends", "introduces", "introduce",
     "explains", "explain", "keeps", "remains", "stays", "actually", "really",
     "rely", "relies", "consumed", "consumes", "increases", "decreases", "grows", "shrinks",
-    "portrait", "simple", "single", "together", "combined", "instead", "tracking", "mapping",
+    "portrait", "single", "combined", "tracking", "mapping",
 }
 _SOFT_BREAK_BEFORE = {
     "and", "or", "but", "so", "because", "while", "where", "when", "then", "which", "that", "unless", "whereas",
@@ -310,7 +310,6 @@ def build_caption_ir(
     norm_style: CaptionStyle = normalize_caption_style(style)
     preset = CAPTION_PRESETS[norm_style]
     is_vert = height_px > width_px
-    aspect: str = "9:16" if is_vert else "16:9"
     px_scale = effective_px_scale(width_px, height_px)
     side_margin_px = int(width_px * (0.06 if is_vert else 0.05))
     max_width_px = float(width_px - 2 * side_margin_px) * 0.88

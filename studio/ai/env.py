@@ -1,8 +1,9 @@
-"""Minimal, dependency-free .env loader for API credentials (values are never logged)."""
+"""Local project configuration and API credentials; values are never logged."""
 
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -21,9 +22,39 @@ def _read_dotenv(path: Path) -> dict[str, str]:
         if line.startswith("export "):
             line = line[len("export ") :]
         key, _, val = line.partition("=")
-        val = val.strip().strip("'\"")
+        val = val.strip()
+        if val.startswith(("'", '"')):
+            end = val.find(val[0], 1)
+            if end < 0 or (val[end + 1:].strip() and not val[end + 1:].strip().startswith("#")):
+                continue
+            val = val[1:end]
+        else:
+            val = re.split(r"\s+#", val, maxsplit=1)[0].strip()
         values[key.strip()] = val
     return values
+
+
+# Only application configuration is loaded. Never import arbitrary PATH, PYTHONPATH,
+# interpreter or shell variables from a project file.
+_CONFIG_KEYS = frozenset((
+    *KEY_NAMES, *NVIDIA_KEY_NAMES, "GEMINI_MODEL", "NVIDIA_MODEL",
+    "NVIDIA_BASE_URL", "OPENROUTER_API_KEY", "OLLAMA_BASE_URL", "LLAMACPP_BASE_URL",
+    "CHROME_PATH", "STUDIO_KOKORO_VOICE", "STUDIO_KOKORO_DEVICE",
+    "STUDIO_EDGE_CONCURRENCY", "STUDIO_ENCODER", "STUDIO_NVENC_PRESET",
+    "STUDIO_HF_NVENC_CQ", "STUDIO_BACKEND", "STUDIO_CHROME_BIN",
+    "STUDIO_CHROME_GPU", "STUDIO_CHROME_WARM", "STUDIO_CAPTION_FONT",
+    "STUDIO_HEADER_FONT", "STUDIO_MATH_SERIF_FONT", "STUDIO_CAPTION_STYLE",
+    "STUDIO_UI", "STUDIO_LOOK_DEFAULT", "STUDIO_LLM_WORKERS", "STUDIO_HF_WORKERS",
+    "STUDIO_HYB_WORKERS", "STUDIO_SHARED_CACHE", "STUDIO_RUN_BROWSER_TESTS",
+    "STUDIO_SCENE_LLM_REPAIR", "STUDIO_SCENE_PREVIEW_REPAIR",
+))
+
+
+def load_project_env(path: Path | None = None) -> None:
+    """Read supported settings once at startup; explicit process settings win."""
+    for key, value in _read_dotenv(path if path is not None else PROJECT_ROOT / ".env").items():
+        if key in _CONFIG_KEYS and value:
+            os.environ.setdefault(key, value)
 
 
 def _resolve_env_key(names: tuple[str, ...], error_msg: str) -> str:

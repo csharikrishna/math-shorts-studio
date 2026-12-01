@@ -320,12 +320,6 @@ _INTERNAL_LABEL_MAP = {
     "mystery annotation": "Key Observation",
 }
 
-_INTERNAL_TOKEN_RE = re.compile(
-    r"\b(?:phase_orbit|time_series_[xy]|mechanical_body|energy_bars|winding_curve|centroid_point|"
-    r"mystery annotation|placeholder|todo|c\d+__scene_\d+)\b",
-    re.IGNORECASE,
-) if False else None
-
 
 def humanize_visible_label(raw: str) -> str:
     """Replace internal model/object identifiers or placeholder headings with readable mathematical labels."""

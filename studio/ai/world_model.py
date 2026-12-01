@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import math
-from typing import Sequence
+from typing import TYPE_CHECKING, Any, Sequence
+
+if TYPE_CHECKING:
+    from studio.ai.scene_schema import SceneObject, VideoPlanV3
 
 
 def dist(p1: Sequence[float], p2: Sequence[float]) -> float:
@@ -206,13 +209,13 @@ def _clip_convex(subject: list[list[float]], clipper: list[list[float]]) -> list
         if not inp:
             break
 
-        def _inside(p: Sequence[float]) -> bool:
-            return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= -1e-9
+        def _inside(p: Sequence[float], _a: Sequence[float] = a, _b: Sequence[float] = b) -> bool:
+            return (_b[0] - _a[0]) * (p[1] - _a[1]) - (_b[1] - _a[1]) * (p[0] - _a[0]) >= -1e-9
 
-        def _intersect(p1: Sequence[float], p2: Sequence[float]) -> list[float]:
-            dc = [a[0] - b[0], a[1] - b[1]]
+        def _intersect(p1: Sequence[float], p2: Sequence[float], _a: Sequence[float] = a, _b: Sequence[float] = b) -> list[float]:
+            dc = [_a[0] - _b[0], _a[1] - _b[1]]
             dp = [p1[0] - p2[0], p1[1] - p2[1]]
-            n1 = a[0] * b[1] - a[1] * b[0]
+            n1 = _a[0] * _b[1] - _a[1] * _b[0]
             n2 = p1[0] * p2[1] - p1[1] * p2[0]
             denom = dc[0] * dp[1] - dc[1] * dp[0]
             if abs(denom) < 1e-12:
