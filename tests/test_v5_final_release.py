@@ -126,8 +126,9 @@ class AudioClockTests(unittest.TestCase):
             self.assertEqual(tuple(pcm[:2]), (0,0))
             self.assertEqual(tuple(pcm[-2:]), (0,0))
 
-    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "Requires FFmpeg and FFprobe")
+    @unittest.skipUnless(shutil.which("ffmpeg"), "Requires FFmpeg")
     def test_real_ffmpeg_consumes_every_frame_with_synchronized_audio(self):
+        from studio.provenance import probe_mp4_streams
         ff = shutil.which("ffmpeg")
         probe = shutil.which("ffprobe")
         with tempfile.TemporaryDirectory() as td:
@@ -152,12 +153,17 @@ class AudioClockTests(unittest.TestCase):
                     Image.new("RGB",(320,180),"white").save(jpeg,format="JPEG")
                     video=root/"out.mp4"
                     subprocess.run([ff,"-hide_banner","-loglevel","error","-y","-f","image2pipe","-vcodec","mjpeg","-framerate",str(fps),"-i","-","-i",str(out),"-map","0:v:0","-map","1:a:0","-c:v","libx264","-pix_fmt","yuv420p","-fps_mode","cfr","-c:a","aac","-ar","48000","-movflags","+faststart",str(video)], input=jpeg.getvalue()*frames,check=True,capture_output=True,timeout=60)
-                    streams=json.loads(subprocess.check_output([probe,"-v","error","-show_streams","-of","json",str(video)],timeout=15))["streams"]
-                    vstream=next(s for s in streams if s["codec_type"]=="video")
-                    astream=next(s for s in streams if s["codec_type"]=="audio")
-                    self.assertEqual(int(vstream["nb_frames"]),frames)
-                    self.assertLessEqual(abs(float(vstream["duration"])-float(astream["duration"])),.025)
-                    self.assertLessEqual(abs(float(vstream["start_time"])-float(astream["start_time"])),.025)
+                    if probe:
+                        streams=json.loads(subprocess.check_output([probe,"-v","error","-show_streams","-of","json",str(video)],timeout=15))["streams"]
+                        vstream=next(s for s in streams if s["codec_type"]=="video")
+                        astream=next(s for s in streams if s["codec_type"]=="audio")
+                        self.assertEqual(int(vstream["nb_frames"]),frames)
+                        self.assertLessEqual(abs(float(vstream["duration"])-float(astream["duration"])),.025)
+                        self.assertLessEqual(abs(float(vstream["start_time"])-float(astream["start_time"])),.025)
+                    else:
+                        info = probe_mp4_streams(video)
+                        self.assertEqual(int(info["nb_frames"]), frames)
+                        self.assertLessEqual(abs(float(info["v_dur"]) - float(info["a_dur"])), 0.085)
 
 
 if __name__ == "__main__":
