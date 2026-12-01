@@ -71,7 +71,7 @@
 1. **Python 3.13+** and **[uv](https://docs.astral.sh/uv/)**
 2. **FFmpeg** (with **FFprobe** recommended on `PATH`)
 3. **Google Chrome, Chromium, or Microsoft Edge** (required for HyperFrames HTML5/SVG rendering and browser tests)
-4. *Optional:* NVIDIA GPU + drivers for NVENC encoding and ManimGX hardware acceleration (CPU fallback works everywhere)
+4. *Optional:* NVIDIA GPU + drivers for NVENC encoding and ManimGX hardware acceleration (HyperFrames supports CPU encoding; ManimGX requires compatible GPU hardware)
 
 ### Fresh Install
 
@@ -83,13 +83,15 @@ cd math-shorts-studio
 uv sync --frozen --extra kokoro
 ```
 
+Run from the source checkout (the editable installation may also expose `math-shorts-studio`). The wheel is a Python packaging artifact, not a standalone distribution: rendering requires the checkout's `assets/`, `scenes/` and `plans/`, and reviewed production evidence requires Git provenance.
+
 *(Note: On first Kokoro run, `hexgrad/Kokoro-82M` weights are downloaded and cached locally; subsequent runs are offline.)*
 
 ---
 
 ## Configuration & Environment Variables
 
-Copy `.env.example` to `.env` and fill in optional values as needed. **Never commit `.env` or API keys.**
+Copy `.env.example` to `.env` and fill in optional values as needed. Supported settings load at startup; process environment variables take precedence. Restart the studio after editing `.env`. Quoted values and whitespace-delimited inline comments are supported. **Never commit `.env` or API keys.**
 
 ```bash
 cp .env.example .env
