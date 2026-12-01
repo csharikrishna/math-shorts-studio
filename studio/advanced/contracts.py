@@ -11,7 +11,7 @@ from studio.ai.scene_schema import AnimationEvent, SceneObject, SceneV3, Structu
 def number(value: Any, name: str, low: float, high: float) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{name} must be a number")
-    if not math.isfinite(value) or not low <= value <= high:
+    if not low <= value <= high or not math.isfinite(value):
         raise ValueError(f"{name} must be within [{low}, {high}]")
     return float(value)
 

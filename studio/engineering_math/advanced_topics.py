@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 import numpy as np
 
-from studio.advanced.contracts import Lesson, card, count, display, literal, number, padded
+from studio.advanced.contracts import Lesson, card, count, display, number, padded
 from studio.ai.scene_schema import (
     AnimationEvent, ConstructionOp, ConstructionParams, SceneObject, SceneV3, StructuredClaim,
 )
@@ -47,14 +47,9 @@ def taylor_exponential(*, degree: int, probe: float) -> Lesson:
                            StructuredClaim(kind="point_on_function",object_ids=[ref.id,dot.id],expr="exp(x)")])
     method=card("taylor_method","Maclaurin expansion",["eˣ = Σ xᵏ/k! (infinite series)",
                 f"P_{n}(x) = Σ xᵏ/k! for k = 0,…,{n}","Expand around x = 0"],
-                "Repeated differentiation of the exponential gives the same function. "
-                "At zero, every derivative equals one. Divide the kth derivative value by k factorial "
+                "Every order of differentiation gives the exponential function again. "
+                "At zero, these values are all one. Divide the kth such value by k factorial "
                 "to obtain the coefficient of the kth power.")
-    # The preceding narration describes the derivative generically but the card itself
-    # has no formal curve; the numerical coefficient claim belongs to the visual.
-    method.narration = ("Every order of differentiation gives the exponential function again. "
-                        "At zero, these values are all one. Divide the kth such value by k factorial "
-                        "to obtain the coefficient of the kth power.")
     summary=card("taylor_check","Approximation error",[f"P_{n}(x) ≈ {display(approx)}",
                  f"Exact ≈ {display(exact)}",f"Error ≈ {display(err)}",
                  f"Taylor remainder bound ≈ {display(bound)}"],
@@ -87,18 +82,25 @@ def fourier_square(*, odd_terms: int, probe: float) -> Lesson:
         right=SceneObject(id=f"{prefix}_right",kind="line",persist=False,axes_id=ax.id,
                           coords=[0,1],end_coords=[math.pi,1],line_style="dashed",color_role="secondary")
         curve=f"{prefix}_sum"
+        # Independent analytic sample, bound to the materialized Fourier curve.
+        sample_y=4/math.pi*math.fsum(math.sin(k*math.pi/2)/k for k in range(1,2*m,2))
+        sample=SceneObject(id=f"{prefix}_sample",kind="point",persist=False,axes_id=ax.id,
+                           coords=[math.pi/2,sample_y],color_role="highlight")
         scenes.append(SceneV3(scene_id=prefix,purpose=f"Square wave with {m} odd harmonics",
                       narration=(f"The dashed horizontal segments show the unit square wave away from its jumps. "
                                  f"<bookmark mark='sum'/> The solid curve is the Fourier sum with {m} odd harmonic terms. "
                                  + ("A single sine wave misses the flat portions." if m==1 else
                                     "The additional harmonics improve the shape away from the jumps, but oscillations near a jump remain.")),
-                      composition="annotated_chart",objects=[ax,left,right],
+                      composition="annotated_chart",objects=[ax,left,right,sample],
                       constructions=[ConstructionOp(op="fourier_partial_sum",output_ids=[curve],persist=False,
                                        params=ConstructionParams(n_terms=m,axes_id=ax.id),label=f"{m} odd terms")],
                       events=[AnimationEvent(op="create",target_id=ax.id),
                               AnimationEvent(op="draw",target_id=left.id),
                               AnimationEvent(op="draw",target_id=right.id),
-                              AnimationEvent(op="draw",target_id=curve,anchor_mark="sum")]))
+                              AnimationEvent(op="draw",target_id=curve,anchor_mark="sum"),
+                              AnimationEvent(op="create",target_id=sample.id,anchor_mark="sum")],
+                      claims=[StructuredClaim(kind="point_on_function",object_ids=[curve,sample.id],
+                                               tolerance=1e-6)]))
     method=card("fourier_method","Square-wave Fourier series",
                 ["f(x) = sign(sin x), away from jumps","S_N(x) = (4/π) Σ sin(kx)/k",
                  "k = 1, 3, 5, …, 2N−1"],
@@ -109,11 +111,6 @@ def fourier_square(*, odd_terms: int, probe: float) -> Lesson:
                   f"Reference Fourier limit = {display(target)}","Gibbs oscillations remain near jumps."],
                  "A finite Fourier sum is not the original discontinuous waveform. At a jump, the limiting series takes the midpoint value zero. "
                  "Away from the jumps it approaches the square wave, while the overshoot near a jump does not vanish in height.")
-    # The existing scene validator requires at least one explicit claim, in addition
-    # to constructions. Verify the first harmonic is the analytic first term.
-    scenes[0].claims.append(StructuredClaim(kind="function_equivalence",
-                        expr="4/pi*sin(x)",expected_expr="sin(x)*(4/pi)",
-                        object_ids=[f"fourier_0_sum"],tolerance=1e-8))
     return Lesson("Fourier series: square-wave synthesis",("Explain odd harmonics","Interpret Gibbs phenomenon"),
                   ("Unit amplitude","Period 2π","Finite odd-harmonic sum"),
                   {"odd_terms":n,"probe":x},{"harmonics":harmonics,"coefficients":coefficients,
