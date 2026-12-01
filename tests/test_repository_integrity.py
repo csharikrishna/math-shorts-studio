@@ -14,7 +14,9 @@ from unittest.mock import patch
 from studio import pipeline
 from studio.ai.env import load_project_env
 from studio.ai.scene_schema import VideoPlanV3
-from studio.audio.tts import _atomic_copy, _read_cached_segment
+from studio.audio.tts import (
+    _atomic_copy, _read_cached_segment, _publish_shared_segment, _restore_shared_segment,
+)
 from studio.renderers.hyperframes import assembly
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -75,7 +77,7 @@ class RepositoryIntegrityTests(unittest.TestCase):
     def test_dotenv_allowlist_and_process_precedence(self):
         with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, {"STUDIO_ENCODER": "cpu"}, clear=True):
             env = Path(td) / ".env"
-            env.write_text("STUDIO_ENCODER=nvenc\nSTUDIO_KOKORO_VOICE=af_heart\n"
+            env.write_text("STUDIO_ENCODER=nvenc\nSTUDIO_KOKORO_VOICE=af_heart # voice\n"
                            "OPENROUTER_API_KEY=example-only\nPATH=bad\nPYTHONPATH=bad\n", encoding="utf-8")
             load_project_env(env)
             self.assertEqual(os.environ["STUDIO_ENCODER"], "cpu")
@@ -104,6 +106,62 @@ class RepositoryIntegrityTests(unittest.TestCase):
             words.write_text('[["word", 0, 0.01]]', encoding="utf-8")
             wav.write_bytes(wav.read_bytes()[:-20])
             self.assertIsNone(_read_cached_segment(wav, words))
+
+    def test_shared_audio_snapshot_is_atomic_and_validated(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            wav, words, raw = (root / n for n in ("voice.wav", "words.json", "raw.json"))
+            with wave.open(str(wav), "wb") as out:
+                out.setnchannels(1)
+                out.setsampwidth(2)
+                out.setframerate(48000)
+                out.writeframes(b"\x00\x01" * 480)
+            words.write_text('[["word", 0, 0.01]]', encoding="utf-8")
+            raw.write_text('[["word", 0, 0.01]]', encoding="utf-8")
+            archive = root / "shared.zip"
+            _publish_shared_segment(archive, wav, words, raw)
+            restored = tuple(root / ("restored-" + p.name) for p in (wav, words, raw))
+            self.assertEqual(_restore_shared_segment(archive, *restored)[0], 0.01)
+            self.assertEqual([p.read_bytes() for p in restored], [p.read_bytes() for p in (wav, words, raw)])
+            archive.write_bytes(b"incomplete zip")
+            self.assertIsNone(_restore_shared_segment(archive, *restored))
+            self.assertFalse(list(root.glob(".voice-*")))
+
+    def test_dotenv_quoted_values_and_comments(self):
+        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, {}, clear=True):
+            env = Path(td) / ".env"
+            env.write_text('STUDIO_ENCODER=cpu # encoder mode\n'
+                           'STUDIO_CHROME_BIN="C:/Program Files/Chrome#1/chrome.exe" # path\n'
+                           "STUDIO_HEADER_FONT='Source Sans 3'\n", encoding="utf-8")
+            load_project_env(env)
+            self.assertEqual(os.environ["STUDIO_ENCODER"], "cpu")
+            self.assertEqual(os.environ["STUDIO_CHROME_BIN"], "C:/Program Files/Chrome#1/chrome.exe")
+            self.assertEqual(os.environ["STUDIO_HEADER_FONT"], "Source Sans 3")
+
+    def test_all_static_project_imports_resolve(self):
+        # Inspect source without importing GPU scenes or executing optional providers.
+        missing = []
+        for directory in ("studio", "scenes", "scripts", "tests"):
+            for path in sorted((ROOT / directory).rglob("*.py")):
+                package = path.relative_to(ROOT).parent.parts
+                for node in ast.walk(ast.parse(path.read_text(encoding="utf-8-sig"))):
+                    if isinstance(node, ast.Import):
+                        modules = [alias.name for alias in node.names]
+                    elif isinstance(node, ast.ImportFrom):
+                        if node.level:
+                            base = package[:len(package) - node.level + 1]
+                            modules = [".".join((*base, *([node.module] if node.module else [])))]
+                        else:
+                            modules = [node.module or ""]
+                    else:
+                        continue
+                    for module in modules:
+                        if module.split(".")[0] not in ("studio", "scenes"):
+                            continue
+                        target = ROOT.joinpath(*module.split("."))
+                        if not target.with_suffix(".py").is_file() and not (target / "__init__.py").is_file():
+                            missing.append(f"{path.relative_to(ROOT)}:{node.lineno}: {module}")
+        self.assertEqual(missing, [])
 
     def test_unknown_hyperframes_format_fails_before_media_work(self):
         with self.assertRaisesRegex(ValueError, "Unknown video format"):
