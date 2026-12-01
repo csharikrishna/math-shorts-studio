@@ -14,6 +14,7 @@ import subprocess
 import threading
 import tempfile
 import math
+import zipfile
 import wave
 import edge_tts
 import numpy as np
@@ -51,6 +52,46 @@ def _read_cached_segment(wav_path: Path, words_path: Path) -> tuple[float, list]
             return None
         return frames / SAMPLE_RATE, words
     except (OSError, ValueError, TypeError, EOFError, wave.Error, OverflowError):
+        return None
+
+
+def _publish_shared_segment(archive: Path, wav: Path, words: Path, raw_words: Path) -> None:
+    """Commit the WAV and timing evidence together, even across processes."""
+    fd, name = tempfile.mkstemp(prefix=".voice-", suffix=".zip", dir=archive.parent)
+    os.close(fd)
+    try:
+        with zipfile.ZipFile(name, "w", compression=zipfile.ZIP_STORED) as bundle:
+            for src, member in ((wav, "voice.wav"), (words, "words.json"), (raw_words, "raw_words.json")):
+                bundle.write(src, member)
+        os.replace(name, archive)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
+def _restore_shared_segment(archive: Path, wav: Path, words: Path, raw_words: Path) -> tuple[float, list] | None:
+    """Read one immutable snapshot; corrupt or incomplete entries are cache misses."""
+    try:
+        with tempfile.TemporaryDirectory(prefix=".voice-restore-", dir=wav.parent) as td:
+            root = Path(td)
+            with zipfile.ZipFile(archive) as bundle:
+                for member, limit in (("voice.wav", 64 * 1024 * 1024),
+                                      ("words.json", 4 * 1024 * 1024),
+                                      ("raw_words.json", 4 * 1024 * 1024)):
+                    if bundle.getinfo(member).file_size > limit:
+                        return None
+                    with bundle.open(member) as source, (root / member).open("wb") as dest:
+                        shutil.copyfileobj(source, dest)
+            cached = _read_cached_segment(root / "voice.wav", root / "words.json")
+            if cached is None:
+                return None
+            raw = json.loads((root / "raw_words.json").read_text(encoding="utf-8"))
+            if not isinstance(raw, list):
+                return None
+            _atomic_copy(root / "voice.wav", wav)
+            _atomic_copy(root / "words.json", words)
+            _atomic_copy(root / "raw_words.json", raw_words)
+            return cached
+    except (OSError, ValueError, TypeError, KeyError, EOFError, zipfile.BadZipFile):
         return None
 
 
@@ -624,17 +665,22 @@ def build_voice_timeline(
 
         raw_words_path = segments_dir / f"{beat.id}_{key}.raw_words.json"
 
-        shared_wav = (shared_dir / f"{key}.wav") if shared_dir is not None else None
-        shared_words = (shared_dir / f"{key}.words.json") if shared_dir is not None else None
+        shared_archive = (shared_dir / f"{key}.zip") if shared_dir is not None else None
         cached = _read_cached_segment(wav_path, words_path)
-        if cached is None and shared_wav is not None and shared_words is not None:
-            try:
-                if _read_cached_segment(shared_wav, shared_words) is not None:
-                    _atomic_copy(shared_wav, wav_path)
-                    _atomic_copy(shared_words, words_path)
-                    cached = _read_cached_segment(wav_path, words_path)
-            except OSError:
-                cached = None
+        if cached is None and shared_archive is not None:
+            cached = _restore_shared_segment(shared_archive, wav_path, words_path, raw_words_path)
+            # Preserve usable older caches; new writes use a single atomic archive.
+            if cached is None and not shared_archive.exists():
+                shared_wav = shared_archive.with_suffix(".wav")
+                shared_words = shared_archive.with_suffix(".words.json")
+                try:
+                    if _read_cached_segment(shared_wav, shared_words) is not None:
+                        _atomic_copy(shared_wav, wav_path)
+                        _atomic_copy(shared_words, words_path)
+                        raw_words_path.unlink(missing_ok=True)
+                        cached = _read_cached_segment(wav_path, words_path)
+                except OSError:
+                    cached = None
 
         raw_evidence: list[list] = []
         repairs: list[dict] = []
@@ -652,10 +698,9 @@ def build_voice_timeline(
             raw_words_path.write_text(json.dumps(raw_evidence), encoding="utf-8")
             words, repairs = sanitize_word_boundaries(raw_evidence, dur, head_trim=head_trim, beat_id=beat.id)
             words_path.write_text(json.dumps(words), encoding="utf-8")
-            if shared_wav is not None and shared_words is not None:
+            if shared_archive is not None:
                 try:
-                    _atomic_copy(wav_path, shared_wav)
-                    _atomic_copy(words_path, shared_words)
+                    _publish_shared_segment(shared_archive, wav_path, words_path, raw_words_path)
                 except OSError:
                     pass
         else:
