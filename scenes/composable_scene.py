@@ -29,13 +29,11 @@ from studio.scene import StoryScene
 
 _FONT_KWARGS: dict = {"font_paths": manimgx_font_paths()} if manimgx_font_paths() else {}
 
-DEFAULT_SCENE_PLAN = Path(__file__).resolve().parent.parent / "plans" / "zero_point_nine.json"
+DEFAULT_SCENE_PLAN = Path(__file__).resolve().parent.parent / "plans" / "euler_identity_rotation.json"
 SCENE_PLAN_PATH = Path(os.environ.get("STUDIO_SCENE_PLAN") or os.environ.get("STUDIO_V3_PLAN", str(DEFAULT_SCENE_PLAN)))
-SCENE_PLAN = (
-    materialize_constructions(VideoPlanV3.model_validate_json(SCENE_PLAN_PATH.read_text(encoding="utf-8")))
-    if SCENE_PLAN_PATH.exists()
-    else VideoPlanV3(topic="Demo", title="Demo", scenes=[])
-)
+SCENE_PLAN = materialize_constructions(VideoPlanV3.model_validate_json(
+    SCENE_PLAN_PATH.read_text(encoding="utf-8")
+))
 
 ROLE_TO_THEME = {
     "primary": "accent_primary",
