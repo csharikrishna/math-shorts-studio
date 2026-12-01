@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -21,7 +22,14 @@ def _read_dotenv(path: Path) -> dict[str, str]:
         if line.startswith("export "):
             line = line[len("export ") :]
         key, _, val = line.partition("=")
-        val = val.strip().strip("'\"")
+        val = val.strip()
+        if val.startswith(("'", '"')):
+            end = val.find(val[0], 1)
+            if end < 0 or (val[end + 1:].strip() and not val[end + 1:].strip().startswith("#")):
+                continue
+            val = val[1:end]
+        else:
+            val = re.split(r"\s+#", val, maxsplit=1)[0].strip()
         values[key.strip()] = val
     return values
 
@@ -38,6 +46,7 @@ _CONFIG_KEYS = frozenset((
     "STUDIO_HEADER_FONT", "STUDIO_MATH_SERIF_FONT", "STUDIO_CAPTION_STYLE",
     "STUDIO_UI", "STUDIO_LOOK_DEFAULT", "STUDIO_LLM_WORKERS", "STUDIO_HF_WORKERS",
     "STUDIO_HYB_WORKERS", "STUDIO_SHARED_CACHE", "STUDIO_RUN_BROWSER_TESTS",
+    "STUDIO_SCENE_LLM_REPAIR", "STUDIO_SCENE_PREVIEW_REPAIR",
 ))
 
 
