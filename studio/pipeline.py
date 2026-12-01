@@ -35,6 +35,13 @@ AI_SCENE_SCRIPT = PROJECT_ROOT / "scenes" / "ai_short.py"
 _V3_SCENE_ENV_LOCK = threading.Lock()
 
 
+def _validate_output_stem(stem: str) -> str:
+    """Output names are filenames, not paths."""
+    if not isinstance(stem, str) or not stem or stem in (".", "..") or any(c in stem for c in '/\\:*?"<>|') or any(ord(c) < 32 for c in stem) or stem.endswith((".", " ")):
+        raise ValueError("Output stem must be a portable filename without path separators.")
+    return stem
+
+
 def _load_scene_class(script_path: Path, scene_name: str | None) -> tuple[str, type[_StoryMixin]]:
     spec = importlib.util.spec_from_file_location("target_scene_module", str(script_path))
     if spec is None or spec.loader is None:
@@ -102,7 +109,7 @@ def run_pipeline(
                     os.environ.pop(ek, None)
                 else:
                     os.environ[ek] = old_v
-    stem = output_stem or resolved_name
+    stem = _validate_output_stem(output_stem or resolved_name)
 
     build_dir = PROJECT_ROOT / "build" / f"{stem}_{format_name}"
     build_dir.mkdir(parents=True, exist_ok=True)
@@ -177,13 +184,14 @@ def run_pipeline(
         raise RuntimeError(f"Strict layout QA failed: {proc.stdout}")
 
     voice_wav_path = Path(timeline.master_voice_wav)
-    v3_env = (extra_env or {}).get("STUDIO_V3_PLAN") or os.environ.get("STUDIO_V3_PLAN")
-    if v3_env and Path(v3_env).exists():
+    scene_plan = ((extra_env or {}).get("STUDIO_SCENE_PLAN") or (extra_env or {}).get("STUDIO_V3_PLAN")
+                  or os.environ.get("STUDIO_SCENE_PLAN") or os.environ.get("STUDIO_V3_PLAN"))
+    if scene_plan and Path(scene_plan).exists():
         try:
             from studio.ai.scene_schema import VideoPlanV3
             from studio.audio.demo_signals import apply_plan_audio_demos
 
-            p3_obj = VideoPlanV3.model_validate_json(Path(v3_env).read_text(encoding="utf-8"))
+            p3_obj = VideoPlanV3.model_validate_json(Path(scene_plan).read_text(encoding="utf-8"))
             voice_wav_path = apply_plan_audio_demos(p3_obj, timeline, build_dir)
         except Exception as exc:
             print(f"      (audio demo synthesis skipped: {exc})")
@@ -213,94 +221,88 @@ def run_pipeline(
 
 
 MULTI_SCENE_SCRIPT = PROJECT_ROOT / "scenes" / "multi_scene.py"
-COMPOSABLE_SCENE_SCRIPT = PROJECT_ROOT / "scenes" / "v3_scene.py"
+COMPOSABLE_SCENE_SCRIPT = PROJECT_ROOT / "scenes" / "composable_scene.py"
 
 
 def run_plan(plan_path: Path, **kwargs) -> Path:
-    """Schema-version-aware plan router: V3 -> ComposableScene, V2/2.1 -> MultiSceneVideo, V1 -> AIShort."""
+    """Validate saved plans and dispatch to the requested compatible backend."""
     plan_path = plan_path.resolve()
     raw = json.loads(plan_path.read_text(encoding="utf-8"))
-    # Clear stale plan env vars before routing
-    os.environ.pop("STUDIO_PLAN", None)
-    os.environ.pop("STUDIO_V2_PLAN", None)
-    os.environ.pop("STUDIO_V3_PLAN", None)
-    os.environ.pop("STUDIO_SCENE_PLAN", None)
-    try:
-        if raw.get("schema_version") == "3.0":
-            from studio.ai.scene_schema import VideoPlanV3
-            from studio.ai.validate_scene import validate_scene_plan
+    if not isinstance(raw, dict):
+        raise ValueError("Expected a JSON plan object.")
+    backend = str(kwargs.pop("backend", None) or os.environ.get("STUDIO_BACKEND", "manimgx")).lower()
+    if backend == "auto":
+        backend = "hybrid"
+    if backend not in ("manimgx", "hyperframes", "hybrid"):
+        raise ValueError(f"Unknown render backend: {backend}")
+    stem_override = kwargs.pop("output_stem", None)
+    if stem_override is not None:
+        _validate_output_stem(stem_override)
+    if raw.get("schema_version") == "3.0":
+        from studio.ai.scene_schema import VideoPlanV3
+        from studio.ai.validate_scene import validate_scene_plan
 
-            plan3 = VideoPlanV3.model_validate(raw)
-            issues = validate_scene_plan(plan3)
-            if issues:
-                raise ValueError("Invalid VideoPlanV3:\n- " + "\n- ".join(issues))
-            stem = kwargs.pop("output_stem", f"Scene_{plan_path.stem}")
-            req_backend = str(kwargs.pop("backend", os.environ.get("STUDIO_BACKEND", "manimgx"))).lower()
-            fmt_p = str(kwargs.get("format_name", "shorts_hd"))
-            thm_p = str(kwargs.get("theme_name", "midnight_studio"))
-            cap_p = str(kwargs.get("caption_style") or "editorial")
-            if req_backend == "hyperframes":
-                from studio.renderers import get_backend
-                bdir_p = PROJECT_ROOT / "build" / f"{stem}_{fmt_p}"
-                out_mp4 = OUTPUT_DIR / f"{stem}_{fmt_p}.mp4"
-                res_hf = get_backend("hyperframes").render(
-                    plan3,
-                    slug=stem,
-                    format_name=fmt_p,
-                    look_name=thm_p,
-                    out_path=out_mp4,
-                    build_dir=bdir_p,
-                    caption_style=cap_p,
-                    tts_engine=str(kwargs.get("tts_engine", "kokoro")),
-                )
-                mp4 = res_hf.video_path
-            else:
-                mp4 = run_pipeline(
-                    COMPOSABLE_SCENE_SCRIPT,
-                    scene_name="ComposableScene",
-                    output_stem=stem,
-                    extra_env={"STUDIO_SCENE_PLAN": str(plan_path)},
-                    **kwargs,
-                )
-            bdir_p = PROJECT_ROOT / "build" / f"{stem}_{fmt_p}"
-            from studio.provenance import build_and_write_manifest
+        plan = VideoPlanV3.model_validate(raw)
+        issues = validate_scene_plan(plan)
+        if issues:
+            raise ValueError("Invalid VideoPlanV3:\n- " + "\n- ".join(issues))
+        stem = stem_override or f"Scene_{plan_path.stem}"
+        fmt = str(kwargs.get("format_name", "shorts_hd"))
+        theme = str(kwargs.get("theme_name", "midnight_studio"))
+        captions = str(kwargs.get("caption_style") or "editorial")
+        if fmt not in FORMATS:
+            raise ValueError(f"Unknown format: {fmt}")
+        bdir = PROJECT_ROOT / "build" / f"{stem}_{fmt}"
+        if backend != "manimgx":
+            from studio.ai.world_model import materialize_constructions
+            from studio.renderers import get_backend
 
-            build_and_write_manifest(
-                slug=plan_path.stem,
-                topic=plan3.topic,
-                title=plan3.title,
-                mp4_path=mp4,
-                plan=plan3,
-                backend=req_backend,
-                format_name=fmt_p,
-                look_name=thm_p,
-                caption_style=cap_p,
-                build_dir=bdir_p if bdir_p.exists() else None,
-                timeline_path=(bdir_p / "timeline.json") if (bdir_p / "timeline.json").exists() else None,
-                caption_ir_path=(bdir_p / "caption_ir.json") if (bdir_p / "caption_ir.json").exists() else None,
+            result = get_backend(backend).render(
+                materialize_constructions(plan), slug=stem, format_name=fmt,
+                look_name=theme, caption_style=captions,
+                out_path=PROJECT_ROOT / "output" / f"{stem}_{fmt}.mp4",
+                build_dir=bdir, tts_engine=kwargs.get("tts_engine", "kokoro"),
+                allow_edge_fallback=kwargs.get("allow_edge_fallback", True),
+                voice=kwargs.get("voice", "en-US-AndrewNeural"),
+                rate=kwargs.get("rate", "-4%"), pitch=kwargs.get("pitch", "-2Hz"),
             )
-            return mp4
+            # The renderer owns its QA/provenance manifest; never overwrite it here.
+            return result.video_path
+        mp4 = run_pipeline(COMPOSABLE_SCENE_SCRIPT, scene_name="ComposableScene",
+                           output_stem=stem, extra_env={"STUDIO_SCENE_PLAN": str(plan_path),
+                           "STUDIO_V3_PLAN": str(plan_path)}, **kwargs)
+        from studio.provenance import build_and_write_manifest
+        build_and_write_manifest(
+            slug=plan_path.stem, topic=plan.topic, title=plan.title, mp4_path=mp4,
+            plan=plan, backend=backend, format_name=fmt, look_name=theme,
+            caption_style=captions, build_dir=bdir if bdir.exists() else None,
+            timeline_path=bdir / "timeline.json", caption_ir_path=bdir / "caption_ir.json",
+        )
+        return mp4
 
-        if raw.get("schema_version") in ("2.0", "2.1") or "scenes" in raw:
-            from studio.ai.multi_schema import VideoPlan
-            from studio.ai.validate_multi import validate_video_plan
+    if backend != "manimgx":
+        raise ValueError("ShortPlan and multi-scene plans require the ManimGX backend.")
+    if raw.get("schema_version") in ("2.0", "2.1") or "scenes" in raw:
+        from studio.ai.multi_schema import VideoPlan
+        from studio.ai.validate_multi import validate_video_plan
+        plan = VideoPlan.model_validate(raw)
+        issues = validate_video_plan(plan)
+        if issues:
+            raise ValueError("Invalid VideoPlan:\n- " + "\n- ".join(issues))
+        return run_pipeline(MULTI_SCENE_SCRIPT, scene_name="MultiSceneVideo",
+                            output_stem=stem_override or f"V2_{plan_path.stem}",
+                            extra_env={"STUDIO_V2_PLAN": str(plan_path)}, **kwargs)
 
-            plan = VideoPlan.model_validate(raw)
-            issues = validate_video_plan(plan)
-            if issues:
-                raise ValueError("Invalid VideoPlan V2:\n- " + "\n- ".join(issues))
-            os.environ["STUDIO_V2_PLAN"] = str(plan_path)
-            return run_pipeline(MULTI_SCENE_SCRIPT, scene_name="MultiSceneVideo", output_stem=f"V2_{plan_path.stem}", **kwargs)
-
-        os.environ["STUDIO_PLAN"] = str(plan_path)
-        template = raw.get("template")
-        scene = {"surface": "AIShort3D", "polytope4d": "AIShortPolytope"}.get(template, "AIShort")
-        return run_pipeline(AI_SCENE_SCRIPT, scene_name=scene, output_stem=f"AI_{plan_path.stem}", **kwargs)
-    finally:
-        os.environ.pop("STUDIO_PLAN", None)
-        os.environ.pop("STUDIO_V2_PLAN", None)
-        os.environ.pop("STUDIO_V3_PLAN", None)
-        os.environ.pop("STUDIO_SCENE_PLAN", None)
+    from studio.ai.schema import ShortPlan
+    from studio.ai.validate import validate_plan
+    plan = ShortPlan.model_validate(raw)
+    issues = validate_plan(plan)
+    if issues:
+        raise ValueError("Invalid ShortPlan:\n- " + "\n- ".join(issues))
+    scene = {"surface": "AIShort3D", "polytope4d": "AIShortPolytope"}.get(raw.get("template"), "AIShort")
+    return run_pipeline(AI_SCENE_SCRIPT, scene_name=scene,
+                        output_stem=stem_override or f"AI_{plan_path.stem}",
+                        extra_env={"STUDIO_PLAN": str(plan_path)}, **kwargs)
 
 
 def main() -> None:
@@ -329,7 +331,7 @@ def main() -> None:
     parser.add_argument("--duration", type=float, default=300.0, help="Target duration in seconds for --longform (e.g. 300, 600, 1200)")
     parser.add_argument("--audience", type=str, default="general", choices=["school", "beginner", "undergraduate", "advanced", "general"])
     parser.add_argument("--look", type=str, default="none", choices=list(LOOKS), help="Cinematic grade + vignette + grain")
-    parser.add_argument("--backend", type=str, default="manimgx", choices=["manimgx", "hyperframes", "hybrid"], help="Video render backend (default: manimgx GPU; hybrid routes per scene)")
+    parser.add_argument("--backend", type=str, default=os.environ.get("STUDIO_BACKEND", "manimgx"), choices=["manimgx", "hyperframes", "hybrid"], help="Video render backend (default: manimgx GPU; hybrid routes per scene)")
     parser.add_argument(
         "--narration-mode",
         type=str,
@@ -488,49 +490,9 @@ def main() -> None:
                 free_only=not args.allow_paid,
             )
         print(f"      -> Plan saved: {plan_path}")
-        if args.backend in ("hyperframes", "hybrid") and args.engine in ("composable", "v3"):
-            from studio.ai.scene_schema import VideoPlanV3
-            from studio.ai.world_model import materialize_constructions
-            from studio.renderers import get_backend
-
-            p3 = materialize_constructions(VideoPlanV3.model_validate_json(plan_path.read_text(encoding="utf-8")))
-            r = get_backend(args.backend).render(
-                p3,
-                slug=args.output_stem or plan_path.stem,
-                format_name=args.format,
-                look_name=theme_resolved,
-                caption_style=args.caption_style,
-                tts_engine=args.tts,
-                allow_edge_fallback=not args.no_edge_fallback,
-                voice=args.voice,
-                rate=args.rate,
-                pitch=args.pitch,
-            )
-            print(f"DONE! {args.backend.title()} render ready: {r.video_path} ({r.duration_s}s)")
-        else:
-            run_plan(plan_path, **common)
+        run_plan(plan_path, backend=args.backend, **common)
     elif args.plan:
-        if args.backend in ("hyperframes", "hybrid"):
-            from studio.ai.scene_schema import VideoPlanV3
-            from studio.ai.world_model import materialize_constructions
-            from studio.renderers import get_backend
-
-            p3 = materialize_constructions(VideoPlanV3.model_validate_json(args.plan.read_text(encoding="utf-8")))
-            r = get_backend(args.backend).render(
-                p3,
-                slug=args.output_stem or args.plan.stem,
-                format_name=args.format,
-                look_name=theme_resolved,
-                caption_style=args.caption_style,
-                tts_engine=args.tts,
-                allow_edge_fallback=not args.no_edge_fallback,
-                voice=args.voice,
-                rate=args.rate,
-                pitch=args.pitch,
-            )
-            print(f"DONE! {args.backend.title()} render ready: {r.video_path} ({r.duration_s}s)")
-        else:
-            run_plan(args.plan, **common)
+        run_plan(args.plan, backend=args.backend, **common)
     elif args.script:
         run_pipeline(script_path=args.script, scene_name=args.scene, **common)
     else:
