@@ -37,7 +37,9 @@ _V3_SCENE_ENV_LOCK = threading.Lock()
 
 def _validate_output_stem(stem: str) -> str:
     """Output names are filenames, not paths."""
-    if not isinstance(stem, str) or not stem or stem in (".", "..") or any(c in stem for c in '/\\:*?"<>|') or any(ord(c) < 32 for c in stem) or stem.endswith((".", " ")):
+    if (not isinstance(stem, str) or not stem or stem in (".", "..")
+            or any(c in stem for c in '/\\:*?"<>|') or any(ord(c) < 32 for c in stem)
+            or stem.endswith((".", " ")) or re.fullmatch(r"(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?", stem)):
         raise ValueError("Output stem must be a portable filename without path separators.")
     return stem
 
@@ -246,7 +248,7 @@ def run_plan(plan_path: Path, **kwargs) -> Path:
         issues = validate_scene_plan(plan)
         if issues:
             raise ValueError("Invalid VideoPlanV3:\n- " + "\n- ".join(issues))
-        stem = stem_override or f"Scene_{plan_path.stem}"
+        stem = _validate_output_stem(stem_override or (f"Scene_{plan_path.stem}" if backend == "manimgx" else plan_path.stem))
         fmt = str(kwargs.get("format_name", "shorts_hd"))
         theme = str(kwargs.get("theme_name", "midnight_studio"))
         captions = str(kwargs.get("caption_style") or "editorial")
@@ -257,11 +259,12 @@ def run_plan(plan_path: Path, **kwargs) -> Path:
             from studio.ai.world_model import materialize_constructions
             from studio.renderers import get_backend
 
+            prefix = "HF" if backend == "hyperframes" else "HYB"
             result = get_backend(backend).render(
                 materialize_constructions(plan), slug=stem, format_name=fmt,
                 look_name=theme, caption_style=captions,
-                out_path=PROJECT_ROOT / "output" / f"{stem}_{fmt}.mp4",
-                build_dir=bdir, tts_engine=kwargs.get("tts_engine", "kokoro"),
+                out_path=PROJECT_ROOT / "output" / f"{prefix}_{stem}_{fmt}.mp4",
+                build_dir=PROJECT_ROOT / "build" / f"{prefix.lower()}_{stem}_{fmt}", tts_engine=kwargs.get("tts_engine", "kokoro"),
                 allow_edge_fallback=kwargs.get("allow_edge_fallback", True),
                 voice=kwargs.get("voice", "en-US-AndrewNeural"),
                 rate=kwargs.get("rate", "-4%"), pitch=kwargs.get("pitch", "-2Hz"),
