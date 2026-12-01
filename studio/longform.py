@@ -877,6 +877,8 @@ def build_longform_video(
                         on_progress(f"rendering chapter [{j_ckey[:8]} via {backend}]: {j_ch.chapter_id} ({j_ch.title})")
                     mp4 = run_plan(
                         j_plan_path,
+                        backend="manimgx",
+                        output_stem=f"V3_{j_plan_path.stem}",
                         format_name=format_name,
                         theme_name=resolved_look,
                         tts_engine=tts_engine,
@@ -1308,6 +1310,7 @@ def derive_recomposed_short(
     else:
         rendered = run_plan(
             short_json,
+            backend="manimgx",
             format_name=format_name,
             theme_name=resolved_look,
             tts_engine=tts_engine,
