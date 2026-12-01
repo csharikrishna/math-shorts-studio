@@ -16,8 +16,8 @@ from pydantic import BaseModel, Field
 
 from studio.ai.director import GeminiDirector, MAX_REPAIRS, V3_STYLE_GUIDE, slugify
 from studio.ai.knowledge import AudienceLevel, ChapterSpec, ContinuityState, KnowledgeTree, LongFormPlan
-from studio.ai.v3_schema import VideoPlanV3
-from studio.ai.validate_v3 import validate_v3_plan
+from studio.ai.scene_schema import VideoPlanV3
+from studio.ai.validate_scene import validate_scene_plan
 from studio.ai.world_model import materialize_constructions
 from studio.audio.tts import AudioTimeline, SyncedBeat, find_ffmpeg
 from studio.creative.dialogue import clean_spoken_text, format_dialogue_instructions, resolve_speaker_voices
@@ -38,7 +38,7 @@ from studio.qa.engine import audit_educational_quality, verify_audio_loudness, v
 from studio.registry import capabilities_prompt_summary
 from studio.registry.compositions import adapt_composition_for_aspect
 from studio.storage.cache import ArtifactCache, JobStore, compute_dependency_fingerprints, validate_sidecar_bundle
-from studio.storyboard import export_review_md, export_storyboard_md, storyboard_from_v3_plan
+from studio.storyboard import export_review_md, export_storyboard_md, storyboard_from_scene_plan
 from studio.timeline import _fmt_srt_ts
 
 
@@ -493,7 +493,7 @@ def create_longform_plan(
         ch_cache_file = logs_dir / f"ch_{req_sig}_{ch.chapter_id}_valid.json"
         if ch_cache_file.exists():
             cached_cp = VideoPlanV3.model_validate_json(ch_cache_file.read_text(encoding="utf-8"))
-            from studio.ai.validate_v3 import verify_v3_plan_detailed as _v3_det
+            from studio.ai.validate_scene import verify_scene_plan_detailed as _v3_det
 
             cached_det = _v3_det(cached_cp, require_claims=True)
             cached_cov = cached_det.get("verification_coverage", {}) if isinstance(cached_det, dict) else {}
@@ -566,7 +566,7 @@ def create_longform_plan(
                         lock_script_to_plan(ch_plan, ch_script, stage="approved", restore_locked_spoken_text=True, strict_ids=True)
                 except Exception:
                     pass
-                from studio.ai.validate_v3 import verify_v3_plan_detailed as _v3_det
+                from studio.ai.validate_scene import verify_scene_plan_detailed as _v3_det
 
                 det_r = _v3_det(ch_plan, require_claims=True)
                 issues = list(det_r.get("issues", []))
@@ -627,7 +627,7 @@ def create_longform_plan(
                     lock_script_to_plan(ch_plan, ch_script, stage="approved", restore_locked_spoken_text=True, strict_ids=True)
                 with log_lock:
                     gen_log.append({"stage": f"chapter_{ch.chapter_id}_repair_{r_idx}", "issues": issues})
-            issues = validate_v3_plan(ch_plan, require_claims=True)
+            issues = validate_scene_plan(ch_plan, require_claims=True)
             if not issues:
                 break
 
@@ -649,7 +649,7 @@ def create_longform_plan(
                 gen_log.append({"stage": f"chapter_{ch.chapter_id}_visual_repair", "repairs": rep_evidence})
         if ch_beats:
             lock_script_to_plan(mat, ch_script, stage="approved", restore_locked_spoken_text=True, strict_ids=True)
-        post_issues = validate_v3_plan(mat, require_claims=True)
+        post_issues = validate_scene_plan(mat, require_claims=True)
         if post_issues:
             raise RuntimeError(f"Post-script-lock validation failed in {ch.chapter_id}: {post_issues}")
         ch_cache_file.write_text(mat.model_dump_json(indent=2), encoding="utf-8")
@@ -738,7 +738,7 @@ def build_longform_video(
         hf_timelines: dict[int, object] = {}
 
         for idx, (ch, plan) in enumerate(zip(longform_plan.chapters, chapter_plans)):
-            issues = validate_v3_plan(plan)
+            issues = validate_scene_plan(plan)
             if issues:
                 raise ValueError(f"Chapter {ch.chapter_id} invalid:\n- " + "\n- ".join(issues))
 
@@ -975,7 +975,7 @@ def build_longform_video(
             raise RuntimeError(f"Missing required chapter CaptionIR before global merge: {ch_cap_p}")
         cap_ir_items.append((ch.chapter_id, cursor_s, ch_cap_p))
 
-        ch_sb = storyboard_from_v3_plan(cp_plan, format_name=format_name, look_name=resolved_look, audio_timeline=ch_tl)
+        ch_sb = storyboard_from_scene_plan(cp_plan, format_name=format_name, look_name=resolved_look, audio_timeline=ch_tl)
         for sh in ch_sb.shots:
             sh.shot_id = f"{ch.chapter_id}_{sh.shot_id}"
             sh.start_s = round(sh.start_s + cursor_s, 3)
@@ -1041,7 +1041,7 @@ def build_longform_video(
     _atomic_write_json(global_meta_p, merged_frame_meta)
 
     # Export unified documentary STORYBOARD.md and REVIEW.md
-    from studio.ai.v3_schema import VideoPlanV3 as _VP3
+    from studio.ai.scene_schema import VideoPlanV3 as _VP3
     from studio.storyboard.model import Storyboard
 
     merged_plan = _VP3(
@@ -1281,7 +1281,7 @@ def derive_recomposed_short(
     short_json = short_dir / f"v3_{slug}_short.json"
     short_json.write_text(json.dumps(short_plan.model_dump(), indent=2, ensure_ascii=False), encoding="utf-8")
 
-    sb = storyboard_from_v3_plan(short_plan, format_name=format_name, look_name=resolved_look)
+    sb = storyboard_from_scene_plan(short_plan, format_name=format_name, look_name=resolved_look)
     export_storyboard_md(sb, short_dir / "STORYBOARD.md")
 
     out_dir = PROJECT_ROOT / "output"

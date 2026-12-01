@@ -1357,7 +1357,10 @@ dependencies = [
     { name = "google-genai" },
     { name = "manimgx" },
     { name = "numpy" },
+    { name = "pillow" },
     { name = "pydantic" },
+    { name = "sympy" },
+    { name = "websockets" },
 ]
 
 [package.optional-dependencies]
@@ -1375,8 +1378,11 @@ requires-dist = [
     { name = "kokoro", marker = "extra == 'kokoro'", specifier = ">=0.9" },
     { name = "manimgx", specifier = ">=0.1.1" },
     { name = "numpy", specifier = ">=2.0.0" },
+    { name = "pillow", specifier = ">=10.0" },
     { name = "pydantic", specifier = ">=2.7" },
     { name = "soundfile", marker = "extra == 'kokoro'", specifier = ">=0.12" },
+    { name = "sympy", specifier = ">=1.13" },
+    { name = "websockets", specifier = ">=12.0" },
 ]
 provides-extras = ["kokoro"]
 

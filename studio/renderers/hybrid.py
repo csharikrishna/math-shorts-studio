@@ -24,7 +24,7 @@ from studio.renderers.base import BackendRenderResult, RenderBackend
 from studio.timeline import MasterTimeline
 
 if TYPE_CHECKING:
-    from studio.ai.v3_schema import SceneV3, VideoPlanV3
+    from studio.ai.scene_schema import SceneV3, VideoPlanV3
 
 
 @dataclass
@@ -88,7 +88,7 @@ class HybridRenderBackend(RenderBackend):
         rate: str = "-4%",
         pitch: str = "-2Hz",
     ) -> BackendRenderResult:
-        from studio.ai.v3_schema import VideoPlanV3
+        from studio.ai.scene_schema import VideoPlanV3
         from studio.ai.world_model import materialize_constructions
         from studio.renderers.hyperframes import HyperFramesBackend
         from studio.renderers.hyperframes.browser import _current_process_rss_mb
@@ -260,12 +260,12 @@ class HybridRenderBackend(RenderBackend):
                 )
                 layout_issues.extend(res.layout_issues)
             else:
-                from studio.pipeline import V3_SCENE_SCRIPT
+                from studio.pipeline import COMPOSABLE_SCENE_SCRIPT
 
                 seg_json = seg_dir / "seg_plan.json"
                 seg_json.write_text(json.dumps(seg_plan.model_dump(), indent=2, ensure_ascii=False), encoding="utf-8")
                 env = os.environ.copy()
-                env["STUDIO_V3_PLAN"] = str(seg_json.resolve())
+                env["STUDIO_SCENE_PLAN"] = str(seg_json.resolve())
                 env["STUDIO_FORMAT"] = format_name
                 env["STUDIO_THEME"] = resolved_look
                 env["STUDIO_CAPTION_STYLE"] = resolved_cap
@@ -278,8 +278,8 @@ class HybridRenderBackend(RenderBackend):
                         "-m",
                         "manimgx",
                         "render",
-                        str(V3_SCENE_SCRIPT),
-                        "V3Scene",
+                        str(COMPOSABLE_SCENE_SCRIPT),
+                        "ComposableScene",
                         "-r",
                         prof.resolution_str,
                         "--fps",

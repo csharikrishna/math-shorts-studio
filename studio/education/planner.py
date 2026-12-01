@@ -13,7 +13,7 @@ from studio.education.visual_progressions import sharing_states, row_counts, per
 from studio.education.director import choose_directive, apply_directive
 from studio.education.worked_inputs import validate_worked_inputs
 from studio.education.objective_variants import select_variant
-from studio.ai.v3_schema import (
+from studio.ai.scene_schema import (
     AnimationEvent,
     SceneObject,
     SceneV3,

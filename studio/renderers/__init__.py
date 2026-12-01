@@ -9,7 +9,7 @@ from studio.renderers.base import BackendRenderResult, RenderBackend
 from studio.renderers.manimgx_backend import ManimGXBackend
 
 if TYPE_CHECKING:
-    from studio.ai.v3_schema import VideoPlanV3
+    from studio.ai.scene_schema import VideoPlanV3
 
 
 def get_backend(name: str = "manimgx") -> RenderBackend:

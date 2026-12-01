@@ -1,4 +1,4 @@
-"""Comprehensive generalization & architectural tests across V4 adaptive capabilities."""
+"""Generalization and architectural tests across multi-domain simulation, registry, and adaptive layouts."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from studio.ai.math_truth import (
     rk4_ode_trajectory,
     solve_equation_roots,
 )
-from studio.ai.v3_schema import (
+from studio.ai.scene_schema import (
     AnimationEvent,
     ConstructionOp,
     ConstructionParams,
@@ -28,7 +28,7 @@ from studio.ai.v3_schema import (
     StructuredClaim,
     VideoPlanV3,
 )
-from studio.ai.validate_v3 import validate_v3_plan, verify_v3_plan_detailed
+from studio.ai.validate_scene import validate_scene_plan, verify_scene_plan_detailed
 from studio.ai.world_model import materialize_constructions
 from studio.creative import (
     ConceptAnalysis,
@@ -48,7 +48,7 @@ from studio.qa.engine import audit_educational_quality
 from studio.registry import adapt_composition_for_aspect, capabilities_prompt_summary, get_default_registry
 from studio.renderers.hyperframes_backend import compile_plan_to_html, validate_safe_relpath
 from studio.storage.cache import ArtifactCache, JobStore
-from studio.storyboard import export_review_md, export_storyboard_md, storyboard_from_v3_plan
+from studio.storyboard import export_review_md, export_storyboard_md, storyboard_from_scene_plan
 
 
 class TestGeneralization(unittest.TestCase):
@@ -172,7 +172,7 @@ class TestGeneralization(unittest.TestCase):
         )
 
         mat_plan = materialize_constructions(plan)
-        det = verify_v3_plan_detailed(mat_plan, require_claims=True)
+        det = verify_scene_plan_detailed(mat_plan, require_claims=True)
         self.assertEqual(det["issues"], [])
         self.assertGreaterEqual(len(det["verified"]), 4)  # type: ignore[arg-type]
         self.assertEqual(det["verification_coverage"]["failed"], 0)  # type: ignore[index]
@@ -180,7 +180,7 @@ class TestGeneralization(unittest.TestCase):
         # Negative verification test: wrong determinant must fail cleanly
         bad_plan = mat_plan.model_copy(deep=True)
         bad_plan.scenes[0].claims[0].expected_value = 99.0
-        bad_issues = validate_v3_plan(bad_plan, require_claims=True)
+        bad_issues = validate_scene_plan(bad_plan, require_claims=True)
         self.assertTrue(any("eigenvalue_determinant" in msg for msg in bad_issues))
 
         # Regression test: malformed list/syntax in scalar claim expr yields clean issue, not uncaught ValueError
@@ -188,7 +188,7 @@ class TestGeneralization(unittest.TestCase):
         bad_expr_plan.scenes[0].claims.append(
             StructuredClaim(kind="coefficient_correctness", expr="[2, 1]", expected_degree=1, expected_value=2.0)
         )
-        bad_expr_issues = validate_v3_plan(bad_expr_plan)
+        bad_expr_issues = validate_scene_plan(bad_expr_plan)
         self.assertTrue(any("coefficient_correctness" in msg for msg in bad_expr_issues))
 
     def test_creative_dialogue_script_registry_storyboard_and_qa(self) -> None:
@@ -260,7 +260,7 @@ class TestGeneralization(unittest.TestCase):
                 ),
             ],
         )
-        sb = storyboard_from_v3_plan(v3p, format_name="shorts_hd", script=script)
+        sb = storyboard_from_scene_plan(v3p, format_name="shorts_hd", script=script)
         self.assertEqual(sb.shots[0].composition, "stacked_comparison")
         self.assertIn("shot_01_sc1", export_storyboard_md(sb))
 

@@ -92,7 +92,7 @@ ANIMATION_AND_MEDIA_SPECS: list[ComponentSpec] = [
             inputs_schema=inputs,
             outputs=[out],
             render_implementations={
-                "manimgx": f"scenes.v3_scene.V3Scene._compile_event[{name}]",
+                "manimgx": f"scenes.composable_scene.ComposableScene._compile_event[{name}]",
                 "hyperframes": f"studio.renderers.hyperframes.runtime.build_runtime_js[{name}]",
             },
             supported_ops=[name],

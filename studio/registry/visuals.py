@@ -102,7 +102,7 @@ VISUAL_OBJECT_SPECS: list[ComponentSpec] = [
         inputs_schema=inputs,
         outputs=[f"{name}_render_node"],
         render_implementations={
-            "manimgx": f"scenes.v3_scene.V3Scene._build_object[{name}]",
+            "manimgx": f"scenes.composable_scene.ComposableScene._build_object[{name}]",
             "hyperframes": f"studio.renderers.hyperframes.components.compile_scene_object_element[{name}]",
         },
         supported_ops=ops,

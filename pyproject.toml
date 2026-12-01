@@ -1,8 +1,20 @@
 [project]
 name = "math-shorts-studio"
 version = "0.1.0"
-description = "Automated, beat-synced mathematical storytelling video engine built on ManimGX + Edge-TTS + FFmpeg."
+description = "Local K-12 mathematical video studio and beat-synced rendering engine with symbolic verification, HyperFrames/ManimGX backends, Kokoro/Edge TTS, and FFmpeg mastering."
+readme = "README.md"
 requires-python = ">=3.13"
+keywords = [
+    "mathematics",
+    "education",
+    "k12",
+    "video-generation",
+    "manimgx",
+    "kokoro",
+    "sympy",
+    "ffmpeg",
+    "chromium",
+]
 dependencies = [
     "manimgx>=0.1.1",
     "edge-tts>=7.0.0",
@@ -11,6 +23,7 @@ dependencies = [
     "pydantic>=2.7",
     "sympy>=1.13",
     "pillow>=10.0",
+    "websockets>=12.0",
 ]
 
 [project.optional-dependencies]
@@ -19,6 +32,13 @@ kokoro = [
     "kokoro>=0.9",
     "soundfile>=0.12",
 ]
+
+[project.scripts]
+math-shorts-studio = "studio.pipeline:main"
+
+[project.urls]
+Homepage = "https://github.com/csharikrishna/math-shorts-studio"
+Repository = "https://github.com/csharikrishna/math-shorts-studio"
 
 [build-system]
 requires = ["hatchling"]

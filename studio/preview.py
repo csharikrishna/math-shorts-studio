@@ -11,7 +11,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from studio.ai.v3_schema import VideoPlanV3
+from studio.ai.scene_schema import VideoPlanV3
 from studio.ai.world_model import materialize_constructions
 from studio.captions import CaptionIR, build_caption_ir
 from studio.creative.script_ir import ScriptIR
@@ -22,7 +22,7 @@ from studio.qa.engine import audit_educational_quality
 from studio.renderers import get_backend
 from studio.renderers.hyperframes.compiler import compile_plan_to_html
 from studio.renderers.scene_state import SceneRuntimeState, evaluate_plan_states, materialize_carry_objects
-from studio.storyboard import storyboard_from_v3_plan
+from studio.storyboard import storyboard_from_scene_plan
 from studio.timeline import AudioTimeline
 
 
@@ -236,7 +236,7 @@ def build_scene_preview_bundle(
     for ch_id, plan, tl in bundles:
         mat = materialize_constructions(plan)
         states = evaluate_plan_states(mat)
-        sb = storyboard_from_v3_plan(mat, format_name=format_name, look_name=resolved_look, audio_timeline=tl)
+        sb = storyboard_from_scene_plan(mat, format_name=format_name, look_name=resolved_look, audio_timeline=tl)
         rev = audit_educational_quality(
             topic=mat.topic,
             title=mat.title,

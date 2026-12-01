@@ -1,92 +1,192 @@
 # Math Shorts Studio
 
-A local educational video workspace for creating mathematically verified K–12 lessons. Choose a supported topic or enter a worked example, review the lesson, and render a narrated video with captions and practice questions.
+![Python 3.13+](https://img.shields.io/badge/python-3.13%2B-3776AB?logo=python&logoColor=white)
+![Package Manager uv](https://img.shields.io/badge/uv-locked-5A45FF)
+![Free-Only AI Policy](https://img.shields.io/badge/AI%20Policy-Free%20Tier%20%2F%20Offline%20Fallback-1E8E3E)
 
-V5.0 is in release stabilization. The last evaluated stabilization revision reported 214 passing tests, 14 HD acceptance samples and 98/100 sustained render successes. Subsequent release-closure changes require fresh verification. See [stabilization report](docs/V5_0_FINAL_STABILIZATION_REPORT.md).
+**Math Shorts Studio** is a local educational video engineering platform and K–12 mathematical studio for creating verified, beat-synchronized, narration-aligned explanatory math videos. It pairs deterministic symbolic and rational mathematics (`SymPy` and Python `Fraction`) with dual rendering backends (**HyperFrames** HTML5/SVG + Chromium CDP and **ManimGX** Vulkan GPU), local **Kokoro** speech synthesis, **FFmpeg** two-pass loudness mastering, and strict pre/post-render quality assurance.
 
-## Install and run
+---
 
-Requirements: Python 3.13 or newer, uv, FFmpeg (FFprobe recommended), and local Chrome, Chromium or Edge. Kokoro speech synthesis uses PyTorch and may download model assets on first use. A GPU is optional; available CUDA and NVENC acceleration depend on the installed drivers and dependencies.
+## Key Capabilities
+
+- **Reviewed K–12 Educational Workspace (`--studio`):** Loopback web studio (`127.0.0.1:8770`) covering **20 executable mathematical capabilities** across Classes 1–12, exact teacher-supplied worked examples, assessment objective variants, compound multi-objective lessons (1–3 modules), immutable draft locking, recoverable background jobs, and publication copy generation.
+- **Composable Mathematical Scene Engine (`studio/ai/scene_schema.py`):** Declarative object-and-event `VideoPlanV3` schema (`schema_version = "3.0"`) with geometric constructions, linked dynamical simulations (adaptive Cash–Karp RK45, frequency response, Markov chains, optimization, spectral analysis), and safe AST-whitelisted math expressions (zero `eval()` or `exec()`).
+- **Semantic Teaching Timelines & Frame Verification:** Spoken `<bookmark/>` timestamps drive keyframed animations (counting groups, number-line hops, fraction subdivisions/accumulations, hundredths decimal grids, progressive equation balance steps, secant-to-tangent sweeps, Riemann rectangles) verified in the exact captured DOM frame.
+- **Voice-First Audio & Caption Sync:** Local Kokoro-82M neural TTS (with optional Edge-TTS), pronunciation normalization, procedural NumPy SFX/BGM, two-pass `loudnorm` + `alimiter` mastering (`-15.1` to `-15.5 LUFS`, TruePeak `<= -1.0 dBFS`, `48 kHz`), and word-aligned `CaptionIR` / SRT / VTT exports.
+- **Strict QA & Cryptographic Provenance:** 11-category `audit_educational_quality` evaluation producing `REVIEW.json` / `REVIEW.md` and contact sheets, plus SHA-256 bound `.manifest.json` artifacts and a formal `studio.education.release_gate` bundle verifier.
+
+---
+
+## Architecture Overview
+
+```text
+  Request / Topic / Exact Inputs
+        │
+        ▼
+  Capabilities & Math Truth  ──►  studio/education/{capabilities,math_engine,worked_inputs}.py
+        │                         studio/ai/{scene_schema,validate_scene,math_truth,world_model}.py
+        ▼
+  Reviewed Draft & Timeline  ──►  studio/education/{reviewed_lesson,planner,director}.py
+        │
+        ▼
+  Speech & Clock Synthesis   ──►  studio/audio/{tts,pronounce,bgm,sfx,master}.py
+        │
+        ▼
+  Dual Rendering Backends    ──►  studio/renderers/hyperframes/  (HTML5/SVG/KaTeX + Chromium CDP)
+        │                         studio/renderers/manimgx_backend.py + scenes/composable_scene.py
+        ▼
+  QA, Provenance & Release   ──►  studio/qa/ + studio/provenance.py + studio/education/release_gate.py
+```
+
+| Directory | Responsibility | Guide |
+|---|---|---|
+| [`studio/`](studio/README.md) | Core Python engine, CLI (`studio.pipeline`), audio, captions, layout, QA, provenance | [studio/README.md](studio/README.md) |
+| [`studio/education/`](studio/education/README.md) | K–12 curriculum capabilities, exact math engine, reviewed drafts, loopback HTTP workspace | [studio/education/README.md](studio/education/README.md) |
+| [`studio/ai/`](studio/ai/README.md) | Scene schemas, static/semantic validators, AST expression compiler, simulation & AI director | [studio/ai/README.md](studio/ai/README.md) |
+| [`studio/renderers/`](studio/renderers/README.md) | `RenderBackend` interface, HyperFrames SVG/CDP pipeline, ManimGX & Hybrid backends | [studio/renderers/README.md](studio/renderers/README.md) |
+| [`scenes/`](scenes/README.md) | ManimGX scene implementations (`composable_scene.py`, templates, handwritten showcases) | [scenes/README.md](scenes/README.md) |
+| [`plans/`](plans/README.md) | Saved sample & regression JSON plan fixtures | [plans/README.md](plans/README.md) |
+| [`scripts/`](scripts/README.md) | Standalone demonstration and helper scripts | [scripts/README.md](scripts/README.md) |
+| [`tests/`](tests/README.md) | Unit, integration, Chromium semantic/UI, failure-injection & release-gate suites | [tests/README.md](tests/README.md) |
+| [`docs/`](docs/ARCHITECTURE.md) | Architecture, developer guide, K–12 rubric, and verified license manifest | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| [`assets/`](assets/fonts/FONT_MANIFEST.json) | Bundled offline SIL OFL-1.1 fonts (`Inter`, `Source Sans 3`, `STIX Two`) and KaTeX `0.19.1` | [docs/LICENSE_MANIFEST.md](docs/LICENSE_MANIFEST.md) |
+
+---
+
+## Technology Stack
+
+- **Language & Validation:** Python `>= 3.13`, Pydantic v2, SymPy, NumPy, Pillow
+- **Rendering:** HyperFrames (offline HTML5 / SVG / KaTeX `0.19.1` + headless Chromium CDP over `websockets`) and ManimGX (`0.1.1`, Vulkan GPU)
+- **Speech & Audio:** Kokoro (`0.9.4`, `en_core_web_sm`), Edge-TTS (`7.3.1`), SoundFile, FFmpeg / FFprobe (`h264_nvenc` or `libx264` fallback)
+- **Optional AI Providers (Free-Only by Default):** Google Gemini (`google-genai`), NVIDIA NIM, OpenRouter (`:free` enforced), Ollama, `llama.cpp` — with deterministic offline fallback for reviewed K–12 lessons
+- **Packaging:** `uv` + `hatchling`
+
+---
+
+## Prerequisites & Installation
+
+### Prerequisites
+
+1. **Python 3.13+** and **[uv](https://docs.astral.sh/uv/)**
+2. **FFmpeg** (with **FFprobe** recommended on `PATH`)
+3. **Google Chrome, Chromium, or Microsoft Edge** (required for HyperFrames HTML5/SVG rendering and browser tests)
+4. *Optional:* NVIDIA GPU + drivers for NVENC encoding and ManimGX hardware acceleration (CPU fallback works everywhere)
+
+### Fresh Install
 
 ```bash
+git clone https://github.com/csharikrishna/math-shorts-studio.git
+cd math-shorts-studio
+
+# Install locked dependencies + local Kokoro neural TTS
 uv sync --frozen --extra kokoro
+```
+
+*(Note: On first Kokoro run, `hexgrad/Kokoro-82M` weights are downloaded and cached locally; subsequent runs are offline.)*
+
+---
+
+## Configuration & Environment Variables
+
+Copy `.env.example` to `.env` and fill in optional values as needed. **Never commit `.env` or API keys.**
+
+```bash
+cp .env.example .env
+```
+
+Key environment variables (see [`.env.example`](.env.example) for the complete list):
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `GEMINI_API_KEY` | Optional free-tier Gemini API key for AI director modes | *(unset — deterministic fallback for K–12)* |
+| `STUDIO_KOKORO_VOICE` | Kokoro narrator voice (`af_heart`, `am_michael`, `bm_george`, `af_bella`) | Engine default |
+| `STUDIO_KOKORO_DEVICE` | Force Kokoro compute device (`auto`, `cpu`, `cuda`) | `auto` |
+| `STUDIO_CHROME_BIN` | Custom path to Chrome/Chromium/Edge executable | Auto-detected |
+| `STUDIO_CHROME_GPU` | Chromium compositing mode (`auto`, `gpu`, `cpu`) | `auto` |
+| `STUDIO_ENCODER` | Video encoder selection (`auto`, `nvenc`, `cpu`) | `auto` |
+| `STUDIO_RUN_BROWSER_TESTS` | Set to `1` to enable real Chromium semantic/UI regression tests | `0` |
+
+---
+
+## Usage
+
+### 1. Local K–12 Educational Studio (`--studio`)
+
+```bash
 uv run --frozen python -m studio.pipeline --studio
 ```
 
-Open the loopback URL printed by the command (normally http://127.0.0.1:8770/). The workspace is for one local user, not an internet-facing service.
+Open **`http://127.0.0.1:8770/`** in your browser:
 
-## Create a lesson
+1. Select **Class (1–12)**, **Board** (`CBSE/NCERT` or `curriculum_neutral`), **Objective**, **Difficulty**, **Practice Support**, **Duration**, **Theme**, and **Format**.
+2. Optionally enable exact teacher-authored worked inputs (strictly validated; out-of-range inputs are rejected cleanly).
+3. Click **Preview lesson** to inspect objectives, worked steps, independent practice MCQs, storyboard, and publication copy.
+4. Click **Render reviewed lesson** to render the exact frozen draft to `output/` with QA reports (`REVIEW.json`, `REVIEW.md`), semantic evidence, and `.manifest.json`.
 
-1. Select a grade, supported mathematical objective, difficulty, duration, theme and format.
-2. Optionally choose exact inputs for the worked example. Values outside the implemented bounds are rejected rather than silently replaced.
-3. Preview the instructional plan, worked solution, independent practice, storyboard and suggested publication copy (title, hook, caption and hashtags).
-4. Render the reviewed draft. Changing settings requires a new preview.
-5. Review the completed video and its QA evidence before publishing. Completed workspace jobs provide caption downloads, suggested publication copy and the QA category breakdown. Capture progress shows actual submitted frames and a capture-only estimate, not a guaranteed end-to-end ETA.
+| Format | Resolution | FPS | Recommended Use |
+|---|---:|---:|---|
+| `widescreen_hd` | `1920 × 1080` | `60` | Landscape HD publication |
+| `shorts_hd` | `1080 × 1920` | `60` | Portrait 9:16 HD publication |
+| `widescreen_fast` | `1280 × 720` | `30` | Fast landscape iteration |
+| `shorts_fast` | `720 × 1280` | `30` | Fast portrait iteration |
 
-The browser and reviewed lesson API support one to three exact-input objectives; each must fit the selected grade and duration. There are 20 bounded mathematical capabilities, not unrestricted coverage of every K–12 topic. The workspace uses local Kokoro speech without Edge fallback. Optional Gemini direction can fall back to deterministic teaching; mathematical results are not delegated to the model.
-
-| Format | Resolution | FPS |
-|---|---|---:|
-| widescreen_hd | 1920 × 1080 | 60 |
-| shorts_hd | 1080 × 1920 | 60 |
-| widescreen_fast | 1280 × 720 | 30 |
-| shorts_fast | 720 × 1280 | 30 |
-
-Use fast formats for iteration and HD formats for publication.
-
-## Other existing workflows
-
-The autonomous CLI and handwritten scene renderer remain supported entry points, distinct from the reviewed K–12 workflow.
+### 2. Autonomous CLI & Handwritten Scenes
 
 ```bash
-uv run python -m studio.pipeline --help
-uv run python -m studio.pipeline --topic "Why 0.999... equals 1" --format shorts_hd --ai
-uv run python -m studio.pipeline --plan plans/zero_point_nine.json --look cinematic
-uv run python -m studio.pipeline scenes/taylor_series.py --format widescreen_hd
+# View all CLI flags
+uv run --frozen python -m studio.pipeline --help
+
+# Render a saved plan JSON cleanly without any AI call
+uv run --frozen python -m studio.pipeline --plan plans/zero_point_nine.json --look cinematic
+
+# Render a saved composable scene plan using HyperFrames
+uv run --frozen python -m studio.pipeline --plan plans/euler_identity_rotation.json --backend hyperframes
+
+# Render an autonomous topic (requires provider key / local Ollama)
+uv run --frozen python -m studio.pipeline --topic "Why 0.999... equals 1" --format shorts_hd --ai
+
+# Render a handwritten showcase scene directly
+uv run --frozen python -m studio.pipeline scenes/taylor_series.py --format widescreen_hd
 ```
 
-Provider-backed CLI workflows require the relevant credentials and may be subject to external quotas or pricing. Keep API keys in environment variables or a local .env file; do not commit them. The [historical CLI reference](docs/legacy/V4_5_README.md) describes the older pipeline; use current CLI help for authoritative flags.
+### 3. Release Evidence Verification
 
-## Architecture
+```bash
+uv run --frozen python -m studio.education.release_gate path/to/bundle.zip --commit <40-hex-sha>
+```
 
-| Responsibility | Source |
-|---|---|
-| Capability registry and exact input constraints | studio/education/capabilities.py, worked_inputs.py |
-| Mathematics and instructional planning | studio/education/math_engine.py, planner.py, director.py |
-| Reviewed drafts and compound lessons | studio/education/reviewed_lesson.py, workspace_store.py |
-| Local HTTP workspace | studio/education/studio_app.py |
-| Workspace HTML, CSS and JavaScript | studio/education/workspace_ui/ |
-| HyperFrames compiler, runtime and capture | studio/renderers/hyperframes/ |
-| Audio synthesis and mastering | studio/audio/ |
-| Editorial publication copy | studio/creative/publication.py |
-| Captions and layout | studio/captions/, studio/layout/ |
-| QA and artifact provenance | studio/qa/, studio/provenance.py |
-| Release evidence verification | studio/education/release_gate.py |
+---
 
-Reviewed workflow: request validation → exact mathematical planning → instructional direction → frozen draft → aligned speech and scene compilation → exact-clock voice-first mastering → frame capture and encoding → QA and artifact manifest.
+## Running Tests & Verification
 
-The workspace stores drafts and job state under build/ and completed video artifacts under output/. Back up these directories before clearing caches or updating code. Saved reviewed drafts are revision-bound; a code update can require previewing again.
+```powershell
+# Syntax & bytecode compile check
+uv run --frozen python -m compileall -q studio scenes scripts tests
+
+# Full regression suite (including real Chromium semantic & responsive UI tests)
+$env:STUDIO_RUN_BROWSER_TESTS="1"
+uv run --frozen python -W error::ResourceWarning -m unittest discover -s tests -v
+
+# Check trailing whitespace / diff hygiene and lockfile sync
+git diff --check
+uv lock --check
+```
+
+---
 
 ## Troubleshooting
 
-- **Missing voice or browser:** install the Kokoro extra and a supported local browser. Verify FFmpeg is available.
-- **Voice choice:** set STUDIO_KOKORO_VOICE=af_heart (or am_michael/bm_george) for English Kokoro narration. Review actual pronunciation and audio mix before publishing.
-- **GPU failure:** try STUDIO_KOKORO_DEVICE=cpu and STUDIO_CHROME_GPU=cpu. Warm Chromium reuse is opt-in (STUDIO_CHROME_WARM=1); keep it off if unstable.
-- **Interrupted job:** retry its saved draft if the application revision has not changed.
-- **Corrupt job index:** stop the workspace, back up build/studio_jobs.json, repair or explicitly replace it, then restart. The application will not silently overwrite the corrupt index.
-- **QA not approved:** inspect the actual video and REVIEW.json / REVIEW.md. A completed render does not automatically mean publication approval.
+- **Missing browser or Kokoro model:** Ensure Chrome/Chromium/Edge and FFmpeg are installed, and run `uv sync --frozen --extra kokoro`. Set `STUDIO_CHROME_BIN` if the browser lives in a non-standard directory.
+- **GPU / NVENC startup failures:** Set `STUDIO_KOKORO_DEVICE=cpu`, `STUDIO_CHROME_GPU=cpu`, or `STUDIO_ENCODER=cpu`. Warm Chromium reuse (`STUDIO_CHROME_WARM=1`) is opt-in and off by default.
+- **Corrupt workspace job index:** Stop `--studio`, back up `build/studio_jobs.json`, inspect/repair it manually, and restart. The server intentionally refuses to overwrite a corrupt index.
+- **QA state is `rejected` or `review_required`:** Inspect `build/<slug>/REVIEW.json`, `REVIEW.md`, and decoded frames—never relax QA gates or publish unapproved outputs.
 
-## Verify a change
+---
 
-```powershell
-uv run --frozen python -m compileall -q studio tests
-$env:STUDIO_RUN_BROWSER_TESTS="1"
-uv run --frozen python -W default::ResourceWarning -m unittest discover -s tests -v
-git diff --check
-```
+## Contributing & Additional Docs
 
-See [validation protocol](docs/V5_0_VALIDATION.md) and [stabilization checklist](docs/V5_0_STABILIZATION.md). No release claim is valid without fresh evidence for the evaluated commit. Automated QA does not replace decoded-video inspection or independent teaching review.
-
-## Credits
-
-Built with ManimGX, Manim, Kokoro, FFmpeg and Chromium. See the historical CLI reference for project links and acknowledgments.
+- Developers: see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- AI coding agents: read [AGENTS.md](AGENTS.md) before modifying code.
+- Third-party dependency licenses and bundled offline fonts/KaTeX manifests: [docs/LICENSE_MANIFEST.md](docs/LICENSE_MANIFEST.md).
+- Superseded historical milestone reports, raw plan dumps, and experimental assets are preserved in local `archives/` (ignored by Git via `.gitignore`).

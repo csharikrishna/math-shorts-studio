@@ -18,7 +18,6 @@ All runtime dependencies, models, voices, tools, and researched repositories use
 | `soundfile` | `0.14.0` | `BSD 3-Clause License` | Audio I/O for local synthesis |
 | `edge-tts` | `7.3.1` | `LGPLv3` (PyPI Classifier) | Optional opt-in network TTS fallback |
 | `websockets` | `17.4` | `BSD-3-Clause` | Headless Chrome DevTools Protocol client |
-| `httpx` | `0.28.1` | `BSD-3-Clause` | Local HTTP / OpenAI-compatible client |
 | `torch` | `2.15.0` | `Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause` | CPU inference backend for Kokoro |
 | `spacy` | `3.8.18` | `MIT` | NLP pipeline dependency of `kokoro` |
 

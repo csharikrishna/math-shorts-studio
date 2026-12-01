@@ -14,7 +14,7 @@ from studio.config import CAPTION_FONT
 from studio.layout import CaptionCard, fit_mobject, glow
 from studio.scene import StoryScene
 
-DEFAULT_V2_PLAN = Path(__file__).resolve().parent.parent / "plans" / "fourier_v2_benchmark.json"
+DEFAULT_V2_PLAN = Path(__file__).resolve().parent.parent / "plans" / "fourier_multi_scene.json"
 V2_PLAN_PATH = Path(os.environ.get("STUDIO_V2_PLAN", str(DEFAULT_V2_PLAN)))
 V2_PLAN = VideoPlan.model_validate_json(V2_PLAN_PATH.read_text(encoding="utf-8"))
 

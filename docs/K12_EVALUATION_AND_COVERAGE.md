@@ -30,4 +30,4 @@ Automated QA (`audit_educational_quality`) evaluates mathematical accuracy, layo
 ## 4. Known Limitations
 - Multi-subject expansion (Physics, Chemistry, Biology, CS) shares the `LessonSpec` and `SceneV3` architecture, while verified syllabus metadata and deterministic domain helpers are currently populated for **Mathematics (Classes 1–12)**.
 - Long-form 10–20 minute detailed lessons require an active LLM provider (`gemini` or `nvidia`) for rich multi-chapter narrative variety; offline deterministic mode produces structured 3–4 scene lessons.
-- ManimGX (`scenes/v3_scene.py`) and HyperFrames (`studio/renderers/hyperframes/`) both support the 6 K–12 components, with HyperFrames providing the richest SVG/HTML typography and `--studio` preview parity.
+- ManimGX (`scenes/composable_scene.py`) and HyperFrames (`studio/renderers/hyperframes/`) both support the 6 K–12 components, with HyperFrames providing the richest SVG/HTML typography and `--studio` preview parity.

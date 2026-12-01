@@ -8,7 +8,7 @@ from studio.storyboard.model import (
     VisualReviewNote,
     export_review_md,
     export_storyboard_md,
-    storyboard_from_v3_plan,
+    storyboard_from_scene_plan,
 )
 
 __all__ = [
@@ -19,5 +19,5 @@ __all__ = [
     "VisualReviewNote",
     "export_review_md",
     "export_storyboard_md",
-    "storyboard_from_v3_plan",
+    "storyboard_from_scene_plan",
 ]

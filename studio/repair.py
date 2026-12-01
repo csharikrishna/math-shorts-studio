@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from studio.ai.v3_schema import AnimationEvent, SceneObject, VideoPlanV3
+from studio.ai.scene_schema import AnimationEvent, SceneObject, VideoPlanV3
 from studio.ai.visual_intelligence import apply_visual_intelligence_and_fit
 from studio.ai.world_model import materialize_constructions
 
@@ -357,7 +357,7 @@ def repair_plan_scenes(
         )
 
     if provider is not None and after:
-        from studio.ai.v3_schema import SceneV3
+        from studio.ai.scene_schema import SceneV3
 
         for sid, res_issues in list(after.items())[:2]:
             sc_idx = next((i for i, s in enumerate(repaired.scenes) if s.scene_id == sid), -1)

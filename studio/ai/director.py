@@ -304,7 +304,7 @@ Create 6 to 8 progressive scenes: hook -> intuition -> construction -> discovery
 """
 
 
-def create_v2_plan(
+def create_multi_scene_plan(
     topic: str | None = None,
     prompt: str | None = None,
     model: str | None = None,
@@ -314,7 +314,7 @@ def create_v2_plan(
 ) -> Path:
     """Generate and validate a multi-scene VideoPlan V2 directly from a topic or prompt."""
     from studio.ai.multi_schema import VideoPlan
-    from studio.ai.validate_v2 import validate_video_plan
+    from studio.ai.validate_multi import validate_video_plan
 
     if not topic and not prompt:
         raise ValueError("Give a topic or a prompt.")
@@ -375,7 +375,7 @@ Ensure mathematical accuracy: formulas, degrees, plotted expressions, and numeri
 """
 
 
-def create_v3_plan(
+def create_composable_plan(
     topic: str | None = None,
     prompt: str | None = None,
     model: str | None = None,
@@ -393,15 +393,15 @@ def create_v3_plan(
     artifact_dir: Path | None = None,
 ) -> Path:
     """Generate and validate a composable VideoPlanV3 grounded by CreativeDirector + Registry."""
-    from studio.ai.v3_schema import VideoPlanV3
-    from studio.ai.validate_v3 import validate_v3_plan
+    from studio.ai.scene_schema import VideoPlanV3
+    from studio.ai.validate_scene import validate_scene_plan
     from studio.ai.world_model import materialize_constructions
     from studio.audio.tts import parse_script
     from studio.creative.director import CreativeDirector
     from studio.design.spec import default_design_spec, export_design_md
     from studio.qa.engine import audit_educational_quality
     from studio.registry import capabilities_prompt_summary
-    from studio.storyboard import export_review_md, export_storyboard_md, storyboard_from_v3_plan
+    from studio.storyboard import export_review_md, export_storyboard_md, storyboard_from_scene_plan
 
     if not topic and not prompt:
         raise ValueError("Give a topic or a prompt.")
@@ -479,7 +479,7 @@ def create_v3_plan(
 
     repair_log: list[dict] = []
     for round_idx in range(1, MAX_REPAIRS + 1):
-        issues = validate_v3_plan(plan, require_claims=True)
+        issues = validate_scene_plan(plan, require_claims=True)
         total_words = sum(len(parse_script(s.narration)[0].split()) for s in plan.scenes)
         if total_words < min_words:
             issues.append(f"Narration too short for {target_duration_s:.0f}s target ({total_words} words < {min_words}); expand explanations of WHY each step works.")
@@ -492,7 +492,7 @@ def create_v3_plan(
         fix_prompt = "Fix these VideoPlanV3 issues:\n- " + "\n- ".join(issues) + f"\n\nCurrent JSON:\n{plan.model_dump_json()}"
         plan, _ = director.provider.generate_structured(fix_prompt, VideoPlanV3, system=system_prompt, temperature=0.3)
 
-    issues = validate_v3_plan(plan, require_claims=True)
+    issues = validate_scene_plan(plan, require_claims=True)
     if issues:
         if repair_log:
             (out_dir / f"v3_{slug}_repairs.json").write_text(json.dumps(repair_log, indent=2), encoding="utf-8")
@@ -508,7 +508,7 @@ def create_v3_plan(
         active_script = lock_script_to_plan(plan, active_script, stage="editorial_repair")  # type: ignore[arg-type]
         (art_dir / "SCRIPT.md").write_text(export_script_md(active_script), encoding="utf-8")  # type: ignore[arg-type]
 
-    sb = storyboard_from_v3_plan(plan, format_name=format_name, look_name=look_name, script=active_script)  # type: ignore[arg-type]
+    sb = storyboard_from_scene_plan(plan, format_name=format_name, look_name=look_name, script=active_script)  # type: ignore[arg-type]
     export_storyboard_md(sb, art_dir / "STORYBOARD.md")
     rev = audit_educational_quality(
         topic=plan.topic,

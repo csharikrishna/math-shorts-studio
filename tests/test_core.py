@@ -1,4 +1,4 @@
-"""Baseline unit tests for Math Shorts Studio V2."""
+"""Core unit tests for safe expression evaluation, script parsing, audio filters, and plan validation."""
 
 from pathlib import Path
 import unittest

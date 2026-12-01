@@ -25,7 +25,7 @@ from studio.renderers.hyperframes.compiler import compile_plan_to_html
 from studio.renderers.hyperframes.typography import stage_fonts_to_site, stage_katex_to_site
 
 if TYPE_CHECKING:
-    from studio.ai.v3_schema import VideoPlanV3
+    from studio.ai.scene_schema import VideoPlanV3
 
 
 def _permanent_encoder_error(stderr: str) -> bool:

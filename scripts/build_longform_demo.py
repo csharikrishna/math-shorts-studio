@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from studio.ai.knowledge import ChapterSpec, ContinuityState, KnowledgeClaim, KnowledgeNode, KnowledgeTree, LongFormPlan
-from studio.ai.v3_schema import AnimationEvent, ConstructionOp, ConstructionParams, SceneObject, SceneV3, StructuredClaim, VideoPlanV3
+from studio.ai.scene_schema import AnimationEvent, ConstructionOp, ConstructionParams, SceneObject, SceneV3, StructuredClaim, VideoPlanV3
 from studio.longform import build_longform_video
 
 

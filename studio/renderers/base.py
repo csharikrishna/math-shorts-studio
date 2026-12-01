@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, Field
 
 if TYPE_CHECKING:
-    from studio.ai.v3_schema import VideoPlanV3
+    from studio.ai.scene_schema import VideoPlanV3
     from studio.audio.tts import AudioTimeline
 
 

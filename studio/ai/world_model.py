@@ -369,7 +369,7 @@ def materialize_constructions(plan: "VideoPlanV3") -> "VideoPlanV3":
         rk4_ode_trajectory,
         transform_points_2x2,
     )
-    from studio.ai.v3_schema import SceneObject, SweepKeyframe
+    from studio.ai.scene_schema import SceneObject, SweepKeyframe
 
     out = plan.model_copy(deep=True)
     computed_models: dict[str, dict[str, Any]] = {}

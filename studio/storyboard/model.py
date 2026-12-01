@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from studio.config import FORMATS
 
 if TYPE_CHECKING:
-    from studio.ai.v3_schema import VideoPlanV3
+    from studio.ai.scene_schema import VideoPlanV3
     from studio.creative.script_ir import ScriptIR
 
 
@@ -130,7 +130,7 @@ def _infer_composition(scene: object, aspect_label: str) -> str:
     return "centered_focus"
 
 
-def storyboard_from_v3_plan(
+def storyboard_from_scene_plan(
     plan: VideoPlanV3,
     *,
     format_name: str = "widescreen_hd",

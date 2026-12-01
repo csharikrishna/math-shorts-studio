@@ -1,6 +1,6 @@
 """Shared adaptive composition, dynamic region collapse, and collision-free layout solver.
 
-Used by both ManimGX (`scenes/v3_scene.py`) and HyperFrames (`studio/renderers/hyperframes/`)
+Used by both ManimGX (`scenes/composable_scene.py`) and HyperFrames (`studio/renderers/hyperframes/`)
 so diagram framing, aspect adaptation, caption reserve, and non-overlapping label bounds
 stay identical across renderers and never starve diagrams to <25% frame width.
 """

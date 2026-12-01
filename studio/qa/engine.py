@@ -427,7 +427,7 @@ def audit_educational_quality(
 ) -> object:
     """Comprehensive pre/post-render 10-category QA returning honest VideoReviewReport with strict publication gates."""
     import math as _math
-    from studio.ai.validate_v3 import verify_v3_plan_detailed
+    from studio.ai.validate_scene import verify_scene_plan_detailed
     from studio.ai.visual_intelligence import verify_beat_narration_semantics
     from studio.creative.script_ir import validate_script_ir
     from studio.design.spec import resolve_look, validate_look_contrast
@@ -464,7 +464,7 @@ def audit_educational_quality(
     agg_dyn_gaps: list[str] = []
     agg_param_sync: list[str] = []
     for p_item in plans_to_check:
-        det = verify_v3_plan_detailed(p_item, require_claims=True)  # type: ignore[arg-type]
+        det = verify_scene_plan_detailed(p_item, require_claims=True)  # type: ignore[arg-type]
         cov_raw = det.get("verification_coverage", {})
         if isinstance(cov_raw, dict):
             for k in cov_acc:

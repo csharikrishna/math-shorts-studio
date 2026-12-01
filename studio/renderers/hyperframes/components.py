@@ -11,7 +11,7 @@ from studio.renderers.hyperframes.svg_math import _sample_function_points, _samp
 from studio.renderers.hyperframes.typography import _pretty_math_label, display_math_text
 
 if TYPE_CHECKING:
-    from studio.ai.v3_schema import SceneObject
+    from studio.ai.scene_schema import SceneObject
 
 
 def _role_color(design: DesignSpec, role: str) -> str:

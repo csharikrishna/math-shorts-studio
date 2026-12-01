@@ -19,7 +19,7 @@ from studio.renderers.hyperframes.runtime import build_runtime_js
 from studio.renderers.hyperframes.typography import KATEX_DIR, build_font_css
 
 if TYPE_CHECKING:
-    from studio.ai.v3_schema import VideoPlanV3
+    from studio.ai.scene_schema import VideoPlanV3
 
 
 def compile_plan_to_html(

@@ -13,12 +13,12 @@ from studio.design.spec import resolve_look
 from studio.renderers.base import BackendRenderResult, RenderBackend
 
 if TYPE_CHECKING:
-    from studio.ai.v3_schema import VideoPlanV3
+    from studio.ai.scene_schema import VideoPlanV3
     from studio.audio.tts import AudioTimeline
 
 
 class ManimGXBackend(RenderBackend):
-    """Wraps ManimGX GPU rendering (`scenes/v3_scene.py`) + two-pass FFmpeg mastering."""
+    """Wraps ManimGX GPU rendering (`scenes/composable_scene.py`) + two-pass FFmpeg mastering."""
 
     name = "manimgx"
 

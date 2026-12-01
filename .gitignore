@@ -50,6 +50,9 @@ media/
 *.part
 timeline.json
 
+# Archived legacy & superseded material (preserved locally, excluded from tracking)
+archives/
+
 # OS & editor files
 .DS_Store
 Thumbs.db

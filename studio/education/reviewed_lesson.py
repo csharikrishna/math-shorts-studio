@@ -9,8 +9,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from studio.ai.v3_schema import VideoPlanV3
-from studio.ai.validate_v3 import verify_v3_plan_detailed
+from studio.ai.scene_schema import VideoPlanV3
+from studio.ai.validate_scene import verify_scene_plan_detailed
 from studio.config import FORMATS, THEMES
 from studio.creative.publication import publication_copy
 from studio.education.capabilities import resolve_topic_capability
@@ -171,7 +171,7 @@ def build_reviewed_draft(req: LessonRequest, *, seed: int = 42,
     for mod, bridge in zip(modules, bridges):
         mod["transition_from_previous"] = bridge
     final = compose_modules(plans, req, bridges=bridges)
-    report = verify_v3_plan_detailed(final, require_claims=True)
+    report = verify_scene_plan_detailed(final, require_claims=True)
     if report.get("issues") or report.get("failed"):
         raise ValueError("Generated lesson did not pass preflight: " + "; ".join(map(str, report.get("issues", []) + report.get("failed", [])))[:1600])
     body = final.model_dump(mode="json")

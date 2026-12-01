@@ -213,8 +213,8 @@ DEPENDENCY_GROUPS: dict[str, tuple[str, ...]] = {
         "studio/ai/expr.py",
     ),
     "math_validate": (
-        "studio/ai/validate_v3.py",
-        "studio/ai/v3_schema.py",
+        "studio/ai/validate_scene.py",
+        "studio/ai/scene_schema.py",
     ),
     "captions": (
         "studio/captions/model.py",
@@ -243,7 +243,7 @@ DEPENDENCY_GROUPS: dict[str, tuple[str, ...]] = {
     ),
     "manimgx_backend": (
         "studio/renderers/manimgx_backend.py",
-        "scenes/v3_scene.py",
+        "scenes/composable_scene.py",
         "studio/layout/components.py",
         "studio/scene.py",
     ),

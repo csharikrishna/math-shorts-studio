@@ -180,7 +180,7 @@ def run_pipeline(
     v3_env = (extra_env or {}).get("STUDIO_V3_PLAN") or os.environ.get("STUDIO_V3_PLAN")
     if v3_env and Path(v3_env).exists():
         try:
-            from studio.ai.v3_schema import VideoPlanV3
+            from studio.ai.scene_schema import VideoPlanV3
             from studio.audio.demo_signals import apply_plan_audio_demos
 
             p3_obj = VideoPlanV3.model_validate_json(Path(v3_env).read_text(encoding="utf-8"))
@@ -212,28 +212,29 @@ def run_pipeline(
     return final_mp4
 
 
-V2_SCENE_SCRIPT = PROJECT_ROOT / "scenes" / "multi_scene.py"
-V3_SCENE_SCRIPT = PROJECT_ROOT / "scenes" / "v3_scene.py"
+MULTI_SCENE_SCRIPT = PROJECT_ROOT / "scenes" / "multi_scene.py"
+COMPOSABLE_SCENE_SCRIPT = PROJECT_ROOT / "scenes" / "v3_scene.py"
 
 
 def run_plan(plan_path: Path, **kwargs) -> Path:
-    """Schema-version-aware plan router: V3 -> V3Scene, V2/2.1 -> MultiSceneVideo, V1 -> AIShort."""
+    """Schema-version-aware plan router: V3 -> ComposableScene, V2/2.1 -> MultiSceneVideo, V1 -> AIShort."""
     plan_path = plan_path.resolve()
     raw = json.loads(plan_path.read_text(encoding="utf-8"))
     # Clear stale plan env vars before routing
     os.environ.pop("STUDIO_PLAN", None)
     os.environ.pop("STUDIO_V2_PLAN", None)
     os.environ.pop("STUDIO_V3_PLAN", None)
+    os.environ.pop("STUDIO_SCENE_PLAN", None)
     try:
         if raw.get("schema_version") == "3.0":
-            from studio.ai.v3_schema import VideoPlanV3
-            from studio.ai.validate_v3 import validate_v3_plan
+            from studio.ai.scene_schema import VideoPlanV3
+            from studio.ai.validate_scene import validate_scene_plan
 
             plan3 = VideoPlanV3.model_validate(raw)
-            issues = validate_v3_plan(plan3)
+            issues = validate_scene_plan(plan3)
             if issues:
                 raise ValueError("Invalid VideoPlanV3:\n- " + "\n- ".join(issues))
-            stem = kwargs.pop("output_stem", f"V3_{plan_path.stem}")
+            stem = kwargs.pop("output_stem", f"Scene_{plan_path.stem}")
             req_backend = str(kwargs.pop("backend", os.environ.get("STUDIO_BACKEND", "manimgx"))).lower()
             fmt_p = str(kwargs.get("format_name", "shorts_hd"))
             thm_p = str(kwargs.get("theme_name", "midnight_studio"))
@@ -255,10 +256,10 @@ def run_plan(plan_path: Path, **kwargs) -> Path:
                 mp4 = res_hf.video_path
             else:
                 mp4 = run_pipeline(
-                    V3_SCENE_SCRIPT,
-                    scene_name="V3Scene",
+                    COMPOSABLE_SCENE_SCRIPT,
+                    scene_name="ComposableScene",
                     output_stem=stem,
-                    extra_env={"STUDIO_V3_PLAN": str(plan_path)},
+                    extra_env={"STUDIO_SCENE_PLAN": str(plan_path)},
                     **kwargs,
                 )
             bdir_p = PROJECT_ROOT / "build" / f"{stem}_{fmt_p}"
@@ -282,14 +283,14 @@ def run_plan(plan_path: Path, **kwargs) -> Path:
 
         if raw.get("schema_version") in ("2.0", "2.1") or "scenes" in raw:
             from studio.ai.multi_schema import VideoPlan
-            from studio.ai.validate_v2 import validate_video_plan
+            from studio.ai.validate_multi import validate_video_plan
 
             plan = VideoPlan.model_validate(raw)
             issues = validate_video_plan(plan)
             if issues:
                 raise ValueError("Invalid VideoPlan V2:\n- " + "\n- ".join(issues))
             os.environ["STUDIO_V2_PLAN"] = str(plan_path)
-            return run_pipeline(V2_SCENE_SCRIPT, scene_name="MultiSceneVideo", output_stem=f"V2_{plan_path.stem}", **kwargs)
+            return run_pipeline(MULTI_SCENE_SCRIPT, scene_name="MultiSceneVideo", output_stem=f"V2_{plan_path.stem}", **kwargs)
 
         os.environ["STUDIO_PLAN"] = str(plan_path)
         template = raw.get("template")
@@ -299,21 +300,22 @@ def run_plan(plan_path: Path, **kwargs) -> Path:
         os.environ.pop("STUDIO_PLAN", None)
         os.environ.pop("STUDIO_V2_PLAN", None)
         os.environ.pop("STUDIO_V3_PLAN", None)
+        os.environ.pop("STUDIO_SCENE_PLAN", None)
 
 
 def main() -> None:
     # Progress must be visible live even when output goes to a log file or pipe
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(line_buffering=True)
-    parser = argparse.ArgumentParser(description="Math Shorts Studio: autonomous AI math Shorts engine")
+    parser = argparse.ArgumentParser(description="Math Shorts Studio: local K-12 workspace and autonomous math video engine")
     parser.add_argument("script", type=Path, nargs="?", help="Hand-written scene file (omit when using --topic/--prompt/--plan)")
     parser.add_argument("--scene", type=str, default=None, help="Scene class name")
-    parser.add_argument("--topic", type=str, help="Math field (e.g. 'Chaos Theory') or topic; Gemini picks the hook")
-    parser.add_argument("--prompt", type=str, help="Explicit concept for Gemini to script and stage")
-    parser.add_argument("--ai", action="store_true", help="Use the Gemini director (implied by --topic/--prompt)")
-    parser.add_argument("--plan", type=Path, help="Render an existing ShortPlan JSON (no Gemini call)")
+    parser.add_argument("--topic", type=str, help="Math field (e.g. 'Chaos Theory') or topic; AI director picks the hook")
+    parser.add_argument("--prompt", type=str, help="Explicit concept for AI director to script and stage")
+    parser.add_argument("--ai", action="store_true", help="Use the AI director (implied by --topic/--prompt)")
+    parser.add_argument("--plan", type=Path, help="Render an existing plan JSON (no AI provider call)")
     parser.add_argument("--provider", type=str, default="gemini", choices=["gemini", "nvidia", "openrouter", "ollama", "llamacpp"], help="AI provider (default: gemini)")
-    parser.add_argument("--engine", type=str, default="v3", choices=["v3", "v2", "legacy"], help="v3: composable object-event VideoPlanV3 (default); v2: VideoPlan; legacy: ShortPlan")
+    parser.add_argument("--engine", type=str, default="composable", choices=["composable", "v3", "v2", "legacy"], help="composable (or v3): object-event VideoPlanV3 (default); v2: multi-scene VideoPlan; legacy: ShortPlan")
     parser.add_argument("--allow-paid", action="store_true", help="Disable strict free-only model enforcement")
     parser.add_argument("--model", type=str, default=None, help="AI model override")
     parser.add_argument("--format", type=str, default="shorts_hd", choices=list(FORMATS))
@@ -385,7 +387,7 @@ def main() -> None:
     )
 
     if args.benchmark_backends and args.plan:
-        from studio.ai.v3_schema import VideoPlanV3
+        from studio.ai.scene_schema import VideoPlanV3
         from studio.ai.world_model import materialize_constructions
         from studio.renderers import benchmark_backends
 
@@ -452,11 +454,11 @@ def main() -> None:
     elif args.topic or args.prompt or (args.ai and not args.plan):
         if not (args.topic or args.prompt):
             parser.error("--ai needs --topic or --prompt")
-        from studio.ai.director import create_plan, create_v2_plan, create_v3_plan
+        from studio.ai.director import create_plan, create_multi_scene_plan, create_composable_plan
 
         print(f"[0/5] {args.provider} creative director ({args.engine}): concept -> plan -> validation...")
-        if args.engine == "v3":
-            plan_path = create_v3_plan(
+        if args.engine in ("composable", "v3"):
+            plan_path = create_composable_plan(
                 topic=args.topic,
                 prompt=args.prompt,
                 model=args.model,
@@ -470,7 +472,7 @@ def main() -> None:
                 use_creative_director=not args.no_creative_director,
             )
         elif args.engine == "v2":
-            plan_path = create_v2_plan(
+            plan_path = create_multi_scene_plan(
                 topic=args.topic,
                 prompt=args.prompt,
                 model=args.model,
@@ -486,8 +488,8 @@ def main() -> None:
                 free_only=not args.allow_paid,
             )
         print(f"      -> Plan saved: {plan_path}")
-        if args.backend in ("hyperframes", "hybrid") and args.engine == "v3":
-            from studio.ai.v3_schema import VideoPlanV3
+        if args.backend in ("hyperframes", "hybrid") and args.engine in ("composable", "v3"):
+            from studio.ai.scene_schema import VideoPlanV3
             from studio.ai.world_model import materialize_constructions
             from studio.renderers import get_backend
 
@@ -509,7 +511,7 @@ def main() -> None:
             run_plan(plan_path, **common)
     elif args.plan:
         if args.backend in ("hyperframes", "hybrid"):
-            from studio.ai.v3_schema import VideoPlanV3
+            from studio.ai.scene_schema import VideoPlanV3
             from studio.ai.world_model import materialize_constructions
             from studio.renderers import get_backend
 

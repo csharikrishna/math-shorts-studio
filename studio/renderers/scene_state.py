@@ -6,7 +6,7 @@ import math
 from typing import Optional
 from pydantic import BaseModel, Field
 
-from studio.ai.v3_schema import SceneObject, SceneV3, VideoPlanV3
+from studio.ai.scene_schema import SceneObject, SceneV3, VideoPlanV3
 from studio.ai.world_model import materialize_constructions, rotate_polygon, translate_polygon
 
 
