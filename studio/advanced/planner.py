@@ -10,13 +10,17 @@ from studio.advanced.contracts import Lesson
 from studio.ai.scene_schema import VideoPlanV3
 from studio.ai.validate_scene import verify_scene_plan_detailed
 from studio.ai_ml.lessons import gradient_descent, linear_regression, softmax_attention
+from studio.ai_ml.optimization import logistic_loss
+from studio.engineering_math.advanced_topics import fourier_square, symmetric_eigenvectors, taylor_exponential
 from studio.engineering_math.lessons import euler_decay, newton_root
 from studio.config import FORMATS, THEMES
 
 CAPABILITIES: dict[str, dict[str, Callable[..., Lesson]]] = {
-    "engineering_math": {"newton_root":newton_root,"euler_decay":euler_decay},
+    "engineering_math": {"newton_root":newton_root,"euler_decay":euler_decay,
+                         "taylor_exponential":taylor_exponential,"fourier_square":fourier_square,
+                         "symmetric_eigenvectors":symmetric_eigenvectors},
     "ai_ml": {"gradient_descent":gradient_descent,"linear_regression":linear_regression,
-              "softmax_attention":softmax_attention},
+              "softmax_attention":softmax_attention,"logistic_loss":logistic_loss},
 }
 
 
