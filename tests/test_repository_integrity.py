@@ -167,6 +167,95 @@ class RepositoryIntegrityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unknown video format"):
             assembly.HyperFramesBackend().render(None, slug="unused", format_name="unknown")
 
+    def test_unknown_hybrid_format_fails_before_media_work(self):
+        from studio.renderers.hybrid import HybridRenderBackend
+
+        fixture = ROOT / "plans" / "euler_identity_rotation.json"
+        plan = VideoPlanV3.model_validate_json(fixture.read_text(encoding="utf-8"))
+        with self.assertRaisesRegex(ValueError, "Unknown video format"):
+            HybridRenderBackend().render(plan, slug="unused", format_name="unknown")
+
+    def test_saved_plan_backends_respect_out_dir_override(self):
+        fixture = ROOT / "plans" / "euler_identity_rotation.json"
+        with tempfile.TemporaryDirectory() as td, patch("studio.renderers.get_backend") as get:
+            renderer = get.return_value
+            renderer.render.return_value = SimpleNamespace(video_path=Path(td) / "HF_clip.mp4")
+            pipeline.run_plan(fixture, backend="hyperframes", out_dir=Path(td), output_stem="clip")
+            self.assertEqual(renderer.render.call_args.kwargs["out_path"].parent, Path(td))
+
+    def test_openai_compat_rejects_non_http_base_url(self):
+        from studio.providers.openai_compat import OpenAICompatProvider
+
+        with self.assertRaisesRegex(ValueError, "Unsupported provider base_url scheme"):
+            OpenAICompatProvider(base_url="file:///etc/passwd", default_model="local")
+
+    def test_stochastic_ensemble_handles_short_t_range(self):
+        from studio.ai.simulation import run_stochastic_ensemble
+
+        res = run_stochastic_ensemble(
+            state_vars=["x"],
+            drift_exprs=["-0.5 * x"],
+            diffusion_stds=[0.1],
+            initial_state=[1.0],
+            t_range=[0.0],
+            steps=10,
+            n_paths=3,
+        )
+        self.assertEqual(len(res["mean_curve"]), 11)
+        self.assertEqual(res["mean_curve"][0][0], 0.0)
+        self.assertEqual(res["mean_curve"][-1][0], 6.0)
+
+    def test_periodicity_validation_handles_stationary_orbit_without_type_error(self):
+        from studio.ai.linked_models import LinkedMathModelSpec
+        from studio.ai.scene_schema import SceneV3, StructuredClaim
+        from studio.ai.validate_scene import verify_scene_plan_detailed
+
+        plan = VideoPlanV3(
+            topic="Stationary Equilibrium",
+            title="Equilibrium Check",
+            math_models=[
+                LinkedMathModelSpec(
+                    model_id="eq_model",
+                    kind="dynamical_simulation",
+                    state_vars=["x", "y"],
+                    rhs_exprs=["0", "0"],
+                    initial_state=[1.0, 0.0],
+                    t_range=[0.0, 2.0],
+                    steps=24,
+                )
+            ],
+            scenes=[
+                SceneV3(
+                    scene_id="s1",
+                    purpose="Check periodic claim rejection cleanly",
+                    narration="Look at the equilibrium point staying fixed in place.",
+                    claims=[
+                        StructuredClaim(
+                            kind="periodicity",
+                            statement="Trajectory returns periodically",
+                            model_id="eq_model",
+                        )
+                    ],
+                )
+            ],
+        )
+        rep = verify_scene_plan_detailed(plan, require_claims=True)
+        self.assertTrue(rep["failed"])
+        self.assertTrue(any("near-periodic return" in issue for issue in rep["issues"]))
+
+    def test_composable_scene_has_no_undefined_theme_references(self):
+        source = (ROOT / "scenes" / "composable_scene.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "ComposableScene")
+        fn = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "_build_data_series_mob")
+        assigned = {
+            node.id
+            for stmt in ast.walk(fn)
+            if isinstance(stmt, ast.Name) and isinstance(stmt.ctx, ast.Store)
+            for node in (stmt,)
+        }
+        self.assertIn("T", assigned)
+
 
 if __name__ == "__main__":
     unittest.main()

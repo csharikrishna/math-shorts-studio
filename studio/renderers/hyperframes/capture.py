@@ -174,7 +174,7 @@ def capture_frames_to_ffmpeg(
         use_warm = not force_cold and os.environ.get("STUDIO_CHROME_WARM", "0") == "1"
         try:
             cdp = _open_ready_cdp(tmp_profile, use_warm=use_warm)
-        except (RuntimeError, TimeoutError, OSError) as exc:
+        except (RuntimeError, TimeoutError, OSError):
             if not use_warm or (cancel_event is not None and cancel_event.is_set()):
                 raise
             print("      ! Warm Chromium tab timed out; retrying with isolated cold browser")

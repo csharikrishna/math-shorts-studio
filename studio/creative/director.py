@@ -7,7 +7,6 @@ from pathlib import Path
 
 from studio.creative.dialogue import clean_spoken_text, format_dialogue_instructions
 from studio.creative.models import (
-    ConceptAnalysis,
     CreativeBrief,
     EXPLANATION_STRATEGY_GUIDES,
     EditorialIssue,
@@ -16,6 +15,7 @@ from studio.creative.models import (
     export_storylines_md,
 )
 from studio.creative.script_ir import (
+    NarrationBeatIR,
     ScriptIR,
     ScriptRevision,
     approve_script_ir,

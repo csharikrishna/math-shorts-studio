@@ -78,7 +78,7 @@ def verify_pinned_fonts() -> list[str]:
 def font_face_css(url_prefix: str = "/fonts/", embed_base64: bool = False) -> str:
     """Generate offline @font-face declarations for local Chromium/HyperFrames rendering."""
     rules: list[str] = []
-    for role, meta in FONT_SPECS.items():
+    for _role, meta in FONT_SPECS.items():
         fpath = FONT_DIR / meta["file"]
         if not fpath.exists():
             continue

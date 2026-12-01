@@ -46,5 +46,11 @@ class RenderBackend(ABC):
         out_path: Path | None = None,
         build_dir: Path | None = None,
         subtitle_ass: Path | None = None,
+        caption_style: str | None = None,
+        tts_engine: str = "kokoro",
+        allow_edge_fallback: bool = True,
+        voice: str = "en-US-AndrewNeural",
+        rate: str = "-4%",
+        pitch: str = "-2Hz",
     ) -> BackendRenderResult:
         """Render plan into an MP4 + telemetry using this backend."""

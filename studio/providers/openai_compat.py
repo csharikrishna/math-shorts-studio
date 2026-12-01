@@ -6,6 +6,7 @@ import json
 import os
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Type, TypeVar
 
@@ -56,7 +57,11 @@ class OpenAICompatProvider(LLMProvider):
         max_tokens: int | None = None,
     ) -> None:
         super().__init__(free_only=free_only, timeout_s=timeout_s)
-        self.base_url = base_url.rstrip("/")
+        clean_url = base_url.rstrip("/")
+        parsed = urllib.parse.urlsplit(clean_url)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise ValueError(f"Unsupported provider base_url scheme: {base_url!r}")
+        self.base_url = clean_url
         self.default_model = default_model
         self.api_key = api_key
         self.max_tokens = max_tokens

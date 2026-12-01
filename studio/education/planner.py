@@ -404,12 +404,7 @@ def _build_hook_and_visual_scenes(
                     *boundary],events=evs,claims=[claim])
         s2_claims: list[StructuredClaim] = []
         if cap_id == "area_perimeter":
-            s2_objs_extra = [
-                SceneObject(id="arr_poly_chk", kind="polygon", persist=False, vertices=[[0.0, 0.0], [float(cols), 0.0], [float(cols), float(rows)], [0.0, float(rows)]], panel_slot="left", color_role="primary", label=f"{cols}x{rows}"),
-            ]
             s2_claims = [StructuredClaim(kind="area_equality", object_ids=["arr_poly_chk"], container_id="arr_poly_chk", statement=f"Rectangle {cols}x{rows} has area {cols*rows}")]
-        else:
-            s2_objs_extra = []
         s2 = SceneV3(
             scene_id="s2_worked_demo",
             purpose=worked.problem,
@@ -418,7 +413,7 @@ def _build_hook_and_visual_scenes(
             objects=[
                 SceneObject(id="arr_side", kind="array_grid", persist=False, rows=rows, cols=cols, count=rows * cols, panel_slot="left", color_role="secondary", label=lbl_arr),
                 SceneObject(id="arr_card", kind="concept_card", persist=False, panel_slot="right", label=worked.problem, steps_list=worked.steps + [f"Answer: {worked.final_answer}"], color_role="primary"),
-            ] + ([] if cap_id != "area_perimeter" else []),
+            ],
             events=[AnimationEvent(op="create", target_id="arr_side"), AnimationEvent(op="reveal", target_id="arr_card", anchor_mark="steps")],
             claims=s2_claims,
         )
@@ -983,12 +978,12 @@ def _compact_replay(worked: WorkedExample) -> str | None:
     p=worked.params
     if worked.capability_id == "definite_integral_area":
         r=exact_definite_integral(p["expr"],p["a"],p["b"])
-        label="exact" if r["midpoint_exact"] else "approximately"
-        return (f"<bookmark mark='show_int'/> Four midpoint rectangles give "
+        label="exact" if r["midpoint_exact"] else "near"
+        return (f"<bookmark mark='show_int'/> Four midpoint bars give "
                 f"<bookmark mark='four_ready'/> {label} {r['riemann_n4_text']}. "
-                f"<bookmark mark='refine_int'/> Eight narrower rectangles give "
+                f"<bookmark mark='refine_int'/> Eight narrower bars give "
                 f"<bookmark mark='eight_ready'/> {label} {r['riemann_n8_text']}. "
-                f"<bookmark mark='exact_ready'/> The integral is exactly {r['integral_exact_text']}.")
+                f"<bookmark mark='exact_ready'/> Integral equals {r['integral_exact_text']}.")
     if worked.capability_id == "coordinate_points":
         r=exact_coordinate_slope(**p)
         nar="<bookmark mark='draw_sl'/> Connect the two plotted points. <bookmark mark='line_ready'/> "
@@ -1007,6 +1002,13 @@ def _compact_replay(worked: WorkedExample) -> str | None:
         if worked.objective_variant=="range":
             nar+=f" <bookmark mark='range_start'/> Compare the extremes. <bookmark mark='range_ready'/> Range {r['range']}."
         return nar
+    if worked.capability_id == "secant_to_tangent":
+        x0 = float(p.get("x0", 1.0))
+        calc = calculus_secant_to_tangent(str(p.get("expr", "x^2")), x0)
+        last_sec = calc["secants"][-1]
+        return (f"<bookmark mark='show_tan'/> Watch Q slide toward x equals {x0:g}. "
+                f"<bookmark mark='secant_near'/> At h equals {last_sec['h']:g}, secant slope is "
+                f"{last_sec['secant_slope']:g}; tangent limit is {calc['exact_slope']:g}.")
     return None
 
 
@@ -1097,7 +1099,6 @@ def generate_k12_lesson_plan(
 
     if spec.production_mode in ("standard_lesson", "detailed_lesson"):
         prereqs = ", ".join(spec.curriculum_ref.prerequisites)
-        objs = "; ".join(spec.curriculum_ref.learning_objectives)
         q2_helper = _independent_practice(cap.capability_id,req,practice_seed+101,[worked],variant)
         ex2 = generate_worked_example(cap.capability_id, grade=req.grade, difficulty=req.difficulty, seed=worked_seed + 101, objective_variant=variant, **q2_helper.params)
         actions_used = ["establish_prerequisites", *actions_used, "contrast_misconception"]
@@ -1184,8 +1185,20 @@ def generate_k12_lesson_plan(
 
     def _concise_answer_narration(raw_scene: SceneV3) -> str:
         if any(e.end_anchor_mark for e in raw_scene.events):
-            # Keep the actual result bookmark and animation window; a list of
-            # adjacent bookmarks destroys the timing contract.
+            # Preserve the exact bookmark and animation window while using
+            # compact spoken phrasing when short target budgets require it.
+            compact_body = _compact_replay(practice_example)
+            if compact_body:
+                mark_pattern = r"<bookmark\s+mark=[\x27\x22](\w+)[\x27\x22]\s*/>"
+                required = (
+                    {e.anchor_mark for e in raw_scene.events if e.anchor_mark}
+                    | {e.end_anchor_mark for e in raw_scene.events if e.end_anchor_mark}
+                    | {mk for obj in raw_scene.objects for mk in obj.step_anchor_marks}
+                )
+                present = re.findall(mark_pattern, compact_body)
+                original = re.findall(mark_pattern, raw_scene.narration)
+                if required <= set(present) and [m for m in present if m in required] == [m for m in original if m in required]:
+                    return f"Time is up. Option {ans_letter}: {question.correct_answer}. {compact_body}"
             return f"Time is up. {raw_scene.narration} Option {ans_letter}: {question.correct_answer}."
         marks_ordered: list[str] = []
         for ev in raw_scene.events:
@@ -1216,15 +1229,21 @@ def generate_k12_lesson_plan(
     )
     s4_compact_narration = _concise_answer_narration(answer_scene)
 
-    # Estimate duration using empirical Kokoro rate (~3.0 wps for Grade 1-2 short numbers, ~2.35 wps for G3-12)
-    est_wps = 3.0 if req.grade <= 2 else 2.35
-    base_s = sum(max(2.5, len(sc.narration.split()) / est_wps + max(0.3, sc.think_pause_s)) for sc in scenes)
-    s3_full_est = max(2.5, len(s3_full_narration.split()) / est_wps + think_s)
-    s4_full_est = max(2.5, len(s4_full_narration.split()) / est_wps + 0.3)
-    s5_base_est = max(2.5, len(solution_scene.narration.split()) / est_wps + 0.3)
+    # Estimate duration using normalized speech words and conservative empirical Kokoro rates.
+    from studio.audio.pronounce import normalize_for_speech_with_map
+
+    est_wps = 2.65 if req.grade <= 2 else (2.15 if req.grade <= 5 else 2.05)
+
+    def _spoken_len(text: str) -> int:
+        return len(str(normalize_for_speech_with_map(text)["spoken"]).split())
+
+    base_s = sum(max(2.5, _spoken_len(sc.narration) / est_wps + max(0.3, sc.think_pause_s)) for sc in scenes)
+    s3_full_est = max(2.5, _spoken_len(s3_full_narration) / est_wps + think_s)
+    s4_full_est = max(2.5, _spoken_len(s4_full_narration) / est_wps + 0.3)
+    s5_base_est = max(2.5, _spoken_len(solution_scene.narration) / est_wps + 0.3)
     full_est = base_s + s3_full_est + s4_full_est + s5_base_est
 
-    if full_est > target_s * 1.05 and spec.production_mode in ("quick_explanation", "derived_short"):
+    if full_est > target_s * 1.02 and spec.production_mode in ("quick_explanation", "derived_short"):
         s3_nar = s3_compact_narration
         answer_scene.narration = s4_compact_narration
     else:

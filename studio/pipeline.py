@@ -267,15 +267,16 @@ def run_plan(plan_path: Path, **kwargs) -> Path:
             from studio.renderers import get_backend
 
             prefix = "HF" if backend == "hyperframes" else "HYB"
+            target_out_dir = Path(kwargs.get("out_dir") or (PROJECT_ROOT / "output"))
             result = get_backend(backend).render(
                 materialize_constructions(plan), slug=stem, format_name=fmt,
                 look_name=theme, caption_style=captions,
-                out_path=PROJECT_ROOT / "output" / f"{prefix}_{stem}_{fmt}.mp4",
+                out_path=target_out_dir / f"{prefix}_{stem}_{fmt}.mp4",
                 build_dir=PROJECT_ROOT / "build" / f"{'backend_hyperframes' if backend == 'hyperframes' else 'hybrid'}_{stem}_{fmt}",
-                tts_engine=kwargs.get("tts_engine", "kokoro"),
+                tts_engine=kwargs.get("tts_engine") or "kokoro",
                 allow_edge_fallback=kwargs.get("allow_edge_fallback", True),
-                voice=kwargs.get("voice", "en-US-AndrewNeural"),
-                rate=kwargs.get("rate", "-4%"), pitch=kwargs.get("pitch", "-2Hz"),
+                voice=kwargs.get("voice") or "en-US-AndrewNeural",
+                rate=kwargs.get("rate") or "-4%", pitch=kwargs.get("pitch") or "-2Hz",
             )
             # The renderer owns its QA/provenance manifest; never overwrite it here.
             return result.video_path

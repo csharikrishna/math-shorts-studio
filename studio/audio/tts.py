@@ -658,7 +658,7 @@ def build_voice_timeline(
         spoken = str(mapped["spoken"])
         beat_voice = resolved_voice(beat, engine, active_voice)
         eff_pitch = "" if engine == "kokoro" else pitch
-        key = hashlib.sha1(f"v5|{engine}|{beat_voice}|{rate}|{eff_pitch}|{spoken}".encode("utf-8")).hexdigest()[:12]
+        key = hashlib.sha1(f"v5|{engine}|{beat_voice}|{rate}|{eff_pitch}|{spoken}".encode("utf-8"), usedforsecurity=False).hexdigest()[:12]
         raw_path = segments_dir / f"{beat.id}_{key}.mp3"
         wav_path = segments_dir / f"{beat.id}_{key}.wav"
         words_path = segments_dir / f"{beat.id}_{key}.words.json"

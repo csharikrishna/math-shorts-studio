@@ -408,7 +408,7 @@ def create_longform_plan(
                     existing_issues.append(EditorialIssue(beat_id="global", category="clarity", detail=str(si_msg)))
                 rep_global.issues = existing_issues
             doc_script = cdir.repair_script(doc_script, rep_global, target_duration_s=target_duration_s)
-            for bi, b in enumerate(doc_script.beats, 1):
+            for _bi, b in enumerate(doc_script.beats, 1):
                 if not b.chapter_id:
                     b.chapter_id = b.beat_id.split("__", 1)[0] if "__" in b.beat_id else "ch_1"
                 b.beat_id = f"{b.chapter_id}__{b.scene_id}"

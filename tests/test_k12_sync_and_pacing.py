@@ -114,6 +114,26 @@ class TestK12SyncAndPacing(unittest.TestCase):
                 self.assertEqual(rep.category_statuses.get("math_accuracy"), "passed")
                 self.assertEqual(rep.category_statuses.get("animation_meaningfulness"), "passed")
 
+    def test_quick_high_school_calculus_stays_within_duration_budget(self):
+        from studio.audio.pronounce import normalize_for_speech_with_map
+
+        for topic, worked_inputs in [
+            ("definite_integral_area", {"expr": "x + 1", "a": 1.0, "b": 3.5}),
+            ("secant_to_tangent", {"expr": "0.5*x^2", "x0": 2}),
+        ]:
+            with self.subTest(topic=topic):
+                req = LessonRequest(grade=12, topic=topic, duration_minutes=1.5)
+                _, plan, inst = generate_k12_lesson_plan(req, worked_inputs=worked_inputs)
+                spoken_words = sum(
+                    len(str(normalize_for_speech_with_map(sc.narration)["spoken"]).split())
+                    for sc in plan.scenes
+                )
+                pauses = sum(max(0.3, float(sc.think_pause_s)) for sc in plan.scenes)
+                est_s = spoken_words / 2.05 + pauses
+                self.assertLessEqual(est_s, 100.8, f"{topic}: {spoken_words} words + {pauses:.1f}s pauses = {est_s:.1f}s")
+                answer = next(sc for sc in plan.scenes if sc.scene_id == "s4_answer_recap")
+                self.assertIn(inst.practice_question.correct_answer, answer.narration)
+
 
 if __name__ == "__main__":
     unittest.main()
