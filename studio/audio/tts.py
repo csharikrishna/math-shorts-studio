@@ -12,11 +12,46 @@ import re
 import shutil
 import subprocess
 import threading
+import tempfile
+import math
 import wave
 import edge_tts
 import numpy as np
 
 SAMPLE_RATE = 48000
+
+
+def _atomic_copy(source: Path, destination: Path) -> None:
+    """Publish a complete cache file, never a partially copied file."""
+    fd, name = tempfile.mkstemp(prefix=".cache-", dir=destination.parent)
+    try:
+        with os.fdopen(fd, "wb") as target, source.open("rb") as src:
+            shutil.copyfileobj(src, target)
+        os.replace(name, destination)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
+def _read_cached_segment(wav_path: Path, words_path: Path) -> tuple[float, list] | None:
+    """Reject incomplete, malformed or incompatible cached speech artifacts."""
+    try:
+        with wave.open(str(wav_path), "rb") as wf:
+            if (wf.getframerate(), wf.getnchannels(), wf.getsampwidth()) != (SAMPLE_RATE, 1, 2):
+                return None
+            frames = wf.getnframes()
+            if frames <= 0 or len(wf.readframes(frames)) != frames * 2:
+                return None
+        words = json.loads(words_path.read_text(encoding="utf-8"))
+        if not isinstance(words, list) or any(
+            not isinstance(w, list) or len(w) < 3 or not isinstance(w[0], str)
+            or type(w[1]) not in (int, float) or type(w[2]) not in (int, float)
+            or not math.isfinite(w[1]) or not math.isfinite(w[2])
+            for w in words
+        ):
+            return None
+        return frames / SAMPLE_RATE, words
+    except (OSError, ValueError, TypeError, EOFError, wave.Error, OverflowError):
+        return None
 
 
 def find_ffmpeg() -> str:
@@ -591,13 +626,22 @@ def build_voice_timeline(
 
         shared_wav = (shared_dir / f"{key}.wav") if shared_dir is not None else None
         shared_words = (shared_dir / f"{key}.words.json") if shared_dir is not None else None
-        if not (wav_path.exists() and words_path.exists()) and shared_wav and shared_words and shared_wav.exists() and shared_words.exists():
-            shutil.copy2(shared_wav, wav_path)
-            shutil.copy2(shared_words, words_path)
+        cached = _read_cached_segment(wav_path, words_path)
+        if cached is None and shared_wav is not None and shared_words is not None:
+            try:
+                if _read_cached_segment(shared_wav, shared_words) is not None:
+                    _atomic_copy(shared_wav, wav_path)
+                    _atomic_copy(shared_words, words_path)
+                    cached = _read_cached_segment(wav_path, words_path)
+            except OSError:
+                cached = None
 
         raw_evidence: list[list] = []
         repairs: list[dict] = []
-        if not (wav_path.exists() and words_path.exists()):
+        if cached is None:
+            # Cache corruption is recoverable; do not synthesize into a stale pair.
+            for path in (wav_path, words_path, raw_words_path):
+                path.unlink(missing_ok=True)
             if engine == "kokoro":
                 raw_words, dur, head_trim = _synth_kokoro_trimmed(spoken, beat_voice, _rate_to_speed(rate), wav_path)
             else:
@@ -610,14 +654,12 @@ def build_voice_timeline(
             words_path.write_text(json.dumps(words), encoding="utf-8")
             if shared_wav is not None and shared_words is not None:
                 try:
-                    shutil.copy2(wav_path, shared_wav)
-                    shutil.copy2(words_path, shared_words)
+                    _atomic_copy(wav_path, shared_wav)
+                    _atomic_copy(words_path, shared_words)
                 except OSError:
                     pass
         else:
-            with wave.open(str(wav_path), "rb") as wf:
-                dur = wf.getnframes() / float(wf.getframerate())
-            cached_words = json.loads(words_path.read_text(encoding="utf-8"))
+            dur, cached_words = cached
             if raw_words_path.exists():
                 try:
                     raw_evidence = json.loads(raw_words_path.read_text(encoding="utf-8"))
