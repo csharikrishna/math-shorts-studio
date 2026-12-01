@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from fractions import Fraction
+from decimal import Decimal
+from studio.education.visual_progressions import percent_model
 import math
 import random
 from typing import Any
@@ -11,10 +13,13 @@ import sympy as sp
 
 from studio.ai.expr import compile_expr
 from studio.education.safe_math import choice_key, numeric_value, parse_school_expression
+from studio.education.teaching_steps import linear_states
+from studio.education.objective_variants import select_variant
 
 
 class WorkedExample(BaseModel):
     capability_id: str = ""
+    objective_variant: str = ""
     problem: str
     knowns: list[str] = Field(default_factory=list)
     goal: str
@@ -28,6 +33,7 @@ class WorkedExample(BaseModel):
 
 class PracticeQuestion(BaseModel):
     capability_id: str = ""
+    objective_variant: str = ""
     question: str
     choices: list[str] = Field(default_factory=list)
     correct_index: int = 0
@@ -50,7 +56,7 @@ def _canonical_choice_key(raw: str) -> str:
     return choice_key(raw)
 
 
-def _distinct_randomized_choices(ans: str, distractors: list[str], *, seed: int = 42) -> tuple[list[str], int]:
+def _distinct_randomized_choices(ans: str, distractors: list[str], *, seed: int = 42, strict: bool = False) -> tuple[list[str], int]:
     """Build 4 mathematically distinct answer choices and place correct_answer at a seeded index."""
     seen_keys = {_canonical_choice_key(ans)}
     cleaned_dist: list[str] = []
@@ -61,6 +67,8 @@ def _distinct_randomized_choices(ans: str, distractors: list[str], *, seed: int 
             cleaned_dist.append(d)
         if len(cleaned_dist) == 3:
             break
+    if strict and len(cleaned_dist) < 3:
+        raise ValueError("Insufficient mathematically distinct topic-specific distractors")
     pad_n = 11
     while len(cleaned_dist) < 3:
         cand = str(pad_n)
@@ -207,20 +215,13 @@ def exact_decimal_add(a_hundredths: int, b_hundredths: int) -> dict[str, Any]:
 
 
 def solve_linear_equation_steps(a: int, b: int, c: int, d: int) -> dict[str, Any]:
-    if a == c:
-        raise ValueError("Linear coefficient (a - c) must be nonzero for a unique solution.")
-    x_exact = Fraction(d - b, a - c)
-    rhs_const = d - b
-    lhs_coeff = a - c
-    lhs_str = f"{a}x + {b}" if b >= 0 else f"{a}x - {abs(b)}"
-    rhs_str = f"{c}x + {d}" if c != 0 else f"{d}"
-    mid_eq = f"{lhs_coeff}x + {b} = {d}" if c != 0 else f"{a}x + {b} = {d}"
-    steps = [f"Start with the balanced equation: {lhs_str} = {rhs_str}."]
-    if c != 0:
-        steps.append(f"Subtract {c}x from both sides: {mid_eq}.")
-    steps.append(f"Subtract {b} from both sides: {lhs_coeff}x = {rhs_const}.")
-    steps.append(f"Divide both sides by {lhs_coeff}: x = {x_exact}.")
-    return {"equation": f"{lhs_str} = {rhs_str}", "mid_lhs": f"{lhs_coeff}x", "mid_rhs": f"{rhs_const}", "solution": str(x_exact), "solution_float": float(x_exact), "steps": steps}
+    states = linear_states(a, b, c, d)
+    first, final = states[0], states[-1]
+    solution = final.solution
+    steps = [f"Start with the balanced equation: {first.lhs} = {first.rhs}."]
+    steps.extend(f"{state.instruction} This gives {state.lhs} = {state.rhs}." for state in states[1:])
+    return {"equation": f"{first.lhs} = {first.rhs}", "mid_lhs": f"{a-c}x", "mid_rhs": str(d-b),
+            "solution": str(solution), "solution_float": float(solution), "steps": steps}
 
 
 def solve_quadratic_steps(a: int, b: int, c: int) -> dict[str, Any]:
@@ -299,11 +300,17 @@ def integer_number_line_op(start: int, delta: int) -> dict[str, Any]:
 
 
 def ratio_and_percentage_steps(part: int, whole: int) -> dict[str, Any]:
-    if whole <= 0 or part < 0:
-        raise ValueError("Whole must be positive and part non-negative.")
+    pct, _ = percent_model(part, whole)
     f = Fraction(part, whole)
-    pct = Fraction(part * 100, whole)
-    pct_str = f"{float(pct):g}%"
+    den = pct.denominator
+    while den % 2 == 0:
+        den //= 2
+    while den % 5 == 0:
+        den //= 5
+    if den == 1:
+        pct_str = format(Decimal(pct.numerator) / Decimal(pct.denominator), "f") + "%"
+    else:
+        pct_str = f"{pct.numerator}/{pct.denominator}%"
     return {
         "part": part,
         "whole": whole,
@@ -314,7 +321,7 @@ def ratio_and_percentage_steps(part: int, whole: int) -> dict[str, Any]:
         "percent": pct_str,
         "steps": [
             f"Write the comparison as a part-to-whole fraction: {part}/{whole}.",
-            f"Scale both terms so the whole equals 100: ({part}/{whole}) times 100 equals {pct_str}.",
+            f"Multiply the part-to-whole fraction by 100 to get the percentage: ({part}/{whole}) times 100 = {pct_str}.",
         ],
     }
 
@@ -369,16 +376,22 @@ def exact_statistics_mean_median(values: list[int]) -> dict[str, Any]:
     s_vals = sorted(int(v) for v in values)
     n = len(s_vals)
     mean_f = Fraction(sum(s_vals), n)
+    # Preserve the exact mean; use a decimal only when it terminates.
+    den = mean_f.denominator
+    for factor in (2, 5):
+        while den % factor == 0:
+            den //= factor
+    mean_text = format(Decimal(mean_f.numerator) / Decimal(mean_f.denominator), "f") if den == 1 else str(mean_f)
     med = s_vals[n // 2] if n % 2 == 1 else Fraction(s_vals[n // 2 - 1] + s_vals[n // 2], 2)
     return {
         "values": values,
         "sorted": s_vals,
-        "mean": str(round(float(mean_f), 3)).rstrip("0").rstrip("."),
+        "mean": mean_text,
         "median": str(med),
         "range": s_vals[-1] - s_vals[0],
         "steps": [
             f"Sort the data in order: {s_vals}.",
-            f"Sum all {n} values ({sum(s_vals)}) and divide by {n} to get mean {float(mean_f):g}; middle number is median {med}.",
+            f"Sum all {n} values ({sum(s_vals)}) and divide by {n} to get mean {mean_text}; median is {med}.",
         ],
     }
 
@@ -449,22 +462,44 @@ def calculus_secant_to_tangent(expr_str: str, x0: float, h_values: list[float] |
 def exact_definite_integral(expr_str: str, a: float, b: float) -> dict[str, Any]:
     x = sp.Symbol("x", real=True)
     sym_expr = parse_school_expression(expr_str, variable=x)
-    exact_area = float(sp.integrate(sym_expr, (x, a, b)))
-    fn = compile_expr(expr_str, ("x",))
-    def _riemann(n: int) -> float:
-        dx = (b - a) / n
-        return round(sum(float(fn(x=a + (i + 0.5) * dx)) * dx for i in range(n)), 4)
+    exact_expr = sp.integrate(sym_expr, (x, sp.Rational(str(a)), sp.Rational(str(b))))
+    exact_area = float(exact_expr)
+    exact_text = str(exact_expr)
+    lower, upper = sp.Rational(str(a)), sp.Rational(str(b))
+    def _riemann_exact(n: int):
+        dx = (upper-lower)/n
+        return sp.simplify(sum(sym_expr.subs(x, lower+(i+sp.Rational(1,2))*dx)*dx for i in range(n)))
+    q4,q8=_riemann_exact(4),_riemann_exact(8)
+    r4,r8=round(float(q4),6),round(float(q8),6)
+    midpoint_exact=bool(sp.simplify(q4-exact_expr)==0 and sp.simplify(q8-exact_expr)==0)
+    linear=sp.Poly(sym_expr,x).degree()<=1
+    exact_kind="for this linear function" if linear else "for this interval"
+    t4,t8=(str(q4),str(q8)) if midpoint_exact else (format(r4,".10g"),format(r8,".10g"))
+    steps=(
+        [f"Midpoint rectangles already give the exact area {t4} {exact_kind}.",
+         f"Doubling to eight rectangles preserves the exact value {t8}.",
+         f"The exact definite integral is {exact_text}."]
+        if midpoint_exact else
+        [f"Slice the interval [{a:g}, {b:g}] into 4 midpoint rectangles giving an approximation of {r4:g}.",
+         f"Refine to 8 rectangles giving an approximation of {r8:g}.",
+         f"The exact definite integral is {exact_text}."]
+    )
     return {
         "expr": expr_str,
         "a": a,
         "b": b,
+        # Preserve the legacy numeric field for rendering and consumers; use
+        # the symbolic value for all exact mathematical statements.
         "area_exact": round(exact_area, 4),
-        "riemann_n4": _riemann(4),
-        "riemann_n8": _riemann(8),
-        "steps": [
-            f"Slice the interval [{a:g}, {b:g}] into 4 midpoint rectangles giving area {_riemann(4):g}.",
-            f"Refine to 8 rectangles giving {_riemann(8):g}, approaching the exact definite integral {exact_area:g}.",
-        ],
+        "integral_exact_text": exact_text,
+        "integral_numeric": exact_area,
+        "midpoint_exact": midpoint_exact,
+        "midpoint_linear": bool(linear),
+        "riemann_n4": r4,
+        "riemann_n8": r8,
+        "riemann_n4_text": t4,
+        "riemann_n8_text": t8,
+        "steps": steps,
     }
 
 
@@ -576,8 +611,10 @@ def generate_worked_example(
     grade: int = 5,
     difficulty: str = "standard",
     seed: int = 10,
+    objective_variant: str | None = None,
     **kwargs: Any,
 ) -> WorkedExample:
+    variant = select_variant(kind, explicit=objective_variant or None)
     p = {**sample_capability_params(kind, grade=grade, difficulty=difficulty, seed=seed), **kwargs}
     if kind == "addition_concrete":
         a, b = int(p["a"]), int(p["b"])
@@ -739,12 +776,14 @@ def generate_worked_example(
         r = exact_area_perimeter(w, h)
         return WorkedExample(
             capability_id="area_perimeter",
-            problem=f"Find the area of a {w} by {h} rectangle.",
+            objective_variant=variant,
+            problem=f"Find the {variant} of a {w} by {h} rectangle.",
             knowns=[f"Width {w}", f"Height {h}"],
-            goal="Count total unit squares inside.",
+            goal="Measure the total boundary length." if variant == "perimeter" else "Count total unit squares inside.",
             steps=r["steps"],
-            final_answer=str(r["area"]),
-            common_mistake=f"Adding all four sides (perimeter = {r['perimeter']}) instead of multiplying width and height.",
+            final_answer=str(r[variant]),
+            common_mistake=(f"Multiplying width and height gives area {r['area']}, not perimeter." if variant == "perimeter"
+                            else f"Adding all four sides (perimeter = {r['perimeter']}) instead of multiplying width and height."),
             params={"width": w, "height": h},
             seed=seed,
         )
@@ -795,12 +834,13 @@ def generate_worked_example(
         r = exact_statistics_mean_median(vals)
         return WorkedExample(
             capability_id="statistics_mean_median",
-            problem=f"Find the median of {', '.join(str(v) for v in vals)}.",
+            objective_variant=variant,
+            problem=f"Find the {variant} of {', '.join(str(v) for v in vals)}.",
             knowns=[f"Sorted values {r['sorted']}"],
-            goal="Find the exact middle value after sorting.",
-            steps=r["steps"],
-            final_answer=r["median"],
-            common_mistake="Picking the middle element before sorting the list.",
+            goal={"median":"Find the exact middle value after sorting.", "mean":"Divide the total by the number of values.", "range":"Subtract the smallest value from the largest."}[variant],
+            steps=r["steps"] + ([f"Subtract the minimum {min(vals)} from the maximum {max(vals)} to obtain range {r['range']}."] if variant=="range" else []),
+            final_answer=str(r[variant]),
+            common_mistake={"median":"Picking the middle element before sorting the list.", "mean":"Dividing by the wrong count or selecting the middle value instead.", "range":"Using the largest value alone instead of subtracting the smallest."}[variant],
             params={"values": vals},
             seed=seed,
         )
@@ -824,12 +864,13 @@ def generate_worked_example(
         r = right_triangle_trig(opp, adj)
         return WorkedExample(
             capability_id="right_triangle_trig",
-            problem=f"In a right triangle with opposite side {opp:g} and adjacent side {adj:g}, find sin(theta).",
+            objective_variant=variant,
+            problem=f"In a right triangle with opposite side {opp:g} and adjacent side {adj:g}, find {variant}(theta).",
             knowns=[f"Opposite = {opp:g}", f"Adjacent = {adj:g}", f"Hypotenuse = {r['hyp_display']}"],
-            goal="Compute sin(theta) = opposite / hypotenuse.",
+            goal={"sin":"Compute opposite / hypotenuse.", "cos":"Compute adjacent / hypotenuse.", "tan":"Compute opposite / adjacent."}[variant],
             steps=r["steps"],
-            final_answer=str(r["sin_frac"]),
-            common_mistake="Dividing opposite by adjacent (tangent) instead of by hypotenuse (sine).",
+            final_answer=str(r[variant+"_frac"]),
+            common_mistake="Choosing a ratio that uses the wrong pair of sides relative to theta.",
             params={"opp": opp, "adj": adj},
             seed=seed,
         )
@@ -857,8 +898,8 @@ def generate_worked_example(
             knowns=[f"Curve y = {expr_s}", f"Interval [{a:g}, {b:g}]"],
             goal="Compute the definite integral.",
             steps=r["steps"],
-            final_answer=f"{r['area_exact']:g}",
-            common_mistake="Stopping at the rough 4-rectangle estimate instead of the exact limit.",
+            final_answer=r["integral_exact_text"],
+            common_mistake=("Assuming midpoint sums are always exact for every curve." if r["midpoint_exact"] else "Stopping at a rectangle approximation instead of the exact integral."),
             params={"expr": expr_s, "a": a, "b": b},
             seed=seed,
         )
@@ -872,6 +913,7 @@ def generate_practice_question(
     difficulty: str = "standard",
     seed: int = 42,
     worked: WorkedExample | None = None,
+    objective_variant: str | None = None,
     **kwargs: Any,
 ) -> PracticeQuestion:
     """Generate a mathematically distinct, verified independent practice exercise via seeded sampling."""
@@ -880,8 +922,10 @@ def generate_practice_question(
         **sample_capability_params(kind, grade=grade, difficulty=difficulty, seed=seed + 17, exclude_params=excl),
         **kwargs,
     }
-    we_p = generate_worked_example(kind, grade=grade, difficulty=difficulty, seed=seed + 17, **p_kwargs)
+    variant = select_variant(kind, explicit=objective_variant or (worked.objective_variant if worked else None) or None)
+    we_p = generate_worked_example(kind, grade=grade, difficulty=difficulty, seed=seed + 17, objective_variant=variant, **p_kwargs)
     ans = we_p.final_answer
+    strict_choices = False
 
     if kind == "addition_concrete":
         a, b = p_kwargs["a"], p_kwargs["b"]
@@ -900,6 +944,21 @@ def generate_practice_question(
         r, c = p_kwargs["rows"], p_kwargs["cols"]
         dists = [str(r + c), str(r * c + c), str(max(1, r * c - r))]
         hint = f"Add {c} together {r} times."
+    elif kind == "division_sharing":
+        total, groups = p_kwargs["total"], p_kwargs["groups"]
+        q, rem = divmod(total, groups)
+        def answer(quotient: int, remainder: int) -> str:
+            return str(quotient) if remainder == 0 else f"{quotient} remainder {remainder}"
+        dists = [answer(q+1, rem), answer(max(0,q-1),rem), answer(q,(rem+1)%groups)]
+        hint = "Check that quotient times groups plus remainder equals the total."
+    elif kind == "factors_multiples":
+        n = p_kwargs["n"]
+        factors = exact_factors_multiples(n)["factors"]
+        def listed(values: list[int]) -> str:
+            return ", ".join(str(v) for v in sorted(set(values)))
+        nonfactor = next(k for k in range(2,n+2) if n%k)
+        dists = [listed(factors[1:]), listed(factors[:-1]), listed(factors+[nonfactor])]
+        hint = "List every positive integer that divides the number without a remainder."
     elif kind == "equivalent_fractions":
         nm, dn, fc = p_kwargs["num"], p_kwargs["den"], p_kwargs["factor"]
         dists = [f"{nm}/{dn * fc}", f"{nm * fc}/{dn}", f"{nm + fc}/{dn + fc}"]
@@ -918,8 +977,58 @@ def generate_practice_question(
         hint = f"Start at {st} and step {abs(dl)} units to the {'right' if dl >= 0 else 'left'}."
     elif kind == "ratios_percentages":
         pt, wh = p_kwargs["part"], p_kwargs["whole"]
-        dists = [f"{pt * 10 + 5}%", f"{wh}%", f"{max(1, (pt * 100) // wh + 15)}%"]
-        hint = f"Scale {pt}/{wh} so the denominator equals 100."
+        pct = Fraction(100 * pt, wh)
+        # Confuse raw counts with percentages, forget the scaling, or
+        # confuse the complement. Keep exact values even for repeating ratios.
+        candidates = [Fraction(pt), Fraction(wh), Fraction(pt, wh),
+                      100 - pct, pct / 10, pct * 10, pct + 1, pct + 2, pct + 3]
+        dists = [f"{v}%" for v in candidates]
+        strict_choices = True
+        hint = f"Multiply {pt}/{wh} by 100 to find the percentage."
+    elif kind == "area_perimeter":
+        w, h = p_kwargs["width"], p_kwargs["height"]
+        area = w * h
+        if variant == "perimeter":
+            perim=2*(w+h)
+            dists=[str(v) for v in (area,w+h,2*w+h,w+2*h,2*w,2*h,perim+1,perim-1,perim+2)]
+            hint="Add all four sides: width + height + width + height."
+        else:
+            dists = [str(v) for v in (2*(w+h), w+h, w*w, h*h,
+                                      (w-1)*h, w*(h-1), area+w, area+h, area+w+h)]
+            hint = "Multiply width by height; perimeter measures the boundary instead."
+        strict_choices = True
+    elif kind == "exponents_powers":
+        b, e = p_kwargs["base"], p_kwargs["exp"]
+        dists = [str(v) for v in (b*e, b+e, b**(e-1), e**b,
+                                  b**(e+1), b**e+b, b**e-b)]
+        strict_choices = True
+        hint = f"Multiply {e} copies of {b}, not the base by the exponent."
+    elif kind == "coordinate_points":
+        dx = p_kwargs["x2"] - p_kwargs["x1"]
+        dy = p_kwargs["y2"] - p_kwargs["y1"]
+        slope = Fraction(dy, dx)
+        values = [Fraction(dx, dy)] if dy else []
+        values += [-slope, Fraction(dy), Fraction(dx), slope+1, slope-1, slope+2]
+        dists = [str(v) for v in values]
+        strict_choices = True
+        hint = "Divide the change in y by the change in x, keeping the signs."
+    elif kind == "statistics_mean_median":
+        vals = p_kwargs["values"]
+        ordered = sorted(vals)
+        n = len(vals)
+        target = Fraction(ans)
+        # Wrongly use a different summary, unsorted midpoint, extremes,
+        # range, or a neighboring position in the sorted sequence.
+        middle = Fraction(vals[n//2]) if n % 2 else Fraction(vals[n//2-1]+vals[n//2], 2)
+        values = [Fraction(sum(vals), n), middle, Fraction(ordered[0]),
+                  Fraction(ordered[-1]), Fraction(ordered[-1]-ordered[0]),
+                  Fraction(ordered[max(0,n//2-1)]), Fraction(ordered[min(n-1,n//2+1)]),
+                  Fraction(exact_statistics_mean_median(vals)["median"]), target-1, target+1, target+2]
+        dists = [str(v) for v in values]
+        strict_choices = True
+        hint = {"median":"Sort the numbers first, then locate the middle (average the two middle values if needed).",
+                "mean":"Add all values and divide by the number of values.",
+                "range":"Subtract the smallest value from the largest."}[variant]
     elif kind == "linear_equation":
         sol_i = solve_linear_equation_steps(**p_kwargs)["solution_float"]
         dists = [f"x = {int(sol_i) + 1}", f"x = {max(0, int(sol_i) - 1)}", f"x = {int(sol_i) + 3}"]
@@ -930,22 +1039,38 @@ def generate_practice_question(
     elif kind == "right_triangle_trig":
         opp, adj = p_kwargs["opp"], p_kwargs["adj"]
         hyp_i = int(round(math.hypot(opp, adj)))
-        dists = [f"{int(adj)}/{hyp_i}", f"{int(opp)}/{int(adj)}", f"{hyp_i}/{int(opp)}"]
-        hint = "Compute hypotenuse first, then divide opposite by hypotenuse."
+        tr = right_triangle_trig(opp,adj)
+        dists = [tr["sin_frac"],tr["cos_frac"],tr["tan_frac"],f"{hyp_i}/{int(opp)}",f"{hyp_i}/{int(adj)}",f"{int(adj)}/{int(opp)}","0","1"]
+        strict_choices = True
+        hint = {"sin":"Divide opposite by hypotenuse.", "cos":"Divide adjacent by hypotenuse.", "tan":"Divide opposite by adjacent."}[variant]
     elif kind in ("secant_to_tangent", "calculus"):
         ex, x0 = p_kwargs["expr"], p_kwargs["x0"]
         y_val = compile_expr(ex, ("x",))(x=x0)
         sl_val = safe_numeric_from_sympy_str(ans)
         dists = [f"{y_val:g}", f"{sl_val + 1.5:g}", f"{max(0.5, sl_val - 1.5):g}"]
         hint = f"Use the derivative f'({x0:g}), not f({x0:g})."
+    elif kind == "definite_integral_area":
+        a, b = p_kwargs["a"], p_kwargs["b"]
+        exact = parse_school_expression(ans)
+        x = sp.Symbol("x", real=True)
+        expression = parse_school_expression(p_kwargs["expr"], variable=x)
+        lower, upper = sp.Rational(str(a)), sp.Rational(str(b))
+        span = upper - lower
+        left, right = expression.subs(x, lower), expression.subs(x, upper)
+        values = [right-left, span*right, span*left, exact/2, exact*2,
+                  exact+span, exact-span, exact+1, exact-1, exact+2]
+        dists = [str(v) for v in values]
+        strict_choices = True
+        hint = "Find an antiderivative and subtract its value at the lower limit from its value at the upper limit."
     else:
         val_n = safe_numeric_from_sympy_str(ans) if "/" not in ans and "," not in ans and "remainder" not in ans else 9
         dists = [f"{val_n + 2:g}", f"{max(1, val_n - 2):g}", f"{val_n * 2:g}"]
         hint = "Check each step with a concrete picture or calculation."
 
-    choices, c_idx = _distinct_randomized_choices(ans, dists, seed=seed)
+    choices, c_idx = _distinct_randomized_choices(ans, dists, seed=seed, strict=strict_choices)
     return PracticeQuestion(
         capability_id=we_p.capability_id,
+        objective_variant=variant,
         question=we_p.problem,
         choices=choices,
         correct_index=c_idx,

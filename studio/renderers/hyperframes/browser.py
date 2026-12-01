@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import atexit
 import functools
 import http.server
 import json
@@ -9,9 +10,11 @@ import os
 import shutil
 import socketserver
 import subprocess
+import tempfile
 import threading
 import time
 import urllib.parse
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -132,7 +135,6 @@ class _LoopbackHandler(http.server.SimpleHTTPRequestHandler):
 
 def _start_loopback_server(root_dir: Path) -> tuple[socketserver.TCPServer, int]:
     handler = functools.partial(_LoopbackHandler, root_dir=root_dir)
-    socketserver.TCPServer.allow_reuse_address = True
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     port = int(server.server_address[1])
     t = threading.Thread(target=server.serve_forever, daemon=True)
@@ -140,14 +142,68 @@ def _start_loopback_server(root_dir: Path) -> tuple[socketserver.TCPServer, int]
     return server, port
 
 
+def close_process(proc: subprocess.Popen, *, timeout: float = 5.0) -> None:
+    """Reap the process (and Windows child tree) and close owned streams, even on startup failure."""
+    try:
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                if os.name == "nt":
+                    subprocess.run(
+                        ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        check=False,
+                    )
+                if proc.poll() is None:
+                    proc.kill()
+                proc.wait(timeout=timeout)
+        else:
+            proc.wait()
+        if os.name == "nt" and proc.pid:
+            # Ensure detached Chromium helper children (crashpad/GPU/renderer) do not hold user_data_dir locks.
+            subprocess.run(
+                ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+    finally:
+        for stream in (proc.stdin, proc.stdout, proc.stderr):
+            if stream is not None and not stream.closed:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
+
+
 def _launch_chrome_cdp(url: str, width: int, height: int, user_data_dir: Path) -> tuple[subprocess.Popen[str], str]:
+    """Try GPU compositing on Windows; retry startup once in a fresh CPU profile."""
+    mode = os.environ.get("STUDIO_CHROME_GPU", "auto").lower()
+    if mode not in ("auto", "gpu", "cpu"):
+        raise ValueError("STUDIO_CHROME_GPU must be auto, gpu or cpu")
+    gpu = mode == "gpu" or (mode == "auto" and os.name == "nt")
+    try:
+        return _launch_chrome_once(url,width,height,user_data_dir,gpu=gpu)
+    except (RuntimeError, OSError, TimeoutError):
+        if not gpu:
+            raise
+        fallback = user_data_dir / "cpu_fallback"
+        fallback.mkdir(parents=True, exist_ok=False)
+        print("      ! Chromium GPU startup failed; retrying with software compositing")
+        return _launch_chrome_once(url,width,height,fallback,gpu=False)
+
+
+def _launch_chrome_once(url: str, width: int, height: int, user_data_dir: Path, *, gpu: bool) -> tuple[subprocess.Popen[str], str]:
     chrome = find_chromium_binary()
     if not chrome:
         raise RuntimeError("No local Chrome/Chromium/Edge binary found on system for HyperFramesBackend.")
     cmd = [
         chrome,
         "--headless=new",
-        "--disable-gpu",
+        *([] if gpu else ["--disable-gpu"]),
         "--no-first-run",
         "--no-default-browser-check",
         "--disable-background-networking",
@@ -158,11 +214,11 @@ def _launch_chrome_cdp(url: str, width: int, height: int, user_data_dir: Path) -
         f"--window-size={width},{height}",
         "about:blank",
     ]
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
     ws_url = ""
-    deadline = time.time() + 15.0
+    deadline = time.monotonic() + 15.0
     port_file = user_data_dir / "DevToolsActivePort"
-    while time.time() < deadline:
+    while time.monotonic() < deadline:
         if port_file.exists():
             try:
                 lines = [ln.strip() for ln in port_file.read_text(encoding="utf-8", errors="ignore").splitlines() if ln.strip()]
@@ -172,24 +228,42 @@ def _launch_chrome_cdp(url: str, width: int, height: int, user_data_dir: Path) -
                 ws_url = f"ws://127.0.0.1:{lines[0]}{lines[1]}"
                 break
         if proc.poll() is not None:
-            err = proc.stderr.read() if proc.stderr else ""
-            raise RuntimeError(f"Chromium exited early ({proc.returncode}): {err}")
+            code = proc.returncode
+            close_process(proc)
+            raise RuntimeError(f"Chromium exited early ({code}).")
         time.sleep(0.05)
 
     if not ws_url:
-        proc.terminate()
+        close_process(proc)
         raise RuntimeError("Timed out waiting for Chromium DevToolsActivePort.")
 
     import urllib.request
 
     port = ws_url.split("://127.0.0.1:", 1)[1].split("/", 1)[0]
-    pages_json = urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5).read().decode("utf-8")
-    pages = json.loads(pages_json)
-    page_ws = next((p["webSocketDebuggerUrl"] for p in pages if p.get("type") == "page" and "webSocketDebuggerUrl" in p), "")
-    if not page_ws:
-        proc.terminate()
-        raise RuntimeError("No page WebSocket debugger URL exposed by Chromium.")
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5) as response:
+            pages = json.loads(response.read().decode("utf-8"))
+        page_ws = next((p["webSocketDebuggerUrl"] for p in pages if p.get("type") == "page" and "webSocketDebuggerUrl" in p), "")
+        if not page_ws:
+            raise RuntimeError("No page WebSocket debugger URL exposed by Chromium.")
+    except BaseException:
+        close_process(proc)
+        raise
     return proc, page_ws
+
+
+def _is_local_resource(url: str) -> bool:
+    """Allow local renderer assets without accepting lookalike host prefixes."""
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        if parsed.scheme in ("data", "blob", "about"):
+            return True
+        return (parsed.scheme == "http"
+                and parsed.hostname in ("127.0.0.1", "localhost")
+                and parsed.username is None and parsed.password is None
+                and parsed.port is not None)
+    except ValueError:
+        return False
 
 
 class _CDPClient:
@@ -215,7 +289,7 @@ class _CDPClient:
             if msg.get("method") == "Fetch.requestPaused":
                 rid = msg["params"]["requestId"]
                 req_url = str(msg["params"].get("request", {}).get("url", ""))
-                allow = req_url.startswith(("http://127.0.0.1", "http://localhost", "data:", "blob:", "about:"))
+                allow = _is_local_resource(req_url)
                 self._msg_id += 1
                 if allow:
                     self._ws.send(json.dumps({"id": self._msg_id, "method": "Fetch.continueRequest", "params": {"requestId": rid}}))
@@ -233,3 +307,85 @@ class _CDPClient:
 
     def close(self) -> None:
         self._ws.close()
+
+
+# Warm browser reuse is opt-in until Windows GPU/CPU parity is measured.
+# One process, one active lease, fresh incognito context per video.
+_WARM_LOCK = threading.RLock()
+_WARM: dict[str, Any] = {}
+_WARM_MAX_JOBS = 8
+
+
+def _close_warm_locked() -> None:
+    proc = _WARM.get("proc")
+    profile = _WARM.get("profile")
+    _WARM.clear()
+    try:
+        if proc is not None:
+            close_process(proc)
+    finally:
+        if profile is not None:
+            shutil.rmtree(profile, ignore_errors=True)
+
+
+def close_warm_browser() -> None:
+    with _WARM_LOCK:
+        _close_warm_locked()
+
+
+atexit.register(close_warm_browser)
+
+
+def _warm_target(width: int, height: int) -> tuple[_CDPClient, str, str]:
+    import urllib.request
+    proc = _WARM.get("proc")
+    if proc is None or proc.poll() is not None or _WARM.get("jobs", 0) >= _WARM_MAX_JOBS:
+        _close_warm_locked()
+        profile = Path(tempfile.mkdtemp(prefix="hf_warm_"))
+        _WARM["profile"] = profile
+        proc, page = _launch_chrome_cdp("about:blank", width, height, profile)
+        _WARM["proc"] = proc
+        _WARM["base"] = "http://" + urllib.parse.urlsplit(page).netloc
+        _WARM["jobs"] = 0
+    base = _WARM["base"]
+    with urllib.request.urlopen(base + "/json/version", timeout=5) as response:
+        browser_url = json.load(response)["webSocketDebuggerUrl"]
+    browser = _CDPClient(browser_url)
+    try:
+        context = browser.call("Target.createBrowserContext")["browserContextId"]
+        target = browser.call("Target.createTarget", {"url":"about:blank","browserContextId":context})["targetId"]
+        with urllib.request.urlopen(base + "/json/list", timeout=5) as response:
+            pages = json.load(response)
+        ws = next(p["webSocketDebuggerUrl"] for p in pages if p.get("id") == target)
+        _WARM["jobs"] += 1
+        return browser, context, ws
+    except BaseException:
+        browser.close()
+        raise
+
+
+@contextmanager
+def browser_lease(url: str, width: int, height: int, profile: Path, *, force_cold: bool = False):
+    """Yield a page socket, disposing all per-job state; never reuse a failed process."""
+    if not force_cold and os.environ.get("STUDIO_CHROME_WARM", "0") == "1":
+        with _WARM_LOCK:
+            try:
+                browser, context, ws = _warm_target(width, height)
+            except Exception:
+                _close_warm_locked()
+                print("      ! Warm Chromium unavailable; using isolated cold browser")
+            else:
+                try:
+                    yield ws
+                    browser.call("Target.disposeBrowserContext", {"browserContextId": context})
+                except BaseException:
+                    _close_warm_locked()
+                    raise
+                finally:
+                    browser.close()
+                return
+    proc, ws = _launch_chrome_cdp(url, width, height, profile)
+    try:
+        yield ws
+    finally:
+        close_process(proc)

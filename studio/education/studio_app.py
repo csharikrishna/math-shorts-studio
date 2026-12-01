@@ -2,16 +2,20 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
-import threading
-import uuid
 import shutil
+import threading
+import time
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
 from studio.education.capabilities import MATH_CAPABILITIES
+from studio.education.worked_inputs import input_contract
+from studio.education.objective_variants import VARIANTS
 from studio.education.planner import UnsupportedTopicError
 from studio.education.profiles import CBSE_MATH_INDEX, LessonRequest
 from studio.education.reviewed_lesson import build_reviewed_draft, read_render_draft
@@ -20,9 +24,11 @@ from studio.providers import get_provider
 from studio.provenance import sha256_file
 from studio.renderers import get_backend
 
+_LOG = logging.getLogger(__name__)
 _JOBS: dict[str, dict[str, Any]] = {}
 _CANCEL_EVENTS: dict[str, threading.Event] = {}
 _JOBS_LOCK = threading.Lock()
+_JOB_STORE_ERROR: str | None = None
 _RENDER_SEMAPHORE = threading.BoundedSemaphore(1)
 _PREVIEW_SEMAPHORE = threading.BoundedSemaphore(1)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -34,46 +40,77 @@ _ACTIVE = {"queued", "rendering", "planning"}
 _RETRYABLE = {"failed", "cancelled", "interrupted_recoverable"}
 
 
+class _UnavailableProvider:
+    name = "gemini"
+    free_only = True
+
+    def generate_structured(self, *args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("Free provider could not be initialized; using offline direction.")
+
+
 def _draft_store() -> DraftStore:
     return DraftStore(JOBS_STORE_PATH.parent / "lesson_drafts")
 
 
 def _persist_jobs_locked() -> None:
+    if _JOB_STORE_ERROR is not None:
+        raise OSError(_JOB_STORE_ERROR)
     atomic_json(JOBS_STORE_PATH, _JOBS)
 
 
 def _load_persisted_jobs() -> None:
+    global _JOB_STORE_ERROR
     if not JOBS_STORE_PATH.exists():
         return
     try:
         raw = json.loads(JOBS_STORE_PATH.read_text(encoding="utf-8"))
         if not isinstance(raw, dict):
             raise ValueError("Expected a job dictionary")
+        restored = {}
+        for jid, data in raw.items():
+            if not isinstance(data, dict) or data.get("job_id") != jid:
+                raise ValueError(f"Invalid persisted job entry: {jid}")
+            if data.get("status") in _ACTIVE:
+                data["status"] = "interrupted_recoverable"
+                data["progress"] = "Production interrupted. Retry from the saved draft."
+            restored[jid] = data
         with _JOBS_LOCK:
-            for jid, data in raw.items():
-                if not isinstance(data, dict):
-                    continue
-                if data.get("status") in _ACTIVE:
-                    data["status"] = "interrupted_recoverable"
-                    data["progress"] = "Production interrupted. Retry from the saved draft."
+            for jid, data in restored.items():
                 _JOBS.setdefault(jid, data)
+        _JOB_STORE_ERROR = None
     except (OSError, ValueError) as exc:
-        # Never silently discard a corrupt durable job index.
-        import warnings
-        warnings.warn(f"Could not restore studio jobs: {exc}", RuntimeWarning)
+        # Preserve the original index; never overwrite it with an empty queue.
+        _JOB_STORE_ERROR = "Job index could not be restored. Back up and repair studio_jobs.json, then restart."
+        _LOG.error("%s Cause: %s", _JOB_STORE_ERROR, exc)
 
 
 _load_persisted_jobs()
 
 
+def _update_job_locked(job_id: str, **changes: Any) -> None:
+    """Update and persist under the same lock; no published state on write failure."""
+    old = dict(_JOBS[job_id])
+    _JOBS[job_id].pop("persistence_error", None)
+    _JOBS[job_id].update(changes)
+    try:
+        _persist_jobs_locked()
+    except (OSError, ValueError, TypeError) as exc:
+        _JOBS[job_id] = {**old, "persistence_error": str(exc)}
+        raise
+
+
 def _update_job(job_id: str, **changes: Any) -> None:
     with _JOBS_LOCK:
-        _JOBS[job_id].update(changes)
-        try:
-            _persist_jobs_locked()
-        except OSError as exc:
-            _JOBS[job_id]["persistence_error"] = str(exc)
-            raise
+        _update_job_locked(job_id, **changes)
+
+
+def _finish_job(job_id: str, cancel_ev: threading.Event, **result: Any) -> None:
+    """Cancellation and publication compete under one lock, never both win."""
+    with _JOBS_LOCK:
+        if cancel_ev.is_set() or _JOBS[job_id].get("cancel_requested"):
+            _update_job_locked(job_id, status="cancelled", progress="Cancelled; output not released.")
+        else:
+            _update_job_locked(job_id, status="completed", **result)
 
 
 def list_output_library() -> list[dict[str, Any]]:
@@ -114,19 +151,35 @@ def list_output_library() -> list[dict[str, Any]]:
             "format": man.get("format_name", "widescreen_hd"),
             "theme": man.get("look_name", "light"),
             "media_url": f"/api/media/{jid}" if jid else None,
+            "review_url": f"/api/artifacts/{jid}/review" if jid else None,
+            "publication_url": f"/api/artifacts/{jid}/publication" if jid and (mp4.parent / "PUBLICATION.json").is_file() else None,
+            "caption_urls": {ext: f"/api/artifacts/{jid}/{ext}" for ext in ("srt", "vtt")
+                             if jid and mp4.with_name(mp4.stem.rsplit("_", 2)[0] + "." + ext).is_file()},
         })
     return items
 
 
 def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> None:
+    acquired = False
     try:
-        with _RENDER_SEMAPHORE:
+        while not cancel_ev.is_set():
+            if _RENDER_SEMAPHORE.acquire(timeout=0.1):
+                acquired = True
+                break
+        if not acquired:
+            _update_job(job_id, status="cancelled", progress="Cancelled before rendering.")
+            return
+        if acquired:
             if cancel_ev.is_set():
                 _update_job(job_id, status="cancelled", progress="Cancelled before rendering.")
                 return
             payload = _draft_store().get(draft_id)
             req, plan = read_render_draft(payload)
-            _update_job(job_id, status="rendering", progress="Rendering the reviewed lesson; no replanning.")
+            with _JOBS_LOCK:
+                if cancel_ev.is_set() or _JOBS[job_id].get("cancel_requested"):
+                    _update_job_locked(job_id, status="cancelled", progress="Cancelled before rendering.")
+                    return
+                _update_job_locked(job_id, status="rendering", progress="Rendering the reviewed lesson; no replanning.")
             slug = re.sub(r"[^a-z0-9]+", "_", plan.topic.lower()).strip("_")[:32] or "lesson"
             stem = f"k12_c{req.grade}_{slug}"
             prod_dir = OUTPUT_DIR / f"prod_{job_id}"
@@ -138,16 +191,45 @@ def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> N
             atomic_json(bdir / "reviewed_lesson.json", payload)
             atomic_json(bdir / "plan.json", payload["plan"])
             atomic_json(bdir / "instructional_plan.json", {"modules": payload["modules"]})
+            capture_started = 0.0
+
+            def report_progress(stage: str, current: int, total: int) -> None:
+                nonlocal capture_started
+                now = time.monotonic()
+                labels = {
+                    "audio": "Preparing narration and assets",
+                    "compile": "Compiling timed lesson",
+                    "mix": "Mixing and mastering synchronized audio",
+                    "capture": "Capturing and encoding frames",
+                    "finalize": "Finalizing video and audio",
+                    "retry": "Encoder interrupted; retrying once",
+                    "qa": "Checking video quality and evidence",
+                }
+                eta = None
+                if stage == "capture":
+                    if current == 0:
+                        capture_started = now
+                    elif capture_started and current < total and now - capture_started >= 3:
+                        eta = round((now - capture_started) * (total - current) / current)
+                with _JOBS_LOCK:
+                    job = _JOBS[job_id]
+                    if job.get("status") == "rendering" and not cancel_ev.is_set():
+                        # Live telemetry is ephemeral; do not fsync on every frame.
+                        job.update(progress=labels[stage], stage=stage,
+                                   frames_done=current, frames_total=total, capture_eta_s=eta)
+
             result = get_backend("hyperframes").render(
                 plan, slug=stem, format_name=req.format_name, look_name=req.theme,
                 out_path=out_mp4, build_dir=bdir, tts_engine="kokoro",
-                allow_edge_fallback=False, cancel_event=cancel_ev,
+                allow_edge_fallback=False, cancel_event=cancel_ev, progress=report_progress,
             )
             if cancel_ev.is_set():
                 _update_job(job_id, status="cancelled", progress="Cancelled; output not released.")
                 return
             man_p = out_mp4.with_suffix(".manifest.json")
             man = json.loads(man_p.read_text(encoding="utf-8"))
+            if man.get("git_commit_sha") != payload["source_commit"] or man.get("working_tree_fingerprint") != payload["source_tree"]:
+                raise ValueError("Application revision changed during production; generate a new preview.")
             if man.get("video_plan_sha256") != payload["plan_sha256"]:
                 raise ValueError("Rendered plan hash differs from reviewed draft.")
             if man.get("final_mp4_sha256") != sha256_file(out_mp4):
@@ -155,14 +237,19 @@ def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> N
             if man.get("renderer_config", {}).get("reviewed_lesson_sha256") != draft_id:
                 raise ValueError("Production manifest does not bind the reviewed lesson.")
             checks = {"REVIEW.json": man.get("renderer_config", {}).get("qa_evidence_sha256"),
-                      "caption_ir.json": man.get("caption_ir_sha256"), "REVIEW.md": man.get("qa_report_sha256")}
+                      "caption_ir.json": man.get("caption_ir_sha256"), "REVIEW.md": man.get("qa_report_sha256"),
+                      "semantic_schedule.json": man.get("renderer_config", {}).get("semantic_schedule_sha256"),
+                      "semantic_evidence.json": man.get("renderer_config", {}).get("semantic_evidence_sha256")}
+            if payload.get("publication"):
+                checks["PUBLICATION.json"] = man.get("renderer_config", {}).get("publication_sha256")
             for name, expected in checks.items():
                 src = bdir / name
                 if not expected or not src.is_file() or sha256_file(src) != expected:
                     raise ValueError(f"Production evidence failed integrity verification: {name}")
             # Export immutable lesson material and QA alongside the video, without exposing arbitrary paths.
             for name in ("reviewed_lesson.json", "plan.json", "instructional_plan.json",
-                         "caption_ir.json", "REVIEW.md", "REVIEW.json"):
+                         "caption_ir.json", "REVIEW.md", "REVIEW.json", "semantic_schedule.json", "semantic_evidence.json",
+                         *(("PUBLICATION.json",) if payload.get("publication") else ())):
                 src = bdir / name
                 if not src.is_file():
                     raise ValueError(f"Required production artifact missing: {name}")
@@ -173,7 +260,8 @@ def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> N
             if cancel_ev.is_set():
                 _update_job(job_id, status="cancelled", progress="Cancelled; output not released.")
                 return
-            _update_job(job_id, status="completed", progress=f"Rendered: {man.get('production_state', 'rendered')}.",
+            _finish_job(job_id, cancel_ev, stage="completed", capture_eta_s=None,
+                        progress=f"Rendered: {man.get('production_state', 'rendered')}.",
                         video_path=str(result.video_path), manifest_path=str(man_p),
                         production_state=man.get("production_state", "rendered"),
                         qa_overall_score=man.get("qa_overall_score", 0), duration_s=result.duration_s)
@@ -181,9 +269,19 @@ def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> N
         try:
             _update_job(job_id, status="cancelled" if cancel_ev.is_set() else "failed",
                         progress="Production stopped.", error=str(exc))
-        except OSError:
-            pass  # _update_job already records the persistence error for local inspection.
+        except (OSError, ValueError, TypeError):
+            # A dead worker must not remain active in memory and prevent retry.
+            # Do not advertise any artifact that could not be durably published.
+            with _JOBS_LOCK:
+                job = _JOBS[job_id]
+                job.update(status="interrupted_recoverable",
+                           progress="Could not save final job state. Retry the saved draft.")
+                job.pop("video_path", None)
+                job.pop("manifest_path", None)
+            _LOG.exception("Could not persist terminal state for job %s", job_id)
     finally:
+        if acquired:
+            _RENDER_SEMAPHORE.release()
         with _JOBS_LOCK:
             _CANCEL_EVENTS.pop(job_id, None)
 
@@ -194,7 +292,13 @@ def _enqueue(draft_id: str, *, retry_of: str | None = None) -> dict[str, Any]:
     jid = uuid.uuid4().hex
     cancel_ev = threading.Event()
     with _JOBS_LOCK:
-        if sum(j.get("status") in _ACTIVE for j in _JOBS.values()) >= MAX_ACTIVE_JOBS:
+        # Concurrent submissions of the same frozen draft share the active job.
+        # Completed jobs may be deliberately rendered again.
+        for existing_id, existing in _JOBS.items():
+            if (existing_id in _CANCEL_EVENTS and existing.get("draft_id") == draft_id
+                    and existing.get("status") in _ACTIVE and not existing.get("cancel_requested")):
+                return {"job_id": existing_id, "status": existing["status"], "draft_id": draft_id, "deduplicated": True}
+        if len(_CANCEL_EVENTS) >= MAX_ACTIVE_JOBS:
             raise RuntimeError("Production queue is full. Wait for or cancel an existing job.")
         entry = {"job_id": jid, "draft_id": draft_id, "status": "queued", "progress": "Queued",
                  "topic": req.topic, "grade": req.grade, "seed": payload["seed"],
@@ -211,9 +315,11 @@ def _enqueue(draft_id: str, *, retry_of: str | None = None) -> dict[str, Any]:
     try:
         thread.start()
     except RuntimeError:
-        _update_job(jid, status="failed", error="Could not start production worker.")
-        with _JOBS_LOCK:
-            _CANCEL_EVENTS.pop(jid, None)
+        try:
+            _update_job(jid, status="failed", error="Could not start production worker.")
+        finally:
+            with _JOBS_LOCK:
+                _CANCEL_EVENTS.pop(jid, None)
         raise
     return {"job_id": jid, "status": "queued", "draft_id": draft_id}
 
@@ -229,209 +335,33 @@ def _media_path(job_id: str) -> Path:
     return path
 
 
-STUDIO_HTML = """<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Math Shorts Studio — K-12 Educational Studio</title>
-<style>
-  :root { --bg:#f8fafc; --panel:#ffffff; --ink:#0f172a; --muted:#475569; --accent:#2563eb; --border:#cbd5e1; }
-  * { box-sizing:border-box; margin:0; padding:0; }
-  body { font-family: system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--ink); display:grid; grid-template-columns:360px 1fr 380px; height:100vh; overflow:hidden; }
-  aside, main, section { overflow-y:auto; padding:18px; border-right:1px solid var(--border); }
-  h1 { font-size:18px; margin-bottom:12px; }
-  h2 { font-size:15px; margin:14px 0 8px; color:var(--accent); }
-  label { display:block; font-size:12px; font-weight:600; color:var(--muted); margin:10px 0 4px; }
-  input, select, textarea { width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px; background:#fff; }
-  button { margin-top:10px; padding:10px 14px; border:none; border-radius:8px; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; width:100%; }
-  button.secondary { background:#0f172a; }
-  button.danger { background:#b91c1c; }
-  .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:12px; }
-  .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; background:#dbeafe; color:#1e40af; margin-right:6px; }
-  button:disabled { opacity:.5; cursor:not-allowed; }
-  video { width:100%; margin-top:8px; }
-  @media(max-width:1000px) { body { display:block; height:auto; overflow:auto; } }
-  pre { background:#f1f5f9; padding:10px; border-radius:8px; font-size:12px; white-space:pre-wrap; margin-top:6px; }
-  .lib-item { padding:10px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px; background:#fff; }
-</style>
-</head>
-<body>
-<aside>
-  <h1>K-12 Lesson Creator</h1>
-  <label>Class / Grade (1–12)</label>
-  <select id="grade"></select>
-  <label>Curriculum / Board</label>
-  <select id="board">
-    <option value="CBSE/NCERT">CBSE / NCERT (Seed Reference)</option>
-    <option value="curriculum_neutral">Curriculum-Neutral</option>
-  </select>
-  <label>Supported Topic</label>
-  <textarea id="topic" rows="3" maxlength="600">Adding fractions with different denominators</textarea><p style="font-size:12px;margin-top:5px">One supported objective per line, up to three. Allocate at least 90 seconds each.</p>
-  <label>Teaching Style &amp; Difficulty</label>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-    <select id="teaching_style">
-      <option value="concrete_to_abstract">Visual &amp; Intuitive</option>
-      <option value="problem_and_solution">Worked Example</option>
-      <option value="visual_proof">Visual Proof</option>
-    </select>
-    <select id="difficulty">
-      <option value="foundational">Foundational</option>
-      <option value="standard" selected>Standard</option>
-      <option value="challenge">Challenge</option>
-    </select>
-  </div>
-  <label>Duration, Theme &amp; Seed</label>
-  <div style="display:grid;grid-template-columns:1fr 1fr 70px;gap:6px;">
-    <select id="duration"><option value="1.5">Quick (90s)</option><option value="3.0">3 minutes</option><option value="4.5">4.5 minutes</option><option value="6.0">6 minutes</option><option value="8.0">8 minutes</option></select>
-    <select id="theme"><option value="light">Light</option><option value="midnight_studio">Dark</option></select>
-    <input id="seed" type="number" value="42" title="Problem variation seed" />
-  </div>
-  <label>Aspect Ratio</label>
-  <select id="format_name"><option value="widescreen_hd">16:9 Landscape</option><option value="shorts_hd">9:16 Portrait</option></select>
-  <button onclick="previewPlan()">Preview Instructional Plan</button>
-  <button id="render-btn" class="secondary" disabled onclick="startRenderJob()">Render Reviewed Draft</button>
-  <button id="cancel-btn" class="danger" style="display:none;" onclick="cancelActiveJob()">Cancel Active Job</button>
-  <div id="status-box" class="card" style="margin-top:12px;display:none;"></div>
-  <h2>Supported Capabilities</h2>
-  <div id="caps-box" style="font-size:12px;color:#475569;"></div>
-</aside>
-<main>
-  <h1>Instructional Plan, Visual Preview &amp; Exercises</h1>
-  <div id="workspace" class="card">Choose a supported topic and click <strong>Preview Instructional Plan</strong>.</div>
-</main>
-<section>
-  <h1>Output Library</h1>
-  <div id="library">Loading...</div><h2>Production jobs</h2><div id="job-list"></div>
-</section>
-<script>
-const $ = id => document.getElementById(id);
-const make = (tag, text, parent, cls) => {
-  const node = document.createElement(tag);
-  if (text != null) node.textContent = text;
-  if (cls) node.className = cls;
-  if (parent) parent.appendChild(node);
-  return node;
-};
-for (let g = 1; g <= 12; g++) {
-  const o = make("option", "Class " + g, $("grade"));
-  o.value = String(g); if (g === 5) o.selected = true;
+_UI_DIR = Path(__file__).resolve().parent / "workspace_ui"
+STUDIO_HTML = (_UI_DIR / "index.html").read_text(encoding="utf-8")
+_UI_ASSETS = {
+    "/assets/studio.css": ("studio.css", "text/css; charset=utf-8"),
+    "/assets/studio.js": ("studio.js", "application/javascript; charset=utf-8"),
 }
-let activeJobId = null, draft = null, previewVersion = 0, submitting = false;
-function status(msg) { $("status-box").style.display = "block"; $("status-box").textContent = msg; }
-function invalidate() { previewVersion++; draft = null; $("render-btn").disabled = true; }
-for (const id of ["grade","board","topic","teaching_style","difficulty","duration","theme","format_name","seed"])
-  $(id).addEventListener("input", invalidate);
-function payloadFromUI() {
-  const topics = $("topic").value.split(/\\n/).map(s=>s.trim()).filter(Boolean);
-  return {grade:Number($("grade").value), board:$("board").value, subject:"Mathematics",
-    topic:topics.join("; "), topics, teaching_style:$("teaching_style").value, difficulty:$("difficulty").value,
-    duration_minutes:Number($("duration").value), theme:$("theme").value, format_name:$("format_name").value,
-    seed:Number($("seed").value || 42)};
-}
-async function request(url, body) {
-  const res = await fetch(url, body === undefined ? {} : {
-    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "Request failed");
-  return data;
-}
-async function loadCapabilities() {
-  try {
-    const data = await request("/api/capabilities");
-    $("caps-box").replaceChildren();
-    for (const c of data.capabilities) {
-      const p=make("div", c.title + " (" + c.supported_grade_bands.join(", ") + ")", $("caps-box"));
-      p.style.marginBottom="6px";
-    }
-  } catch(e) { status(e.message); }
-}
-function showDraft(data) {
-  const w=$("workspace"); w.replaceChildren();
-  make("h2", "Reviewed lesson draft", w);
-  make("p", "ID: "+data.draft_id.slice(0,16)+" · "+data.modules.length+" objective(s) · "+data.plan.scenes.length+" scenes", w);
-  for (const module of data.modules) {
-    const ip=module.instructional_plan, card=make("div",null,w,"card");
-    make("h2",module.topic,card);
-    make("p", "Class "+ip.grade+" · "+ip.provider_used+" · "+module.spec.curriculum_ref.verification_status,card);
-    make("pre","Objectives:\\n"+ip.learning_objectives.join("\\n")+"\\nPrerequisites:\\n"+ip.prerequisites.join("\\n"),card);
-    make("h2","Worked example",card);
-    make("pre",ip.worked_example.problem+"\\n"+ip.worked_example.steps.join("\\n")+"\\nAnswer: "+ip.worked_example.final_answer,card);
-    make("h2","Independent practice",card);
-    make("pre",ip.practice_question.question+"\\n"+ip.practice_question.choices.map((c,i)=>String.fromCharCode(65+i)+": "+c).join("\\n")+"\\nAnswer: "+ip.practice_question.correct_answer,card);
-  }
-  make("h2","Frozen storyboard and narration",w);
-  for(const s of data.plan.scenes) {
-    const card=make("div",null,w,"card");
-    make("strong",s.purpose,card);
-    make("pre",s.narration.replace(/<bookmark\\b[^>]*>/g,""),card);
-    make("p",s.objects.map(o=>o.kind).join(" · "),card);
-  }
-  make("p","Rendering this draft will not regenerate examples or narration. Change settings and preview again to create a new draft.",w);
-}
-async function previewPlan() {
-  invalidate(); const version=previewVersion;
-  status("Generating instructional draft...");
-  try {
-    const data=await request("/api/generate",payloadFromUI());
-    if(version!==previewVersion) return;
-    draft=data; showDraft(data); $("render-btn").disabled=false;
-    status("Draft ready for teacher review. Automated preflight is not a teaching-quality guarantee.");
-  } catch(e) { if(version===previewVersion) status(e.message); }
-}
-async function startRenderJob() {
-  if(!draft || submitting) return;
-  submitting=true; $("render-btn").disabled=true;
-  try {
-    const data=await request("/api/jobs",{draft_id:draft.draft_id});
-    activeJobId=data.job_id; $("cancel-btn").style.display="block"; status("Production queued.");
-    await refreshJobs();
-  } catch(e) { status(e.message); }
-  finally { submitting=false; $("render-btn").disabled=!draft; }
-}
-async function refreshLibrary() {
-  const data=await request("/api/library"), el=$("library"); el.replaceChildren();
-  if(!data.items.length) make("p","No completed outputs yet.",el);
-  for(const it of data.items) {
-    const card=make("div",null,el,"lib-item");
-    make("strong",it.topic,card);
-    make("p",it.production_state+" · "+it.qa_score+"/100 · "+it.size_mb+" MB",card);
-    if(it.media_url) {
-      const button=make("button","Play video",card,"secondary");
-      button.onclick=()=>{const v=make("video",null,card);v.controls=true;v.preload="metadata";v.src=it.media_url;button.remove();};
-    }
-  }
-}
-async function refreshJobs() {
-  try {
-    const data=await request("/api/jobs"), list=$("job-list"); list.replaceChildren();
-    for(const j of data.jobs.slice().reverse()) {
-      const card=make("div",null,list,"lib-item");
-      make("strong",j.topic+" · "+j.status,card);
-      make("p",j.error || j.persistence_error || j.progress || "",card);
-      if(j.job_id===activeJobId) status(j.error || j.progress || j.status);
-      if(["queued","planning","rendering"].includes(j.status)) {
-        const b=make("button","Cancel",card,"danger");
-        b.onclick=async()=>{try{await request("/api/jobs/"+j.job_id+"/cancel",{});await refreshJobs();}catch(e){status(e.message);}};
-      } else if(["failed","cancelled","interrupted_recoverable"].includes(j.status)&&j.draft_id) {
-        const b=make("button","Retry saved lesson",card,"secondary");
-        b.onclick=async()=>{try{const r=await request("/api/jobs/"+j.job_id+"/retry",{});activeJobId=r.job_id;await refreshJobs();}catch(e){status(e.message);}};
-      }
-    }
-    const active=data.jobs.find(j=>j.job_id===activeJobId);
-    $("cancel-btn").style.display=active&&["queued","planning","rendering"].includes(active.status)?"block":"none";
-    if(active&&active.status==="completed"&&activeJobId) {activeJobId=null;await refreshLibrary();}
-  } catch(e) { status(e.message); }
-}
-async function cancelActiveJob() {
-  if(activeJobId) {try{await request("/api/jobs/"+activeJobId+"/cancel",{});await refreshJobs();}catch(e){status(e.message);}}
-}
-loadCapabilities(); refreshLibrary().catch(e=>status(e.message)); refreshJobs(); setInterval(refreshJobs,2000);
-</script>
-</body>
-</html>
-"""
+
+
+def _artifact_path(job_id: str, kind: str) -> Path:
+    video = _media_path(job_id)
+    if kind == "review":
+        candidate = video.parent / "REVIEW.json"
+    elif kind == "publication":
+        candidate = video.parent / "PUBLICATION.json"
+    elif kind in ("srt", "vtt"):
+        candidate = video.with_name(video.stem.rsplit("_", 2)[0] + "." + kind)
+    else:
+        raise FileNotFoundError("Unknown artifact.")
+    if (not candidate.resolve().is_relative_to(video.parent.resolve())
+            or not candidate.is_file() or candidate.stat().st_size > 8 * 1024 * 1024):
+        raise FileNotFoundError("Completed artifact not found.")
+    if kind in ("review", "publication"):
+        manifest = json.loads(video.with_suffix(".manifest.json").read_text(encoding="utf-8"))
+        hash_key = "qa_evidence_sha256" if kind == "review" else "publication_sha256"
+        if sha256_file(candidate) != manifest.get("renderer_config", {}).get(hash_key):
+            raise ValueError("Artifact does not match manifest.")
+    return candidate
 
 
 def _parse_lesson_request(body: dict[str, Any]) -> tuple[LessonRequest, int]:
@@ -440,7 +370,14 @@ def _parse_lesson_request(body: dict[str, Any]) -> tuple[LessonRequest, int]:
     seed = body.get("seed", 42)
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise ValueError("Seed must be an integer.")
-    data = {k: v for k, v in body.items() if k not in ("seed", "topics")}
+    data = {k: v for k, v in body.items() if k not in ("seed", "topics", "worked_inputs", "objective_variants")}
+    unknown=set(data)-set(LessonRequest.model_fields)
+    if unknown:
+        raise ValueError("Unknown lesson request fields: "+", ".join(sorted(unknown)))
+    if "grade" in data and type(data["grade"]) is not int:
+        raise ValueError("Grade must be an integer.")
+    if "duration_minutes" in data and type(data["duration_minutes"]) not in (int,float):
+        raise ValueError("Duration must be a number.")
     return LessonRequest.model_validate(data), seed
 
 
@@ -455,8 +392,11 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.end_headers()
-            self.wfile.write(raw)
+            try:
+                self.end_headers()
+                self.wfile.write(raw)
+            except (ConnectionError, OSError):
+                return
 
         def _is_local(self) -> bool:
             expected = f"127.0.0.1:{self.server.server_address[1]}"
@@ -468,6 +408,7 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
                 raise ValueError("Use application/json.")
             length = int(self.headers.get("Content-Length", "0"))
             if not 0 < length <= MAX_REQUEST_BYTES:
+                self.close_connection = True
                 raise ValueError("Invalid or oversized request.")
             body = json.loads(self.rfile.read(length).decode("utf-8"))
             if not isinstance(body, dict):
@@ -514,8 +455,25 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
                             break
                         self.wfile.write(data)
                         remain -= len(data)
-            except ConnectionError:
+            except (ConnectionError, OSError):
                 return
+
+        def _send_artifact(self, job_id: str, kind: str) -> None:
+            try:
+                artifact = _artifact_path(job_id, kind)
+                raw = artifact.read_bytes()
+            except (OSError, ValueError, TypeError, AttributeError):
+                self._send_json({"error": "Completed artifact not available"}, 404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8" if kind in ("review", "publication") else "text/plain; charset=utf-8")
+            if kind in ("srt", "vtt"):
+                self.send_header("Content-Disposition", f'attachment; filename="captions.{kind}"')
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(raw)
 
         def do_GET(self) -> None:
             if not self._is_local():
@@ -525,25 +483,42 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
             if path == "/api/library":
                 self._send_json({"items": list_output_library()}); return
             if path == "/api/capabilities":
-                self._send_json({"capabilities": [c.model_dump() for c in MATH_CAPABILITIES.values()]}); return
+                self._send_json({"capabilities": [{**c.model_dump(), "worked_input_contract": input_contract(c.capability_id), "objective_variants": list(VARIANTS.get(c.capability_id, ()))} for c in MATH_CAPABILITIES.values()]}); return
             if path == "/api/curriculum":
                 self._send_json({"entries": [v.model_dump() for v in CBSE_MATH_INDEX.values()]}); return
             if path == "/api/jobs":
                 with _JOBS_LOCK:
                     jobs = [dict(j) for j in _JOBS.values()]
-                self._send_json({"jobs": jobs}); return
+                self._send_json({"jobs": jobs, "storage_error": _JOB_STORE_ERROR}); return
             if path.startswith("/api/jobs/"):
                 with _JOBS_LOCK:
                     job = dict(_JOBS.get(path.rsplit("/",1)[-1], {}))
                 self._send_json(job or {"error":"Job not found"}, status=200 if job else 404); return
             if path.startswith("/api/media/"):
                 self._send_video(path.rsplit("/",1)[-1]); return
+            match = re.fullmatch(r"/api/artifacts/([0-9a-f]{32})/(review|publication|srt|vtt)", path)
+            if match:
+                self._send_artifact(*match.groups()); return
+            if path in _UI_ASSETS:
+                name, content_type = _UI_ASSETS[path]
+                raw = (_UI_DIR / name).read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(raw)
+                return
             if path in ("/", "/index.html"):
                 raw = STUDIO_HTML.encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(raw)))
-                self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self'; object-src 'none'; frame-ancestors 'none'")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
                 self.end_headers()
                 self.wfile.write(raw); return
             self.send_error(404)
@@ -551,39 +526,41 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
         def do_POST(self) -> None:
             if not self._is_local():
                 try:
-                    n_rem = int(self.headers.get("Content-Length", "0") or 0)
-                    if 0 < n_rem <= MAX_REQUEST_BYTES:
-                        self.rfile.read(n_rem)
-                except Exception:
+                    cl = int(self.headers.get("Content-Length", "0"))
+                    if 0 < cl <= MAX_REQUEST_BYTES:
+                        self.rfile.read(cl)
+                except (ValueError, OSError):
                     pass
                 self.close_connection = True
                 self._send_json({"error": "Forbidden"}, 403); return
             path = urlparse(self.path).path
             try:
+                body = self._body()
                 if path.startswith("/api/jobs/") and path.endswith("/cancel"):
+                    if body:
+                        raise ValueError("Cancel does not accept request fields.")
                     jid = path.split("/")[-2]
                     with _JOBS_LOCK:
                         ev = _CANCEL_EVENTS.get(jid)
                         if ev is None or _JOBS[jid].get("status") not in _ACTIVE:
                             self._send_json({"error":"No active job"}, 409); return
                         was_queued = _JOBS[jid].get("status") == "queued"
-                        ev.set()
-                        _JOBS[jid]["cancel_requested"] = True
+                        changes = {"cancel_requested": True,
+                                   "progress": "Cancelled while queued." if was_queued else "Cancellation requested..."}
                         if was_queued:
-                            _JOBS[jid]["status"] = "cancelled"
-                            _JOBS[jid]["progress"] = "Cancelled while queued."
-                        else:
-                            _JOBS[jid]["progress"] = "Cancellation requested..."
-                        _persist_jobs_locked()
+                            changes["status"] = "cancelled"
+                        _update_job_locked(jid, **changes)
+                        ev.set()
                     self._send_json({"job_id":jid,"cancel_requested":True}); return
                 if path.startswith("/api/jobs/") and path.endswith("/retry"):
+                    if body:
+                        raise ValueError("Retry does not accept request fields.")
                     jid = path.split("/")[-2]
                     with _JOBS_LOCK:
                         job = dict(_JOBS.get(jid, {}))
                     if job.get("status") not in _RETRYABLE or not job.get("draft_id"):
                         self._send_json({"error":"No retryable saved draft"},409); return
                     self._send_json(_enqueue(job["draft_id"], retry_of=jid), 202); return
-                body = self._body()
                 if path == "/api/jobs":
                     if set(body) != {"draft_id"}:
                         raise ValueError("Preview and review a lesson first; submit only its draft_id.")
@@ -593,8 +570,15 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
                         self._send_json({"error":"Another preview is being generated."},429); return
                     try:
                         req, seed = _parse_lesson_request(body)
-                        prov = get_provider("gemini") if use_llm else None
-                        payload = build_reviewed_draft(req, seed=seed, topics=body.get("topics"), provider=prov)
+                        prov = None
+                        if use_llm:
+                            try:
+                                prov = get_provider("gemini")
+                            except Exception:
+                                prov = _UnavailableProvider()
+                        payload = build_reviewed_draft(req, seed=seed, topics=body.get("topics"), provider=prov,
+                                                         worked_inputs=body.get("worked_inputs"),
+                                                         objective_variants=body.get("objective_variants"))
                         draft_id = _draft_store().put(payload)
                     finally:
                         _PREVIEW_SEMAPHORE.release()

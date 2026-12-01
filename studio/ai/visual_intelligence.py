@@ -7,7 +7,7 @@ from typing import Any, Sequence
 from pydantic import BaseModel, Field
 
 from studio.ai.expr import compile_expr
-from studio.ai.v3_schema import SceneObject, SceneV3, VideoPlanV3
+from studio.ai.v3_schema import SceneObject, VideoPlanV3
 
 
 class VisualBeatDecision(BaseModel):
@@ -127,6 +127,12 @@ def _sample_obj_points(obj: SceneObject, xr_hint: Sequence[float]) -> list[list[
         pts.extend(list(p[:2]) for p in obj.vertices if len(p) >= 2)
     if getattr(obj, "sweep_keyframes", None):
         for kf in obj.sweep_keyframes:
+            if obj.kind == "rectangle_set":
+                for rect in kf.rectangles:
+                    if len(rect) == 4:
+                        pts.extend([rect[:2], rect[2:]])
+            if obj.kind == "line":
+                pts.extend(q[:2] for q in (kf.vector_start, kf.vector_end) if len(q) >= 2)
             if kf.point and len(kf.point) >= 2:
                 pts.append(list(kf.point[:2]))
             if kf.spec_point and len(kf.spec_point) >= 2 and obj.model_output in ("spectrum_peak", "time_point"):

@@ -1,120 +1,92 @@
 # Math Shorts Studio
 
-An autonomous educational mathematics & physics video engine (**V4.5**): **20-Capability K–12 Engine / ConceptAnalysis -> strict geometry scope & math-preservation guard -> seeded school-math & Cash–Karp RK45 ODE/spectral engine -> anchor-synced keyframed ManimGX GPU & HyperFrames Chromium CDP (w/ offline KaTeX `0.19.1`, measured `concept_card` typography & Think-Time countdowns) -> Kokoro-82M word-aligned semantic `CaptionIR` -> EBU R128 mastering -> SHA-256 `qa_report_sha256` certified `ProductionManifest` & strict pacing/motion QA**, in `9:16` Shorts or `16:9` lessons/documentaries.
+A local educational video workspace for creating mathematically verified K–12 lessons. Choose a supported topic or enter a worked example, review the lesson, and render a narrated video with captions and practice questions.
 
-## Quick start
+V5.0 is in release stabilization. The last evaluated stabilization revision reported 214 passing tests, 14 HD acceptance samples and 98/100 sustained render successes. Subsequent release-closure changes require fresh verification. See [stabilization report](docs/V5_0_FINAL_STABILIZATION_REPORT.md).
+
+## Install and run
+
+Requirements: Python 3.13 or newer, uv, FFmpeg (FFprobe recommended), and local Chrome, Chromium or Edge. Kokoro speech synthesis uses PyTorch and may download model assets on first use. A GPU is optional; available CUDA and NVENC acceleration depend on the installed drivers and dependencies.
 
 ```bash
-uv sync                                   # core install
-uv sync --extra kokoro                    # optional local Kokoro-82M voice (torch + spaCy model)
+uv sync --frozen --extra kokoro
+uv run --frozen python -m studio.pipeline --studio
+```
 
-# Fully autonomous: a field or a topic -> mastered Short
+Open the loopback URL printed by the command (normally http://127.0.0.1:8770/). The workspace is for one local user, not an internet-facing service.
+
+## Create a lesson
+
+1. Select a grade, supported mathematical objective, difficulty, duration, theme and format.
+2. Optionally choose exact inputs for the worked example. Values outside the implemented bounds are rejected rather than silently replaced.
+3. Preview the instructional plan, worked solution, independent practice, storyboard and suggested publication copy (title, hook, caption and hashtags).
+4. Render the reviewed draft. Changing settings requires a new preview.
+5. Review the completed video and its QA evidence before publishing. Completed workspace jobs provide caption downloads, suggested publication copy and the QA category breakdown. Capture progress shows actual submitted frames and a capture-only estimate, not a guaranteed end-to-end ETA.
+
+The browser and reviewed lesson API support one to three exact-input objectives; each must fit the selected grade and duration. There are 20 bounded mathematical capabilities, not unrestricted coverage of every K–12 topic. The workspace uses local Kokoro speech without Edge fallback. Optional Gemini direction can fall back to deterministic teaching; mathematical results are not delegated to the model.
+
+| Format | Resolution | FPS |
+|---|---|---:|
+| widescreen_hd | 1920 × 1080 | 60 |
+| shorts_hd | 1080 × 1920 | 60 |
+| widescreen_fast | 1280 × 720 | 30 |
+| shorts_fast | 720 × 1280 | 30 |
+
+Use fast formats for iteration and HD formats for publication.
+
+## Other existing workflows
+
+The autonomous CLI and handwritten scene renderer remain supported entry points, distinct from the reviewed K–12 workflow.
+
+```bash
+uv run python -m studio.pipeline --help
 uv run python -m studio.pipeline --topic "Why 0.999... equals 1" --format shorts_hd --ai
-uv run python -m studio.pipeline --topic "Chaos Theory" --look cinematic
-
-# Cohesive 8-10 minute long-form documentary (light/dark, editorial captions) + derived 9:16 Short
-uv run python -m studio.pipeline --longform --topic "Fourier Analysis, Spectral Decomposition, and Signal Filtering" --duration 500 --theme light --caption-style editorial --derive-short --ai
-
-# Lightweight local K–12 Educational Studio web UI & scene preview workbench (127.0.0.1 loopback)
-uv run python -m studio.pipeline --studio
-uv run python -m studio.preview --source build/longform_<slug> --look light --serve
-uv run python -m studio.preview --source build/longform_<slug> --scene scene_2 --look midnight_studio --backend hyperframes
-
-# Re-render a saved plan (no Gemini call), or a hand-written scene
 uv run python -m studio.pipeline --plan plans/zero_point_nine.json --look cinematic
 uv run python -m studio.pipeline scenes/taylor_series.py --format widescreen_hd
 ```
 
-Outputs: `output/<Name>_<format>.mp4`. Each build also leaves `build/<Name>_<format>/` with the raw render, storyboard PNGs, an `.srt` subtitle file, `timeline.json` and the audio stems.
+Provider-backed CLI workflows require the relevant credentials and may be subject to external quotas or pricing. Keep API keys in environment variables or a local .env file; do not commit them. The [historical CLI reference](docs/legacy/V4_5_README.md) describes the older pipeline; use current CLI help for authoritative flags.
 
-API keys (`GEMINI_API_KEY` / `gemini_api`, `NVIDIA_API_KEY`, `OPENROUTER_API_KEY`) are read from the environment or `.env` and are never logged.
+## Architecture
 
-## CLI options
-
-| Option | Meaning |
+| Responsibility | Source |
 |---|---|
-| `--topic` | A field ("Number Theory") gets a concept slate scored for surprise × visual fit; a specific topic goes straight to scripting. |
-| `--prompt` | An explicit concept to script and stage. |
-| `--plan PATH` | Render a saved `ShortPlan` JSON. AI runs save theirs to `plans/`. |
-| `--provider` | AI provider: `gemini` (default), `nvidia` (`nvidia/nemotron-3.5-lightning-30b-a3b` via NVIDIA NIM), `openrouter`, `ollama`, `llamacpp`. |
-| `--model` | Model override (`$GEMINI_MODEL` for `gemini`, `$NVIDIA_MODEL` for `nvidia`). Default Gemini chain: `gemini-3.1-flash-lite` → `3.5-flash-lite` → `3.5-flash` → `3.8-flash` → `gemini-4-hydrogen` → `gemma-4-31b-it` → `gemma-4-26b-a4b-it`. |
-| `--format` | `shorts_hd` (1080×1920@60), `shorts_fast` (720×1280@30), `widescreen_hd` (1920×1080@60), `widescreen_fast` (1280×720@30). |
-| `--theme` | `light`, `dark`, `midnight_studio`, `obsidian_chalk`, `cartesian_stone`, `editorial_paper` (`--look-theme` alias; WCAG AA validated). |
-| `--caption-style` | `editorial`, `kinetic`, `minimal`, `dialogue`, `accessible`, `off` (unified `CaptionIR` across ASS/SRT/VTT, ManimGX, and HyperFrames). |
-| `--backend` | `manimgx` (default GPU engine), `hyperframes` (offline Chromium CDP SVG/DOM renderer), or `hybrid` (scene-level automatic router). |
-| `--longform --duration N` | Generate cohesive chaptered documentary (`N` seconds) with continuity bridges, narrative artifacts (`STORYLINES.md`, `SCRIPT.md`, `STORYBOARD.md`, `REVIEW.md`), and contact-sheet visual QA. |
-| `--derive-short` | Recompose a standalone native 9:16 portrait Short cleanly from `--longform`. |
-| `--tts` / `--no-edge-fallback` | `kokoro` (default offline 82M neural TTS) or `edge`; `--no-edge-fallback` disables network fallback strictly. |
-| `--voice`, `--rate`, `--pitch` | Voice ID and prosody, e.g. `--rate="-4%" --pitch="-2Hz"`. |
-| `--look` | `none`, `cinematic`, `warm`, `cool`: fast YUV-native color grade (GPU `h264_nvenc` accelerated when available). |
-| `--lut PATH` | A `.cube` LUT applied before the look. |
-| `--ui` | Legacy UI alias mapped into `--caption-style` when `--caption-style` is omitted (`minimal` / `card` / `neon`). |
-| `--output-stem` | Override output MP4 stem name cleanly. |
-| `--allow-layout-warnings` | Do not fail on ManimGX layout QA problems (off by default). |
+| Capability registry and exact input constraints | studio/education/capabilities.py, worked_inputs.py |
+| Mathematics and instructional planning | studio/education/math_engine.py, planner.py, director.py |
+| Reviewed drafts and compound lessons | studio/education/reviewed_lesson.py, workspace_store.py |
+| Local HTTP workspace | studio/education/studio_app.py |
+| Workspace HTML, CSS and JavaScript | studio/education/workspace_ui/ |
+| HyperFrames compiler, runtime and capture | studio/renderers/hyperframes/ |
+| Audio synthesis and mastering | studio/audio/ |
+| Editorial publication copy | studio/creative/publication.py |
+| Captions and layout | studio/captions/, studio/layout/ |
+| QA and artifact provenance | studio/qa/, studio/provenance.py |
+| Release evidence verification | studio/education/release_gate.py |
 
-## How it works
+Reviewed workflow: request validation → exact mathematical planning → instructional direction → frozen draft → aligned speech and scene compilation → exact-clock voice-first mastering → frame capture and encoding → QA and artifact manifest.
 
-### 1. Gemini creative director (`studio/ai/`)
-- `director.py` runs four stages:
-  - **Concept slate** (fields only): several ideas, the best picked by surprise × visual fit.
-  - **Honesty gate** (`--prompt` and specific topics): Gemini judges whether a template can draw the real object. If it can't, the run stops with the reason and the closest honest alternative instead of faking it with unrelated visuals.
-  - **Plan compiler.**
-  - **Validate-and-repair loop** of up to 3 rounds.
+The workspace stores drafts and job state under build/ and completed video artifacts under output/. Back up these directories before clearing caches or updating code. Saved reviewed drafts are revision-bound; a code update can require previewing again.
 
-  Every request has a 60 s timeout. Transient 429/5xx errors and timeouts are retried with backoff, then the next model is tried, so a busy endpoint can't hang the run.
-- `schema.py` holds the Pydantic `ShortPlan`, which is both Gemini's `response_schema` and the template's only input. Each beat has a narration (≤ 25 spoken words, 8–12 beats for 45–90 s explanations), caption, formula, color role, SFX cue and `visual_intent`.
-- `validate.py` checks a plan statically before any TTS or GPU time is spent:
-  - every expression is compiled and sampled over its plot window, including per-beat zoom windows
-  - every formula is test-typeset and its braces are balanced
-  - word and label budgets are enforced
-  - every bookmark referenced by a cue exists in the narration
+## Troubleshooting
 
-  It also applies storytelling rules: the hook must pose a question rather than state the payoff, emphasis must be 1–2 words, and a converging sequence must zoom if its terms would pile up on the limit line. Each problem is phrased as a fix instruction, which goes back to Gemini. These rules, plus a worked example in the prompt, let fast lite models write strong scripts.
-- `expr.py` is a safe math language. Gemini writes `sin(x) + x**3/6`, `1 - 10**(-n)` or `4/pi*sum(k, 1, 19, 2, sin(k*x)/k)`. It is parsed with `ast`, checked against a whitelist and evaluated with NumPy; nothing an LLM writes is passed to `eval`.
+- **Missing voice or browser:** install the Kokoro extra and a supported local browser. Verify FFmpeg is available.
+- **Voice choice:** set STUDIO_KOKORO_VOICE=af_heart (or am_michael/bm_george) for English Kokoro narration. Review actual pronunciation and audio mix before publishing.
+- **GPU failure:** try STUDIO_KOKORO_DEVICE=cpu and STUDIO_CHROME_GPU=cpu. Warm Chromium reuse is opt-in (STUDIO_CHROME_WARM=1); keep it off if unstable.
+- **Interrupted job:** retry its saved draft if the application revision has not changed.
+- **Corrupt job index:** stop the workspace, back up build/studio_jobs.json, repair or explicitly replace it, then restart. The application will not silently overwrite the corrupt index.
+- **QA not approved:** inspect the actual video and REVIEW.json / REVIEW.md. A completed render does not automatically mean publication approval.
 
-Gemini never writes executable code: it writes a plan, and `scenes/ai_short.py` renders it.
+## Verify a change
 
-### 2. Template scenes (`scenes/ai_short.py`)
+```powershell
+uv run --frozen python -m compileall -q studio tests
+$env:STUDIO_RUN_BROWSER_TESTS="1"
+uv run --frozen python -W default::ResourceWarning -m unittest discover -s tests -v
+git diff --check
+```
 
-| Template | Shows | Live readout |
-|---|---|---|
-| `graph` | y = f(x) morphing per beat, optional reference curve + error ribbon | f(x), f′(x) or \|f − ref\| at a sweeping tangent tracer |
-| `parametric` | (X(t), Y(t)) with a moving point | t, speed, radius |
-| `sequence` | a(n) as dots converging on a limit line | aₙ (up to 8 decimals), Δaₙ, \|aₙ − L\| (scientific notation) |
-| `surface` (3D) | z = f(x, y) with an orbiting camera, gradient probe and x/y slices | f, \|∇f\| |
-| `polytope4d` (3D) | a true tesseract / 16-cell / 5-cell rotated in a 4D plane and perspective-projected to 3D; inner/outer cells and connectors highlighted per beat | rotation angle θ, spin rate ω |
+See [validation protocol](docs/V5_0_VALIDATION.md) and [stabilization checklist](docs/V5_0_STABILIZATION.md). No release claim is valid without fresh evidence for the evaluated commit. Automated QA does not replace decoded-video inspection or independent teaching review.
 
-Graph and sequence beats can **zoom** (`visual_intent.y_range`). The view is an animated affine map, so curves, dots, the reference line and the tracer all dive together, with a camera punch-in.
+## Credits
 
-### 3. Beat engine (`studio/scene.py`)
-- **No dead air:** `play_beat()` measures each beat against the live scene clock, so beats end exactly on their audio and rounding never drifts. The first beat absorbs the voice lead-in, so the hook visual is on screen at frame 0.
-- **Bookmark cues:** narration may contain manim-voiceover-style `<bookmark mark='x'/>` tags; `cues={"x": ...}` fires animations exactly when that word is spoken.
-- **Beat tails** play `hold` micro-animations while updaters (tracers, readouts, drifting grid) keep the stage moving. A riser SFX is timed to peak on the next beat.
-
-### 4. Voice and captions (`studio/audio/tts.py`, `studio/layout/components.py`)
-- **Word timings:** edge-tts `WordBoundary` events (or Kokoro token `start_ts`/`end_ts`) are captured. Silence is trimmed in NumPy so the offsets stay exact.
-- **Alignment:** word timings are aligned onto the script's own tokens, with punctuation kept. Unmatched tokens are interpolated by character position.
-- **Captions:** `CaptionCard` shows phrase-aware chunks of up to 4 words, breaking at punctuation.
-  - In the default minimal style there is no box. Captions are big bold words with a soft dark outline (MoneyPrinterTurbo-style), legible over grids and curves.
-  - Spoken words are white and upcoming ones muted. The active word lights up yellow with a small pop; `*emphasis*` words light up cyan with a damped-spring bounce. Every pop is capped so it never reaches neighbouring words.
-  - `--ui card` restores the boxed caption card with a highlight pill.
-- **Subtitles:** each beat's caption is also written to the `.srt` file.
-
-### 5. Sound and mastering (`studio/audio/`)
-- **`sfx.py`:** procedural stereo whoosh, marimba pop, tick, chime, epiphany chord and riser, with constant-power panning and a decorrelated stereo room.
-- **`bgm.py`:** chorus-modulated pad progression, a ping-pong pluck arpeggio and a filtered air bed, sized to the timeline.
-- **`master.py`:** sidechain ducking of the music under the voice, stereo widening of SFX and music, a limiter, and an optional grade/LUT, vignette and grain.
-
-## Quality rules
-- Never use `self.wait(<number>)`: declare `BEATS` and drive everything through `play_beat`.
-- Position from `SafeLayout` (`stage_center`, `stage_w`, `stage_h`, `min_text_h`) only; every scene must render in `shorts_hd` and `widescreen_hd`.
-- Every 2D render must pass `layout: no problems`, the pipeline's default.
-- Read the storyboard PNGs in `build/` before calling a render done.
-
-## Credits & Acknowledgments
-This project stands on the shoulders of awesome open-source work:
-- **[academa-labs/manimgx](https://github.com/academa-labs/manimgx)** — Rust/wgpu GPU-accelerated Manim engine powering all scene rendering and layout diagnostics.
-- **[3b1b/manim](https://github.com/3b1b/manim)** & **[ManimCommunity/manim](https://github.com/ManimCommunity/manim)** — the mathematical animation API and storytelling inspiration.
-- **[ManimCommunity/manim-voiceover](https://github.com/ManimCommunity/manim-voiceover)** — inspiration for `<bookmark mark='...'/>` audio-visual cue synchronization.
-- **[hexgrad/kokoro](https://github.com/hexgrad/kokoro)** — Kokoro-82M local neural TTS engine.
-- **[FujiwaraChoki/MoneyPrinterTurbo](https://github.com/FujiwaraChoki/MoneyPrinterTurbo)** — inspiration for word-level Shorts caption alignment.
+Built with ManimGX, Manim, Kokoro, FFmpeg and Chromium. See the historical CLI reference for project links and acknowledgments.

@@ -65,6 +65,8 @@ class SyncedBeat:
     word_provenance: list[str] = field(default_factory=list)
     raw_word_boundaries: list = field(default_factory=list)
     timing_repairs: list[dict] = field(default_factory=list)
+    synthesized_voice: str = ""
+    tts_engine: str = ""
 
 
 @dataclass
@@ -410,7 +412,7 @@ def align_words(
 # Optional local Kokoro-82M backend (falls back to edge-tts when unavailable)
 # ---------------------------------------------------------------------------
 KOKORO_SAMPLE_RATE = 24000
-_KOKORO_PIPELINES: dict[str, object] = {}
+_KOKORO_PIPELINES: dict[tuple[str, str], object] = {}
 _KOKORO_LOCK = threading.Lock()
 
 
@@ -420,32 +422,61 @@ def kokoro_available() -> bool:
     return importlib.util.find_spec("kokoro") is not None
 
 
-def _synth_kokoro_trimmed(text: str, voice: str, speed: float, out_wav: Path) -> tuple[list[list], float, float]:
-    """Synthesize with Kokoro, resample 24->48kHz & trim silence in memory (zero FFmpeg spawn)."""
-    from contextlib import nullcontext
-    from kokoro import KPipeline  # type: ignore[import-not-found]
-
+def _kokoro_device() -> str:
+    requested = os.environ.get("STUDIO_KOKORO_DEVICE", "auto").lower()
+    if requested not in ("auto", "cuda", "cpu"):
+        raise ValueError("STUDIO_KOKORO_DEVICE must be auto, cuda or cpu")
+    if requested == "cpu" or _KOKORO_CUDA_FAILED:
+        return "cpu"
     try:
         import torch
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    except (ImportError, RuntimeError, OSError):
+        return "cpu"
 
-        inf_ctx = torch.inference_mode()
+
+_KOKORO_CUDA_FAILED = False
+
+
+def _kokoro_pipeline(lang: str, device: str):
+    """Caller owns _KOKORO_LOCK. Keep one language/device resident at a time."""
+    from kokoro import KPipeline
+    key = (lang, device)
+    if key not in _KOKORO_PIPELINES:
+        _KOKORO_PIPELINES.clear()
+        _KOKORO_PIPELINES[key] = KPipeline(lang_code=lang, repo_id="hexgrad/Kokoro-82M", device=device)
+    return _KOKORO_PIPELINES[key]
+
+
+def _disable_kokoro_cuda() -> None:
+    global _KOKORO_CUDA_FAILED
+    _KOKORO_CUDA_FAILED = True
+    _KOKORO_PIPELINES.clear()
+    import gc
+    gc.collect()
+    try:
+        import torch
+        torch.cuda.empty_cache()
     except Exception:
-        inf_ctx = nullcontext()
+        pass
 
+
+def _synth_kokoro_trimmed(text: str, voice: str, speed: float, out_wav: Path) -> tuple[list[list], float, float]:
+    """Synthesize on CUDA where usable; retry a whole segment on CPU if CUDA fails."""
+    from contextlib import nullcontext
+    try:
+        import torch
+        context = torch.inference_mode
+    except ImportError:
+        context = nullcontext
     lang = voice[0] if voice and voice[0].isalpha() else "a"
-    chunks: list[np.ndarray] = []
-    words: list[list] = []
-    offset = 0.0
-    with _KOKORO_LOCK:
-        pipe = _KOKORO_PIPELINES.get(lang)
-        if pipe is None:
-            kokoro_cache = Path.home() / ".cache" / "huggingface" / "hub" / "models--hexgrad--Kokoro-82M"
-            if kokoro_cache.exists():
-                os.environ.setdefault("HF_HUB_OFFLINE", "1")
-            pipe = KPipeline(lang_code=lang, repo_id="hexgrad/Kokoro-82M")
-            _KOKORO_PIPELINES[lang] = pipe
-        with inf_ctx:
-            for result in pipe(text, voice=voice, speed=speed):  # type: ignore[operator]
+    def synth(device: str):
+        chunks = []
+        words = []
+        offset = 0.0
+        pipe = _kokoro_pipeline(lang, device)
+        with context():
+            for result in pipe(text, voice=voice, speed=speed):
                 audio = result.audio
                 audio = audio.detach().cpu().numpy() if hasattr(audio, "detach") else np.asarray(audio)
                 for tok in result.tokens or []:
@@ -453,7 +484,26 @@ def _synth_kokoro_trimmed(text: str, voice: str, speed: float, out_wav: Path) ->
                         words.append([tok.text, offset + float(tok.start_ts), offset + float(tok.end_ts)])
                 offset += len(audio) / float(KOKORO_SAMPLE_RATE)
                 chunks.append(audio)
-    pcm_f32 = np.concatenate(chunks) if chunks else np.zeros(1, dtype=np.float32)
+        if not chunks or any(a.ndim != 1 or not np.isfinite(a).all() for a in chunks):
+            raise RuntimeError("Kokoro produced missing or invalid audio")
+        return chunks, words
+    with _KOKORO_LOCK:
+        device = _kokoro_device()
+        failed = False
+        try:
+            chunks, words = synth(device)
+        except (RuntimeError, OSError) as exc:
+            if device != "cuda":
+                raise
+            print(f"      ! Kokoro CUDA failed ({type(exc).__name__}); retrying on CPU")
+            failed = True
+        if failed:
+            # Run outside the exception scope so traceback references to GPU tensors are released.
+            _disable_kokoro_cuda()
+            chunks, words = synth("cpu")
+    pcm_f32 = np.concatenate(chunks)
+    if pcm_f32.size == 0 or float(np.max(np.abs(pcm_f32))) < 1e-4:
+        raise RuntimeError("Kokoro produced silent audio")
     pcm_48k = _resample_mono_to_target_i16(pcm_f32, KOKORO_SAMPLE_RATE, SAMPLE_RATE)
     dur, head_trim = _write_trimmed_mono_wav(pcm_48k, out_wav, sr=SAMPLE_RATE)
     return words, dur, head_trim
@@ -504,6 +554,21 @@ def build_voice_timeline(
         engine = "edge"
 
     from studio.audio.pronounce import normalize_for_speech_with_map
+    from studio.creative.dialogue import is_kokoro_voice
+
+    if is_kokoro_voice(voice):
+        kokoro_voice, voice = voice, "en-US-AndrewNeural"
+    elif os.environ.get("STUDIO_KOKORO_VOICE"):
+        configured = os.environ["STUDIO_KOKORO_VOICE"]
+        if not is_kokoro_voice(configured):
+            raise ValueError("STUDIO_KOKORO_VOICE must be an English Kokoro voice ID.")
+        kokoro_voice = configured
+
+    def resolved_voice(beat: BeatSpec, engine: str, default: str) -> str:
+        if speaker_voices and beat.speaker in speaker_voices:
+            k_voice, e_voice = speaker_voices[beat.speaker]
+            return k_voice if engine == "kokoro" else e_voice
+        return default
 
     norm_map = {beat.id: normalize_for_speech_with_map(beat.narration) for beat in beats}
 
@@ -515,12 +580,9 @@ def build_voice_timeline(
     ) -> tuple[BeatSpec, Path, float, list[list]]:
         mapped = norm_map[beat.id]
         spoken = str(mapped["spoken"])
-        beat_voice = active_voice
-        if speaker_voices and beat.speaker in speaker_voices:
-            k_voice, e_voice = speaker_voices[beat.speaker]
-            beat_voice = k_voice if engine == "kokoro" else e_voice
+        beat_voice = resolved_voice(beat, engine, active_voice)
         eff_pitch = "" if engine == "kokoro" else pitch
-        key = hashlib.sha1(f"v4|{engine}|{beat_voice}|{rate}|{eff_pitch}|{spoken}".encode("utf-8")).hexdigest()[:12]
+        key = hashlib.sha1(f"v5|{engine}|{beat_voice}|{rate}|{eff_pitch}|{spoken}".encode("utf-8")).hexdigest()[:12]
         raw_path = segments_dir / f"{beat.id}_{key}.mp3"
         wav_path = segments_dir / f"{beat.id}_{key}.wav"
         words_path = segments_dir / f"{beat.id}_{key}.words.json"
@@ -588,15 +650,17 @@ def build_voice_timeline(
         synthesized = asyncio.run(_run_all(engine, active_voice))
 
     # Assemble master 48kHz mono WAV with exact beat offsets
-    cursor = lead_in
+    cursor_samples = int(round(max(0.0, lead_in) * SAMPLE_RATE))
     synced_beats: list[SyncedBeat] = []
-    chunks: list[np.ndarray] = [np.zeros(int(lead_in * SAMPLE_RATE), dtype=np.int16)]
+    chunks: list[np.ndarray] = [np.zeros(cursor_samples, dtype=np.int16)]
 
     for beat, wav_path, speech_dur, boundaries, raw_evidence, repairs in synthesized:
         with wave.open(str(wav_path), "rb") as wf:
             pcm = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16)
+        cursor = cursor_samples / SAMPLE_RATE
+        speech_dur = len(pcm) / SAMPLE_RATE
         chunks.append(pcm)
-        pause_samples = int(max(0.0, beat.pause_after) * SAMPLE_RATE)
+        pause_samples = int(round(max(0.0, beat.pause_after) * SAMPLE_RATE))
         if pause_samples > 0:
             chunks.append(np.zeros(pause_samples, dtype=np.int16))
 
@@ -644,11 +708,11 @@ def build_voice_timeline(
             words.append([tok.text, abs_a, abs_b, tok.emphasis])
             prev_abs_end = abs_b
         marks = {
-            name: round(cursor + (token_times[i][0] if i < len(token_times) else speech_dur), 4)
+            name: round(float(words[i][1]) if i < len(words) else cursor + speech_dur, 4)
             for name, i in mark_idx.items()
         }
 
-        total_beat_dur = speech_dur + beat.pause_after
+        total_beat_dur = (len(pcm) + pause_samples) / SAMPLE_RATE
         synced_beats.append(
             SyncedBeat(
                 id=beat.id,
@@ -665,9 +729,11 @@ def build_voice_timeline(
                 word_provenance=token_provs,
                 raw_word_boundaries=raw_evidence,
                 timing_repairs=repairs,
+                synthesized_voice=resolved_voice(beat, engine, active_voice),
+                tts_engine=engine,
             )
         )
-        cursor += total_beat_dur
+        cursor_samples += len(pcm) + pause_samples
 
     master_pcm = np.concatenate(chunks)
     master_wav = build_dir / "voiceover_master.wav"
@@ -681,7 +747,7 @@ def build_voice_timeline(
         voice=active_voice,
         rate=rate,
         master_voice_wav=str(master_wav),
-        total_duration=round(cursor, 4),
+        total_duration=cursor_samples / SAMPLE_RATE,
         beats=synced_beats,
     )
     timeline.save(build_dir / "timeline.json")

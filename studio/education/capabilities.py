@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Callable
 from pydantic import BaseModel, Field
 
 from studio.education.profiles import GradeBand, grade_to_band
@@ -314,7 +313,7 @@ MATH_CAPABILITIES: dict[str, MathCapability] = {
         compatible_visuals=["bar_chart", "number_line"],
         supported_animations=["bar_scale"],
         composable_with=["division_sharing"],
-        topic_keywords=["mean", "median", "average", "statistics", "central tendency"],
+        topic_keywords=["mean", "median", "average", "statistics", "central tendency", "range of data", "data range"],
         anti_keywords=["normal distribution", "standard deviation calculus"],
     ),
     "quadratic_equation": MathCapability(
@@ -376,10 +375,10 @@ MATH_CAPABILITIES: dict[str, MathCapability] = {
         input_schema={"expr": "non-negative polynomial in x", "a": "float", "b": "float > a"},
         output_fields=["area_exact", "riemann_n4", "riemann_n8", "steps"],
         valid_input_ranges="a < b with finite non-negative curve",
-        assumptions=["Refining Riemann rectangles narrows the gap between discrete area sum and exact integral"],
+        assumptions=["Refining midpoint rectangles can improve approximation; linear functions are already exact under the midpoint rule"],
         learning_objectives=["Approximate area under y = f(x) using rectangles and connect to definite integration"],
         prerequisites=["Functions, area of rectangles, and limits"],
-        compatible_visuals=["axes", "function_plot", "polygon"],
+        compatible_visuals=["axes", "function_plot", "rectangle_set"],
         supported_animations=["riemann_refine"],
         composable_with=["area_perimeter", "secant_to_tangent"],
         topic_keywords=["integral", "integration", "riemann sum", "area under curve", "antiderivative"],
@@ -460,8 +459,10 @@ def resolve_topic_capability(
                 available_capability_ids=all_ids,
             )
 
-    scored: list[tuple[int, MathCapability]] = []
-    for cap in MATH_CAPABILITIES.values():
+    # Canonical capability IDs bypass fuzzy natural-language scoring, not grade checks.
+    explicit = MATH_CAPABILITIES.get(t_clean)
+    scored: list[tuple[int, MathCapability]] = [(1000, explicit)] if explicit else []
+    for cap in (() if explicit else MATH_CAPABILITIES.values()):
         if any(ak in t_clean for ak in cap.anti_keywords):
             continue
         score = 0

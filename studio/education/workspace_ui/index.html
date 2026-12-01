@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Math Shorts Studio — K-12 Educational Studio</title>
+<link rel="stylesheet" href="/assets/studio.css" />
+</head>
+<body>
+<aside aria-label="Lesson settings">
+  <header class="brand"><span class="brand-mark" aria-hidden="true">∑</span><div><strong>Math Shorts Studio</strong><p>Lesson workspace</p></div></header><h1>Lesson settings</h1>
+  <label for="grade">Class / Grade (1–12)</label>
+  <select id="grade"></select>
+  <label for="board">Curriculum / Board</label>
+  <select id="board">
+    <option value="CBSE/NCERT">CBSE / NCERT (Seed Reference)</option>
+    <option value="curriculum_neutral">Curriculum-Neutral</option>
+  </select>
+  <label for="topic">Supported Topic</label>
+  <textarea id="topic" rows="3" maxlength="600">Adding fractions with different denominators</textarea><p class="help">One supported objective per line, up to three. Allocate at least 90 seconds each.</p>
+  <label><input id="exact_mode" type="checkbox" /> Use an exact teacher-authored worked example</label>
+  <div id="exact_panel" hidden>
+    <label for="exact_count">Number of objectives</label>
+    <select id="exact_count"><option value="1">One objective</option><option value="2">Two objectives</option><option value="3">Three objectives</option></select>
+    <div id="exact_modules"></div>
+    <p class="help">Enter values for each worked example. Independent practice is generated separately. Allow at least 90 seconds per objective.</p>
+  </div>
+  <label for="teaching_style">Teaching style</label>
+    <select id="teaching_style">
+      <option value="concrete_to_abstract">Visual &amp; Intuitive</option>
+      <option value="problem_and_solution">Worked Example</option>
+      <option value="visual_proof">Visual Proof</option>
+    </select>
+    <label for="difficulty">Difficulty</label>
+    <select id="difficulty">
+      <option value="foundational">Foundational</option>
+      <option value="standard" selected>Standard</option>
+      <option value="challenge">Challenge</option>
+    </select>
+  <label for="practice_support">Practice support</label>
+  <select id="practice_support">
+    <option value="auto">Adaptive (grade and difficulty)</option>
+    <option value="standard">Standard: choices then hint</option>
+    <option value="hint_first">Scaffold: hint before choices</option>
+    <option value="retrieval">Independent retrieval (Class 6+)</option>
+  </select>
+  <label for="duration">Lesson duration</label>
+    <select id="duration"><option value="1.5">Quick (90s)</option><option value="3.0">3 minutes</option><option value="4.5">4.5 minutes</option><option value="6.0">6 minutes</option><option value="8.0">8 minutes</option></select>
+  <div class="fields two">
+    <div><label for="theme">Theme</label><select id="theme"><option value="light">Light</option><option value="midnight_studio">Dark</option></select></div>
+    <div><label for="seed">Seed</label><input id="seed" type="number" min="0" max="2147483647" value="42" title="Problem variation seed" /></div>
+  </div>
+  <label for="format_name">Aspect Ratio</label>
+  <select id="format_name"><option value="widescreen_hd">16:9 Landscape · 1080p / 60 FPS</option><option value="shorts_hd">9:16 Portrait · 1080p / 60 FPS</option><option value="widescreen_fast">16:9 Fast draft · 720p / 30 FPS</option><option value="shorts_fast">9:16 Fast draft · 720p / 30 FPS</option></select>
+  <button id="preview-btn">Preview lesson</button>
+  <button id="render-btn" class="secondary" disabled >Render reviewed lesson</button>
+  <button id="cancel-btn" class="danger" hidden>Cancel active job</button>
+  <div id="status-box" class="card" role="status" aria-live="polite" hidden></div>
+  <h2>Supported topics</h2>
+  <div id="caps-box" class="capability-list"></div>
+</aside>
+<main>
+  <h1>Lesson review</h1><p class="intro">Review the worked example, practice and storyboard before rendering.</p>
+  <div id="workspace" class="card">Choose a supported topic and click <strong>Preview lesson</strong>.</div>
+</main>
+<section aria-label="Outputs and jobs">
+  <h1>Output library</h1>
+  <div id="library">Loading...</div><h2>Production jobs</h2><div id="job-list"></div>
+</section>
+<script src="/assets/studio.js" defer></script>
+</body>
+</html>

@@ -147,9 +147,46 @@ def verify_v3_plan_detailed(plan: VideoPlanV3, require_claims: bool = False) -> 
                         compile_expr(p1, ("t",))
                     except ExprError as exc:
                         issues.append(f"{where} obj {obj.id}: {exc}")
+            elif obj.kind == "rectangle_set":
+                if not obj.axes_id or not obj.sweep_keyframes or len(obj.sweep_keyframes) > 65:
+                    issues.append(f"{where} obj {obj.id}: rectangle_set requires axes and bounded keyframes.")
+                for kf in obj.sweep_keyframes:
+                    if len(kf.rectangles) > 64 or kf.param != len(kf.rectangles) or any(
+                        len(r) != 4 or not all(math.isfinite(v) for v in r)
+                        or r[0] >= r[2] or r[1] > r[3] for r in kf.rectangles
+                    ):
+                        issues.append(f"{where} obj {obj.id}: malformed rectangle geometry.")
+                # If a function and interval are declared, check the actual
+                # world-space geometry against the midpoint construction,
+                # independently of the visual compiler's pixel expectations.
+                if obj.expr:
+                    try:
+                        if not obj.x_range or len(obj.x_range) != 2 or obj.x_range[1] <= obj.x_range[0]:
+                            raise ValueError("midpoint rectangles need an increasing interval")
+                        a, b = obj.x_range
+                        fn_rect = compile_expr(obj.expr, ("x",))
+                        for kf in obj.sweep_keyframes:
+                            n = len(kf.rectangles)
+                            if not n:
+                                continue
+                            dx = (b-a)/n
+                            for i, rect in enumerate(kf.rectangles):
+                                left, right = a+i*dx, a+(i+1)*dx
+                                height = float(fn_rect(x=(left+right)/2))
+                                expected = [left,min(0.0,height),right,max(0.0,height)]
+                                if len(rect) != 4 or not all(math.isclose(actual,wanted,rel_tol=1e-8,abs_tol=1e-8)
+                                                             for actual,wanted in zip(rect,expected)):
+                                    raise ValueError("rectangle does not represent the declared midpoint function")
+                    except (ValueError, TypeError, ArithmeticError, ExprError) as exc:
+                        issues.append(f"{where} obj {obj.id}: {exc}")
             elif obj.kind == "bar_chart":
                 if not obj.values or any(not np.isfinite(v) for v in obj.values):
                     issues.append(f"{where} obj {obj.id}: bar_chart requires finite non-empty values.")
+                for kf in obj.sweep_keyframes:
+                    if kf.bar_highlight_indices is not None and (len(set(kf.bar_highlight_indices)) != len(kf.bar_highlight_indices) or any(not 0 <= i < len(obj.values) for i in kf.bar_highlight_indices)):
+                        issues.append(f"{where} obj {obj.id}: invalid bar highlights.")
+                    if kf.bar_reference_value is not None and (not math.isfinite(kf.bar_reference_value) or kf.bar_reference_value < 0 or not kf.bar_reference_label):
+                        issues.append(f"{where} obj {obj.id}: invalid bar reference.")
                 if obj.bar_labels and len(obj.bar_labels) != len(obj.values):
                     issues.append(f"{where} obj {obj.id}: bar_labels length must match values.")
                 if obj.log_scale and any(v <= 0 for v in obj.values):
@@ -243,6 +280,25 @@ def verify_v3_plan_detailed(plan: VideoPlanV3, require_claims: bool = False) -> 
                     issues.append(f"{where}: anchor_mark {ev.anchor_mark!r} appears out of narration order.")
                 else:
                     last_mark_idx = mark_order[ev.anchor_mark]
+            target_obj = live_objs.get(ev.target_id)
+            if (plan.strategy == "k12_capability_lesson" and target_obj is not None
+                    and target_obj.sweep_keyframes and ev.op in ("animate_param", "set_param", "iterate_states", "interpolate_values")
+                    and target_obj.kind in ("number_line", "counting_group", "fraction_bar", "fraction_circle", "array_grid", "equation_balance", "point", "line", "bar_chart", "rectangle_set")
+                    and not ev.end_anchor_mark):
+                issues.append(f"{where}: keyframed school animation {ev.target_id!r} lacks a spoken endpoint contract.")
+            if ev.end_anchor_mark is not None or ev.expected_end_param is not None:
+                if ev.op not in ("animate_param", "set_param", "iterate_states", "interpolate_values") or not ev.anchor_mark or not ev.end_anchor_mark or ev.expected_end_param is None or not math.isfinite(ev.expected_end_param):
+                    issues.append(f"{where}: incomplete semantic sweep contract for {ev.target_id!r}.")
+                elif ev.anchor_mark not in mark_order or ev.end_anchor_mark not in mark_order or mark_order[ev.anchor_mark] >= mark_order[ev.end_anchor_mark]:
+                    issues.append(f"{where}: semantic sweep bookmarks missing or out of order for {ev.target_id!r}.")
+                elif target_obj is None or not target_obj.sweep_keyframes or not ev.param_range or len(ev.param_range) != 2:
+                    issues.append(f"{where}: semantic sweep lacks explicit keyframes or normalized range.")
+                else:
+                    n = max(1, len(target_obj.sweep_keyframes)-1)
+                    end_u = ev.param_range[1]
+                    selected = min(enumerate(target_obj.sweep_keyframes), key=lambda item: abs((item[1].u if item[1].u is not None else item[0]/n)-end_u))[1]
+                    if not math.isclose(selected.param, ev.expected_end_param, abs_tol=1e-4, rel_tol=0):
+                        issues.append(f"{where}: semantic sweep endpoint contradicts its expected value.")
             if ev.op == "remove":
                 state[ev.target_id] = "removed"
 

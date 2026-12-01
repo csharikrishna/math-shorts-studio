@@ -188,7 +188,7 @@ def verify_media_streams(video_path: Path, expected_sr: int = 48000, max_av_drif
         v_dur = _stream_dur("0:v:0")
         a_dur = _stream_dur("0:a:0")
         drift = abs(v_dur - a_dur)
-        ok = (sr == expected_sr) and (drift <= max_av_drift_s) and (fps >= 29.0)
+        ok = (sr == expected_sr) and v_dur > 0 and a_dur > 0 and (drift <= max_av_drift_s) and (fps >= 29.0)
         return QACheck("media_streams", "passed" if ok else "failed", f"sr={sr}Hz, fps={fps:.2f}, v_dur={v_dur:.2f}s, a_dur={a_dur:.2f}s, drift={drift:.2f}s")
 
     proc = subprocess.run(
@@ -207,8 +207,13 @@ def verify_media_streams(video_path: Path, expected_sr: int = 48000, max_av_drif
     sr = int(a_stream.get("sample_rate", 0))
     a_dur = float(a_stream.get("duration", 0))
     drift = abs(v_dur - a_dur)
-    ok = (sr == expected_sr) and (drift <= max_av_drift_s)
-    return QACheck("media_streams", "passed" if ok else "failed", f"sr={sr}Hz, v_dur={v_dur:.2f}s, a_dur={a_dur:.2f}s, drift={drift:.2f}s")
+    v_stream = next((s for s in streams if s.get("codec_type") == "video"), {})
+    try:
+        start_drift = abs(float(v_stream.get("start_time") or 0) - float(a_stream.get("start_time") or 0))
+    except (TypeError, ValueError):
+        start_drift = float("inf")
+    ok = (sr == expected_sr) and int(a_stream.get("channels", 0)) == 2 and v_dur > 0 and a_dur > 0 and max(drift, start_drift) <= max_av_drift_s
+    return QACheck("media_streams", "passed" if ok else "failed", f"sr={sr}Hz, v_dur={v_dur:.3f}s, a_dur={a_dur:.3f}s, drift={drift:.3f}s, start drift={start_drift:.3f}s")
 
 
 def verify_storyboard_image(image_path: Path) -> QACheck:
@@ -417,6 +422,8 @@ def audit_educational_quality(
     strict_pacing: bool = False,
     strict_motion: bool = False,
     renderer_layout_issues: list[str] | None = None,
+    semantic_schedule: list[dict] | None = None,
+    semantic_evidence: dict | None = None,
 ) -> object:
     """Comprehensive pre/post-render 10-category QA returning honest VideoReviewReport with strict publication gates."""
     import math as _math
@@ -589,7 +596,7 @@ def audit_educational_quality(
     caption_zone_ok: bool | None = None
     if video_path is not None and video_path.exists():
         loud = verify_audio_loudness(video_path)
-        streams = verify_media_streams(video_path)
+        streams = verify_media_streams(video_path, max_av_drift_s=0.05 if backend == "hyperframes" and strict_pacing else 0.35)
         metrics.append(f"loudness: {loud.detail}")
         metrics.append(f"streams: {streams.detail}")
         cats["audio_quality_loudness"] = "passed" if loud.passed else "failed"
@@ -724,6 +731,24 @@ def audit_educational_quality(
             cats["visual_layout_legibility"] = "failed"
             layout_ok = False
 
+    contract_count = sum(1 for scene in getattr(plan, "scenes", [])
+                         for event in scene.events if getattr(event, "end_anchor_mark", None))
+    cats["semantic_state_alignment"] = "not_evaluated"
+    metrics.append(f"semantic_contract_coverage: planned_endpoints={contract_count}; "
+                   "scope=declared endpoints only, not all visual or mathematical claims")
+    if contract_count or semantic_schedule:
+        from studio.renderers.hyperframes.semantic_timeline import verify_evidence, verify_plan_schedule
+        cats["semantic_state_alignment"] = "not_evaluated"
+        if video_path is not None and video_path.exists():
+            semantic_issues = verify_plan_schedule(plan, semantic_schedule or [], timeline)
+            semantic_issues.extend(verify_evidence(semantic_schedule or [], semantic_evidence))
+            cats["semantic_state_alignment"] = "failed" if semantic_issues else "passed"
+            metrics.append(f"semantic_state_alignment: contracts={contract_count}, failures={len(semantic_issues)} (DOM capture-frame evidence)")
+            for finding in semantic_issues[:30]:
+                notes.append(VisualReviewNote(shot_id="semantic", severity="blocker", category="motion", finding=finding))
+    from studio.renderers.hyperframes.semantic_timeline import summarize_semantic_scope
+    semantic_coverage = summarize_semantic_scope(plan, semantic_schedule, semantic_evidence,
+                                                alignment_status=cats["semantic_state_alignment"])
     blockers = sum(1 for n in notes if n.severity == "blocker")
     warnings = sum(1 for n in notes if n.severity == "warning")
     req_cats = (
@@ -735,13 +760,22 @@ def audit_educational_quality(
         "audio_quality_loudness",
         "animation_meaningfulness",
         "rendering_media_integrity",
-    ) + (("duration_pacing_accuracy",) if strict_pacing else ())
+    ) + (("duration_pacing_accuracy",) if strict_pacing else ()) + (("semantic_state_alignment",) if contract_count or semantic_schedule else ())
     failed_advisory = [k for k, v in cats.items() if v == "failed" and k not in req_cats]
     pacing_policy_lbl = "mandatory_12pct" if strict_pacing else "advisory_12pct"
     metrics.append(f"publication_policy: pacing={pacing_policy_lbl}, required_categories={len(req_cats)}, failed_advisory={failed_advisory}")
     uneval_req = sum(1 for k in req_cats if cats.get(k) != "passed")
     unsupported_pen = min(25.0, float(cov.unsupported) * 4.0 + float(cov.human_review_required) * 2.5)
     score = max(0.0, 100.0 - blockers * 20.0 - warnings * 6.0 - uneval_req * 10.0 - unsupported_pen)
+
+    if getattr(plan, "strategy", "") == "k12_capability_lesson" and not contract_count:
+        # Zero coverage is not equivalent to a verified semantic alignment.
+        # Static lessons remain publishable under the existing policy.
+        score = min(score, 90.0)
+        metrics.append("semantic_coverage_limit: no declared endpoints; score capped at 90")
+    elif getattr(plan, "strategy", "") == "k12_capability_lesson" and (semantic_coverage["uncontracted_state_events"] or semantic_coverage["unsupported_state_events"]):
+        score = min(score, 95.0)
+        metrics.append("semantic_coverage_limit: some parameterized visual states lack contracts; score capped at 95")
 
     if video_path is None or not video_path.exists():
         if blockers > 0 or cov.failed > 0 or len(plan_issues) > 0:
@@ -788,6 +822,7 @@ def audit_educational_quality(
         category_statuses=cats,
         contact_sheet_path=resolved_sheet,
         verification_summary=cov,
+        semantic_coverage=semantic_coverage,
         notes=notes,
         metrics=metrics,
         summary=(

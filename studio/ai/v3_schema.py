@@ -39,6 +39,7 @@ ObjectKind = Literal[
     "counting_group",
     "equation_balance",
     "concept_card",
+    "rectangle_set",
 ]
 
 EventOp = Literal[
@@ -109,8 +110,16 @@ class SweepKeyframe(BaseModel):
     body_pos: list[float] = Field(default_factory=list)
     curve_pts: list[list[float]] = Field(default_factory=list)
     bar_values: list[float] = Field(default_factory=list)
+    bar_highlight_indices: list[int] | None = None
+    bar_reference_value: float | None = None
+    bar_reference_label: str = ""
+    # World-space rectangles: [left, bottom, right, top].
+    rectangles: list[list[float]] = Field(default_factory=list)
     label: str = ""
     u: Optional[float] = None
+    lhs: str = ""
+    rhs: str = ""
+    operation: str = ""
 
 
 class SceneObject(BaseModel):
@@ -137,6 +146,11 @@ class SceneObject(BaseModel):
     radius: Optional[float] = None
     axes_id: Optional[str] = None
     equal_aspect: bool = False
+    line_style: Annotated[Literal["solid", "dashed"], SkipJsonSchema()] = "solid"
+    line_arrow: Annotated[bool, SkipJsonSchema()] = False
+    point_label: Annotated[bool, SkipJsonSchema()] = False
+    area_fill_interval: Annotated[list[float], SkipJsonSchema()] = Field(default_factory=list)
+    step_anchor_marks: Annotated[list[str], SkipJsonSchema()] = Field(default_factory=list)
     param_name: Optional[str] = None
     param_init: float = 0.0
     label: str = ""
@@ -164,11 +178,13 @@ class SceneObject(BaseModel):
     numerator: Optional[int] = None
     denominator: Optional[int] = None
     subdivisions: Optional[int] = None
+    sweep_mode: Literal["parameter", "fill_count"] = "parameter"
     rows: Optional[int] = None
     cols: Optional[int] = None
     count: Optional[int] = None
     group_size: Optional[int] = None
     steps_list: list[str] = Field(default_factory=list)
+    card_mode: Literal["steps", "practice"] = "steps"
     lhs_text: Optional[str] = None
     rhs_text: Optional[str] = None
 
@@ -390,6 +406,9 @@ class AnimationEvent(BaseModel):
     param_values: list[float] = Field(default_factory=list)
     target_param: Optional[float] = None
     duration_s: Optional[float] = None
+    # Optional verified end state, reached before this spoken bookmark.
+    end_anchor_mark: Optional[str] = None
+    expected_end_param: Optional[float] = None
 
 
 class SceneV3(BaseModel):
@@ -433,6 +452,11 @@ class VideoPlanV3(BaseModel):
     title: str = ""
     audience: str = "general"
     strategy: str = ""
+    # Compiler-authored media settings, frozen with the reviewed plan.
+    format: Annotated[str, SkipJsonSchema()] = "widescreen_hd"
+    theme: Annotated[str, SkipJsonSchema()] = ""
+    tone: Annotated[str, SkipJsonSchema()] = ""
     target_duration_s: float = 55.0
     math_models: list[LinkedMathModelSpec] = Field(default_factory=list)
+    instructional_provenance: Annotated[list[dict[str, Any]], SkipJsonSchema()] = Field(default_factory=list)
     scenes: list[SceneV3]

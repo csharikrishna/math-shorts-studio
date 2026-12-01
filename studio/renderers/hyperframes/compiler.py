@@ -8,9 +8,11 @@ import re
 from typing import TYPE_CHECKING, Any
 
 from studio.ai.world_model import materialize_constructions
-from studio.audio.tts import AudioTimeline, SyncedBeat
+from studio.audio.tts import AudioTimeline, SyncedBeat, parse_script
+from studio.renderers.hyperframes.semantic_timeline import deadline_window, checkpoint
 from studio.design.spec import DesignSpec
 from studio.layout.solver import PixelBox, compute_adaptive_zones, resolve_composition_layout
+from studio.layout.teaching_panels import allocate_panels
 from studio.renderers.hyperframes.captions import build_hyperframes_captions
 from studio.renderers.hyperframes.components import compile_scene_object_element
 from studio.renderers.hyperframes.runtime import build_runtime_js
@@ -28,6 +30,7 @@ def compile_plan_to_html(
     caption_style: str | None = None,
     caption_ir: Any | None = None,
     meta_out_path: Any | None = None,
+    semantic_out_path: Any | None = None,
 ) -> tuple[str, float]:
     """Compile VideoPlanV3 into standalone deterministic offline HTML5/SVG + Motion runtime."""
     plan = materialize_constructions(plan)
@@ -86,8 +89,8 @@ def compile_plan_to_html(
     else:
         cursor = 0.0
         for sc in plan.scenes:
-            clean_txt = re.sub(r"<bookmark\b[^>]*>|\*", "", sc.narration).strip()
-            toks = clean_txt.split()
+            clean_txt, script_tokens, mark_idx = parse_script(sc.narration)
+            toks = [token.text for token in script_tokens]
             dur = max(2.5, len(toks) / 2.08 + 0.35)
             w_dur = (dur - 0.3) / max(1, len(toks))
             words_raw = [
@@ -105,7 +108,7 @@ def compile_plan_to_html(
                     speech_duration=round(max(0.2, dur - 0.3), 4),
                     total_duration=round(dur, 4),
                     words=words_raw,
-                    marks={},
+                    marks={name: round(cursor + min(i, len(toks)) * w_dur, 4) for name, i in mark_idx.items()},
                     speaker=getattr(sc, "speaker", "narrator"),
                 )
             )
@@ -117,6 +120,8 @@ def compile_plan_to_html(
                     "speaker": getattr(sc, "speaker", "narrator"),
                     "purpose": sc.purpose,
                     "caption": clean_txt,
+                    "marks": dict(synced_beats[-1].marks),
+                    "speech_end": round(cursor + dur - 0.3, 4),
                     "words": [{"w": w[0], "s": w[1], "e": w[2]} for w in words_raw],
                 }
             )
@@ -131,6 +136,7 @@ def compile_plan_to_html(
     zoom_events: list[dict[str, Any]] = []
     obj_by_id: dict[str, Any] = {}
     swept_model_u: dict[str, float] = {}
+    semantic_checkpoints: list[dict[str, Any]] = []
 
     for s_idx, sc in enumerate(plan.scenes):
         for _o in sc.objects:
@@ -205,6 +211,7 @@ def compile_plan_to_html(
                     if (el["id"] == ev.target_id or el.get("axes_id") == ev.target_id) and el["hide_at"] > t_start:
                         el["hide_at"] = rem_t
 
+        panel_boxes = allocate_panels(sc.objects, (sc_zones.stage_box.x, sc_zones.stage_box.y, sc_zones.stage_box.w, sc_zones.stage_box.h), portrait=sz.aspect_label == "9:16", composition=comp) if plan.strategy == "k12_capability_lesson" else {}
         ann_idx_local = 0
         for obj in sc.objects:
             hide_at = round(t_total + 1.0, 4) if obj.persist else round(t_end, 4)
@@ -224,7 +231,17 @@ def compile_plan_to_html(
                 default_geom_yr=default_geom_yr,
                 sc_obstacles=sc_obstacles,
                 ann_idx_local=ann_idx_local,
+                panel_box=panel_boxes.get(obj.id),
             )
+            if obj.step_anchor_marks:
+                if obj.kind != "concept_card" or len(obj.step_anchor_marks) != len(obj.steps_list):
+                    raise ValueError(f"{obj.id}: one spoken anchor per card step required")
+                if any(mark not in marks_for_scene for mark in obj.step_anchor_marks):
+                    raise ValueError(f"{obj.id}: missing spoken card step anchor")
+                step_times = [float(marks_for_scene[mark]) for mark in obj.step_anchor_marks]
+                if any(not obj_show <= at < t_end for at in step_times) or any(b <= a for a,b in zip(step_times,step_times[1:])):
+                    raise ValueError(f"{obj.id}: card step anchors must be ordered within visible scene")
+                el["step_times"] = step_times
             elements_payload.append(el)
 
         # Compile state-changing transform events (move, rotate, scale, zoom) + synchronized sweep state segments
@@ -234,6 +251,13 @@ def compile_plan_to_html(
                 sw_t0 = float(marks_for_scene[ev.anchor_mark]) if (ev.anchor_mark and ev.anchor_mark in marks_for_scene) else (t_start + 0.15)
                 sw_dur = max(0.35 if ev.op == "set_param" else 0.8, float(ev.duration_s or (0.55 if ev.op == "set_param" else max(1.4, (t_end - sw_t0) * 0.85))))
                 sw_t1 = round(min(t_end - 0.05, sw_t0 + sw_dur), 4)
+                deadline = None
+                if ev.end_anchor_mark is not None or ev.expected_end_param is not None:
+                    if not ev.anchor_mark or not ev.end_anchor_mark or ev.expected_end_param is None:
+                        raise ValueError(f"{sc.scene_id}: incomplete semantic event")
+                    sw_t0, sw_t1, deadline = deadline_window(marks_for_scene, ev.anchor_mark, ev.end_anchor_mark, t_start, t_end)
+                    if deadline > float(bw_info.get("speech_end", t_end)) + 1e-4:
+                        raise ValueError(f"{sc.scene_id}: result bookmark outside speech")
                 tgt_obj = obj_by_id.get(ev.target_id)
                 t_mid = str(getattr(tgt_obj, "model_id", "") or ev.target_id)
                 u0_cur = float(swept_model_u.get(t_mid, 0.0))
@@ -252,15 +276,28 @@ def compile_plan_to_html(
                     u0_val, u1_val = (u0_cur if ev.op == "set_param" else 0.0), 1.0
                 scene_swept_models.add(t_mid)
                 swept_model_u[t_mid] = u1_val
-                seg_rec = {"t0": round(sw_t0, 4), "t1": max(round(sw_t0 + 0.25, 4), sw_t1), "u0": round(u0_val, 6), "u1": round(u1_val, 6)}
+                seg_rec = {"t0": round(sw_t0, 4), "t1": sw_t1 if deadline is not None else max(round(sw_t0 + 0.25, 4), sw_t1), "u0": round(u0_val, 6), "u1": round(u1_val, 6)}
+                if deadline is not None and getattr(tgt_obj, "kind", "") == "equation_balance":
+                    seg_rec["step_at_end"] = True
+                found_contract = False
                 for el in elements_payload:
                     if el["hide_at"] <= t_start:
                         continue
                     el_mid = str(el.get("model_id") or el["id"])
                     if el.get("sweep_frames_px") and (el["id"] == ev.target_id or el_mid == t_mid):
+                        if deadline is not None and el["id"] == ev.target_id:
+                            if any(seg["t1"] > sw_t0 + 1e-5 for seg in el.get("sweep_segments", [])):
+                                raise ValueError(f"{sc.scene_id}: overlapping semantic sweeps")
+                            el["semantic_sweep"] = True
+                            semantic_checkpoints.append(checkpoint(scene_id=sc.scene_id, element=el, u=u1_val,
+                                expected_param=float(ev.expected_end_param), deadline=deadline, mark=ev.end_anchor_mark,
+                                completed_at=sw_t1))
+                            found_contract = True
                         el.setdefault("sweep_segments", []).append(seg_rec)
                         el["sweep_t0"] = seg_rec["t0"]
                         el["sweep_t1"] = seg_rec["t1"]
+                if deadline is not None and not found_contract:
+                    raise ValueError(f"{sc.scene_id}: missing observable sweep target {ev.target_id}")
                 continue
             if ev.op not in ("move", "rotate", "scale", "zoom"):
                 continue
@@ -342,6 +379,11 @@ def compile_plan_to_html(
         mp = _Path(str(meta_out_path))
         mp.parent.mkdir(parents=True, exist_ok=True)
         mp.write_text(json.dumps(meta_map_hf, indent=2), encoding="utf-8")
+
+    if semantic_out_path is not None:
+        from pathlib import Path
+        from studio.education.workspace_store import atomic_json
+        atomic_json(Path(semantic_out_path), {"schema": 1, "timing_source": "audio_word_alignment" if audio_timeline is not None else "estimated_preview", "checkpoints": semantic_checkpoints})
 
     font_rules_css = build_font_css("/fonts/")
     cap_preset_dict = cap_ir.preset.model_dump() if cap_ir.preset else {}
@@ -512,6 +554,15 @@ html, body {{
   justify-content: center;
   text-align: center;
   gap: 6px;
+  isolation: isolate;
+}}
+#caption-band::before {{
+  content: "";
+  position: absolute;
+  inset: 0 -12px -18px;
+  z-index: -1;
+  background: linear-gradient(to bottom, transparent, {lk.ground} 45%);
+  pointer-events: none;
 }}
 #speaker-badge {{
   font-family: {tp.display_font};
@@ -528,8 +579,8 @@ html, body {{
 }}
 #caption-text {{
   font-family: {tp.body_font};
-  font-size: {tp.caption_px}px;
-  line-height: 1.24;
+  font-size: {max(28, int(round(tp.caption_px * min(1.0, min(sz.width, sz.height) / 1080.0))))}px;
+  line-height: 1.22;
   font-weight: {600 if cap_style in ("editorial", "minimal") else 700};
   color: {lk.ink_primary};
   background: {cap_bg};
@@ -538,7 +589,7 @@ html, body {{
   padding: {cap_pad};
   text-shadow: {cap_shadow};
   max-width: {int(stage_w * 0.92)}px;
-  max-height: {max(68, int(zones.caption_band_px) - 8)}px;
+  max-height: {max(96, int(zones.caption_band_px) - 4)}px;
   overflow: hidden;
 }}
 .cap-line {{ display: block; }}
@@ -553,6 +604,9 @@ html, body {{
 <div id="canvas-root">
   <svg id="svg-stage" viewBox="0 0 {sz.width} {sz.height}" xmlns="http://www.w3.org/2000/svg">
     <defs>
+      <marker id="hf-axis-arrow" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto">
+        <polygon points="0 0, 7 3.5, 0 7" fill="{lk.ink_muted}" />
+      </marker>
       <marker id="hf-arrow" markerWidth="10" markerHeight="10" refX="7" refY="3.5" orient="auto">
         <polygon points="0 0, 8 3.5, 0 7" fill="{lk.accent_primary}" />
       </marker>

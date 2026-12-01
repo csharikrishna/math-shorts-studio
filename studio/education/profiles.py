@@ -317,6 +317,7 @@ class LessonRequest(BaseModel):
     theme: str = "light"
     format_name: str = "widescreen_hd"
     custom_notes: str = ""
+    practice_support: Literal["auto", "standard", "hint_first", "retrieval"] = "auto"
 
 
 class LessonSpec(BaseModel):

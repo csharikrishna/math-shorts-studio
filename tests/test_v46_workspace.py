@@ -183,16 +183,19 @@ class TestWorkspaceHTTP(unittest.TestCase):
         import math
         import struct
         import wave
-        from studio.audio.master import build_audio_mix_graph, measure_loudnorm_filter
+        from studio.audio.master import build_audio_mix_graph, measure_loudnorm_filter, prepare_synchronized_audio
         from studio.audio.tts import find_ffmpeg
+        from studio.qa.engine import verify_audio_loudness
 
         graph_pass1 = build_audio_mix_graph(0, 1, sfx_idx=None)
         self.assertIn("[0:a]", graph_pass1)
         self.assertIn("[1:a]", graph_pass1)
         self.assertNotIn("[2:a]", graph_pass1)
         assembly_src = (Path(__file__).resolve().parents[1] / "studio" / "renderers" / "hyperframes" / "assembly.py").read_text(encoding="utf-8")
-        self.assertIn("build_audio_mix_graph(0, 1, sfx_idx=None)", assembly_src)
-        self.assertIn("alimiter=limit=-2.0dB", assembly_src)
+        master_src = (Path(__file__).resolve().parents[1] / "studio" / "audio" / "master.py").read_text(encoding="utf-8")
+        self.assertIn("prepare_synchronized_audio(", assembly_src)
+        self.assertIn("build_audio_mix_graph(0, 1, sfx_idx=None", master_src)
+        self.assertIn("alimiter=limit=-2.0dB", master_src)
         with tempfile.TemporaryDirectory() as tmp:
             v_wav, b_wav = Path(tmp) / "v.wav", Path(tmp) / "b.wav"
             samples = b"".join(struct.pack("<h", int(8000 * math.sin(2 * math.pi * 440 * i / 48000))) for i in range(48000))
@@ -205,6 +208,11 @@ class TestWorkspaceHTTP(unittest.TestCase):
             ln = measure_loudnorm_filter(find_ffmpeg(), ["-i", str(v_wav), "-i", str(b_wav)], graph_pass1)
             self.assertIn("measured_I=", ln)
             self.assertIn(":linear=true", ln)
+            mastered = prepare_synchronized_audio(find_ffmpeg(), v_wav, b_wav, Path(tmp) / "master.wav", samples=48000)
+            with wave.open(str(mastered), "rb") as wf:
+                self.assertEqual((wf.getnframes(), wf.getframerate(), wf.getnchannels()), (48000, 48000, 2))
+            loudness = verify_audio_loudness(mastered)
+            self.assertTrue(loudness.passed, loudness.detail)
 
 
 if __name__ == "__main__":

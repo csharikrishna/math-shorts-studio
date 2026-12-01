@@ -86,14 +86,15 @@ def _add_bell_note(
     right[i0:i1] += tone * float(np.sin(angle))
 
 
-def generate_ambient_bgm(output_path: Path, duration: float, bpm: float = 72.0) -> Path:
+def generate_ambient_bgm(output_path: Path, duration: float, bpm: float = 72.0, *, tail_padding_s: float = 0.6) -> Path:
     """Synthesize a silky, soothing stereo ambient score with warm pads, soft bells, and gentle plucks."""
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    total_dur = max(4.0, float(duration) + 0.6)
+    if not np.isfinite(duration) or duration <= 0 or not np.isfinite(tail_padding_s) or tail_padding_s < 0:
+        raise ValueError("Invalid background music duration.")
+    total_dur = max(1 / SAMPLE_RATE, float(duration) + tail_padding_s)
     n = int(SAMPLE_RATE * total_dur)
-    t = np.arange(n, dtype=np.float32) / float(SAMPLE_RATE)
 
     # Warm, meditative Am9 -> Fmaj9 -> Cmaj9 -> G6 progression with gentle bell voice-leading
     # Frequencies chosen cleanly below & around middle C + sparkling 5th-octave pentatonic bells
@@ -139,7 +140,7 @@ def generate_ambient_bgm(output_path: Path, duration: float, bpm: float = 72.0) 
         if i1 <= i0 + 16:
             continue
 
-        tc = t[i0:i1] - float(c_start)
+        tc = np.arange(i1 - i0, dtype=np.float32) / float(SAMPLE_RATE)
         loc_n = len(tc)
         env = np.ones(loc_n, dtype=np.float32)
         fade_in_n = min(loc_n // 2, int(overlap_s * SAMPLE_RATE))
@@ -151,11 +152,11 @@ def generate_ambient_bgm(output_path: Path, duration: float, bpm: float = 72.0) 
 
         acc_l = np.zeros(loc_n, dtype=np.float32)
         acc_r = np.zeros(loc_n, dtype=np.float32)
+        w_t = (2.0 * np.pi * tc).astype(np.float32)
         for v_idx, freq in enumerate(chord["pad"]):
             # Warm subtle analog chorus detuning (+/- 0.11%) with zero harsh upper overtones
             detune = 1.0 + (0.0011 if v_idx % 2 == 0 else -0.0011)
             weight = 0.24 if v_idx == 0 else (0.19 if v_idx <= 2 else 0.13)
-            w_t = (2.0 * np.pi * tc).astype(np.float32)
             acc_l += weight * np.sin(w_t * float(freq)) + (weight * 0.12) * np.sin(w_t * float(freq * 2.0))
             acc_r += weight * np.sin(w_t * float(freq * detune)) + (weight * 0.12) * np.sin(w_t * float(freq * detune * 2.0))
 
@@ -200,10 +201,14 @@ def generate_ambient_bgm(output_path: Path, duration: float, bpm: float = 72.0) 
     bell_l, bell_r = _soft_stereo_reverb(bell_l, bell_r, wet=0.36)
 
     # Very slow, serene breath LFO (0.06 Hz) across channels
-    lfo_l = 1.0 + 0.06 * np.sin(2.0 * np.pi * 0.06 * t)
-    lfo_r = 1.0 + 0.06 * np.sin(2.0 * np.pi * 0.06 * t + np.pi * 0.55)
-    left = (pad_l * 0.72 + bell_l * 0.65) * lfo_l
-    right = (pad_r * 0.72 + bell_r * 0.65) * lfo_r
+    # Reuse pad buffers; bound temporary arrays to one second.
+    left, right = pad_l, pad_r
+    for i in range(0, n, SAMPLE_RATE):
+        sl = slice(i, min(n, i + SAMPLE_RATE))
+        t = np.arange(sl.start, sl.stop, dtype=np.float32) / SAMPLE_RATE
+        left[sl] = (left[sl] * 0.72 + bell_l[sl] * 0.65) * (1.0 + 0.06 * np.sin(2 * np.pi * 0.06 * t))
+        right[sl] = (right[sl] * 0.72 + bell_r[sl] * 0.65) * (1.0 + 0.06 * np.sin(2 * np.pi * 0.06 * t + np.pi * 0.55))
+    del bell_l, bell_r
 
     # Global smooth fade-in / fade-out (no harsh start/stop)
     g_in = int(min(1.8, total_dur * 0.16) * SAMPLE_RATE)
@@ -218,12 +223,13 @@ def generate_ambient_bgm(output_path: Path, duration: float, bpm: float = 72.0) 
         right[-g_out:] *= out_curve
 
     peak = float(max(np.max(np.abs(left)), np.max(np.abs(right)), 1e-6))
-    stereo = np.stack([left, right], axis=1) * (0.32 / peak)
-    pcm = (np.clip(stereo, -1.0, 1.0) * 32767.0).astype(np.int16)
-
     with wave.open(str(output_path), "wb") as wf:
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(SAMPLE_RATE)
-        wf.writeframes(pcm.tobytes())
+        for i in range(0, n, SAMPLE_RATE):
+            sl = slice(i, min(n, i + SAMPLE_RATE))
+            stereo = np.stack([left[sl], right[sl]], axis=1) * (0.32 / peak)
+            pcm = (np.clip(stereo, -1.0, 1.0) * 32767.0).astype(np.int16)
+            wf.writeframesraw(pcm.tobytes())
     return output_path
