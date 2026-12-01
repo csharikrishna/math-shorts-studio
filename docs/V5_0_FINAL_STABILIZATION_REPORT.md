@@ -95,3 +95,36 @@ Matched settings (`seed=42`, `voice="af_heart"`, `theme="light"`, `topic="additi
 1. **Sustained 100-Job Render Rate (`98.0%` vs `>= 99%` target):** Two consecutive `[Errno 32] Broken pipe` FFmpeg failures occurred after ~85 consecutive NVENC/Chromium renders (`sustained_100_render_target_met: false` in `release_gate.py`). Adding an automatic single-retry on transient FFmpeg `BrokenPipeError` in `capture.py` (or periodic encoder/browser cooldown in long batches) is recommended if unattended 100+ job batches are required.
 2. **CUDA Kokoro Execution:** Local `.venv` uses `torch 2.15.0+cpu` (`cuda_available: false`); CUDA-enabled Kokoro inference remains untested on hardware (only CUDA-failure -> CPU-fallback is verified via mock).
 3. **PR #6 Draft Status:** Branch `feature/v5.0-production-teaching-studio` remains in `DRAFT` pending stacked ancestry reconciliation and user review.
+
+---
+
+## 7. Final Release Acceptance (`feature/v5.0-final-release`, PR #7)
+
+- **Evaluated Code Commits:** `cbace26fc55ac704aa71dfab179b5777322297bd` (samples 01–06, 08) and `05be94359b3622744a2fca6f5282661d7763b3dc` (audio true-peak fix + sample 07).
+- **Final Acceptance Bundle:** `output/V5_0_FINAL_ACCEPTANCE_bundle.zip` (`48.04 MiB`)
+
+### Issues Discovered & Fixed in Final Acceptance
+1. **Local FFprobe Skip Eliminated (`tests/test_v5_final_release.py`):** `test_real_ffmpeg_consumes_every_frame_with_synchronized_audio` previously skipped when `ffprobe` was absent from PATH on Windows (`227/228, skipped=1`). Updated to run via `studio.provenance.probe_mp4_streams` when `ffprobe` is absent while preserving the strict `ffprobe` assertion when installed (e.g., GitHub Actions CI).
+2. **AAC Inter-Sample True-Peak Overshoot (`studio/audio/master.py`, `studio/renderers/hyperframes/assembly.py`):** `final_07_integral_dark_ws_hd` initially failed QA (`70.0/100`) because `160k` AAC encoding introduced `+4.9 dB` inter-sample overshoot (`TruePeak = +1.9 dBFS`) over the `-3.0 dBFS` lossless `master_audio.wav`. Lowered `alimiter` ceiling to `-3.5 dB` (`attack=5`) and increased AAC bitrate to `192k`; re-rendering `final_07` resolved the blocker (`TruePeak = -2.9 dBFS`, `Integrated = -15.5 LUFS`, `score = 100.0/100`).
+
+### Final Regression & Packaging Verification
+- **Full Regression Suite (`output/v50_final/full_suite.log`):** `STUDIO_RUN_BROWSER_TESTS=1 uv run --frozen python -W default::ResourceWarning -m unittest discover -s tests -v` -> **`Ran 228 tests in 81.331s — OK`** (`0` failures, `0` skipped, `0` `ResourceWarning`s).
+- **Wheel Packaging:** `uv build --wheel` verified `studio/education/workspace_ui/{index.html,studio.css,studio.js}` are included in `math_shorts_studio-0.1.0-py3-none-any.whl`.
+- **Workspace UI Screenshots:** Verified at Desktop (`1440x900`), Tablet (`960x800`), and Mobile (`390x844`), including compound exact-input mode, lesson review, Output Library, and publication copy controls.
+
+### Representative 8-Sample Final Acceptance Results (8/8 Approved, 0.0s A/V Drift)
+
+| Sample ID | Format | Stream (`W x H @ FPS`) | Dur (s) | Drift | QA Score | Commit | Elapsed (s) |
+|---|---|---|---:|---:|---:|---|---:|
+| `final_01_arith_light_ws_hd` | `widescreen_hd` | `1920x1080 @ 60.0` | `95.66` | `0.0s` | `100.0` | `cbace26` | `73.682` |
+| `final_02_fracadd_dark_sh_hd` | `shorts_hd` | `1080x1920 @ 60.0` | `84.30` | `0.0s` | `100.0` | `cbace26` | `92.415` |
+| `final_03_quad_dark_ws_hd` | `widescreen_hd` | `1920x1080 @ 60.0` | `83.68` | `0.0s` | `90.0` | `cbace26` | `85.645` |
+| `final_04_slope_light_sh_hd` | `shorts_hd` | `1080x1920 @ 60.0` | `87.16` | `0.0s` | `100.0` | `cbace26` | `104.426` |
+| `final_05_stats_median_light_ws_hd` | `widescreen_hd` | `1920x1080 @ 60.0` | `89.73` | `0.0s` | `100.0` | `cbace26` | `134.520` |
+| `final_06_trig_sin_dark_sh_fast` | `shorts_fast` | `720x1280 @ 30.0` | `92.30` | `0.0s` | `90.0` | `cbace26` | `50.575` |
+| `final_07_integral_dark_ws_hd` | `widescreen_hd` | `1920x1080 @ 60.0` | `114.00` | `0.0s` | `100.0` | `05be943` | `100.801` |
+| `final_08_compound_light_ws_fast` | `widescreen_fast` | `1280x720 @ 30.0` | `174.90` | `0.0s` | `100.0` | `cbace26` | `132.645` |
+
+### Final Production Recommendation
+- **Ready for supervised educational content production and merge approval on PR #7 (`feature/v5.0-final-release` -> `main`).**
+- **Scope Note:** This 8-sample final acceptance round validates all final audio-clock, true-peak, publication-copy, and encoder-recovery fixes on GTX 1650 + 16 GB RAM; it does not replace or alter the historical `98/100` unattended endurance finding recorded in Section 5 above.
