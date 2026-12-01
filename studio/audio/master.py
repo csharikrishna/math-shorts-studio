@@ -148,7 +148,7 @@ def prepare_synchronized_audio(ffmpeg_bin: str, voice_wav: Path, bgm_wav: Path,
                                 speech_focus=speech_focus)
     norm = measure_loudnorm_filter(ffmpeg_bin, inputs, mix)
     graph = (f"{mix},{norm},aresample=48000,"
-             "alimiter=limit=-2.0dB:level=false:attack=3:release=50:latency=true,"
+             "alimiter=limit=-3.5dB:level=false:attack=5:release=50:latency=true,"
              f"apad=whole_len={samples},atrim=end_sample={samples},asetpts=N/SR/TB[a]")
     tmp = out_wav.with_name(out_wav.stem + ".partial.wav")
     try:

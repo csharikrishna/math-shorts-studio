@@ -256,7 +256,7 @@ class HyperFramesBackend(RenderBackend):
                 "-framerate", str(fps), "-i", "-", "-i", str(master_audio),
                 "-map", "0:v:0", "-map", "1:a:0", *codec_flags,
                 "-fps_mode", "cfr", "-c:a", "aac", "-ar", "48000",
-                "-b:a", "160k", "-movflags", "+faststart", str(out_mp4),
+                "-b:a", "192k", "-movflags", "+faststart", str(out_mp4),
             ]
 
         check_cancelled()
