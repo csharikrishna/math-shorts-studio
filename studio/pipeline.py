@@ -124,102 +124,109 @@ def run_pipeline(
 
     jobs = JobStore(PROJECT_ROOT / "build" / "studio_jobs.db")
     job_id = f"{stem}_{format_name}"
-    jobs.upsert_job(job_id, stem, "tts", "running")
+    try:
+        jobs.upsert_job(job_id, stem, "tts", "running")
 
-    print(f"[1/5] Synthesizing beat-synced TTS ({len(scene_cls.BEATS)} beats, engine={tts_engine}, rate={rate})...")
-    from studio.creative.dialogue import resolve_speaker_voices
+        print(f"[1/5] Synthesizing beat-synced TTS ({len(scene_cls.BEATS)} beats, engine={tts_engine}, rate={rate})...")
+        from studio.creative.dialogue import resolve_speaker_voices
 
-    sp_voices = resolve_speaker_voices(voice_override=voice if voice != "en-US-AndrewNeural" else None)
-    timeline = build_voice_timeline(
-        scene_cls.BEATS,
-        build_dir=build_dir,
-        voice=voice,
-        rate=rate,
-        pitch=pitch,
-        engine=tts_engine,
-        allow_edge_fallback=allow_edge_fallback,
-        speaker_voices=sp_voices,
-    )
-    mt = MasterTimeline(audio=timeline)
-    tl_issues = mt.validate()
-    if tl_issues:
-        raise RuntimeError(f"Timeline validation failed: {tl_issues}")
-    mt.export_subtitles(build_dir, stem, caption_style=resolved_cap_style, format_name=format_name, look_name=theme_name)
-    jobs.upsert_job(job_id, stem, "tts", "done", {"duration_s": timeline.total_duration})
-    print(f"      -> Timeline duration: {timeline.total_duration:.2f}s")
+        sp_voices = resolve_speaker_voices(voice_override=voice if voice != "en-US-AndrewNeural" else None)
+        timeline = build_voice_timeline(
+            scene_cls.BEATS,
+            build_dir=build_dir,
+            voice=voice,
+            rate=rate,
+            pitch=pitch,
+            engine=tts_engine,
+            allow_edge_fallback=allow_edge_fallback,
+            speaker_voices=sp_voices,
+        )
+        mt = MasterTimeline(audio=timeline)
+        tl_issues = mt.validate()
+        if tl_issues:
+            raise RuntimeError(f"Timeline validation failed: {tl_issues}")
+        mt.export_subtitles(build_dir, stem, caption_style=resolved_cap_style, format_name=format_name, look_name=theme_name)
+        jobs.upsert_job(job_id, stem, "tts", "done", {"duration_s": timeline.total_duration})
+        print(f"      -> Timeline duration: {timeline.total_duration:.2f}s")
 
-    print("[2/5] Generating studio SFX library & duration-matched ambient BGM...")
-    SfxLibrary(build_dir / "sfx").ensure_all()
-    bgm_wav = generate_ambient_bgm(build_dir / "bgm.wav", duration=timeline.total_duration + 3.0)
+        print("[2/5] Generating studio SFX library & duration-matched ambient BGM...")
+        SfxLibrary(build_dir / "sfx").ensure_all()
+        bgm_wav = generate_ambient_bgm(build_dir / "bgm.wav", duration=timeline.total_duration + 3.0)
 
-    raw_mp4 = build_dir / f"{stem}_raw.mp4"
-    print(f"[3/5] Rendering '{resolved_name}' via ManimGX GPU ({profile.resolution_str} @ {profile.fps}fps)...")
+        raw_mp4 = build_dir / f"{stem}_raw.mp4"
+        print(f"[3/5] Rendering '{resolved_name}' via ManimGX GPU ({profile.resolution_str} @ {profile.fps}fps)...")
 
-    env = os.environ.copy()
-    env["STUDIO_FORMAT"] = format_name
-    env["STUDIO_THEME"] = theme_name
-    env["STUDIO_UI"] = ui
-    env["STUDIO_CAPTION_STYLE"] = resolved_cap_style
-    env["STUDIO_BUILD_DIR"] = str(build_dir)
-    env["PYTHONPATH"] = str(PROJECT_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
-    if extra_env:
-        env.update(extra_env)
+        env = os.environ.copy()
+        env["STUDIO_FORMAT"] = format_name
+        env["STUDIO_THEME"] = theme_name
+        env["STUDIO_UI"] = ui
+        env["STUDIO_CAPTION_STYLE"] = resolved_cap_style
+        env["STUDIO_BUILD_DIR"] = str(build_dir)
+        env["PYTHONPATH"] = str(PROJECT_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+        if extra_env:
+            env.update(extra_env)
 
-    cmd = [
-        sys.executable, "-m", "manimgx", "render", str(script_path), resolved_name,
-        "-r", profile.resolution_str, "--fps", str(profile.fps),
-        "--preset", "ultrafast", "--crf", "12",
-        "-o", str(raw_mp4),
-    ]
-    proc = subprocess.run(cmd, env=env, capture_output=True, text=True)
-    print(proc.stdout.strip())
-    if proc.returncode != 0:
-        print(proc.stderr)
-        raise RuntimeError(f"ManimGX render failed with exit code {proc.returncode}")
+        cmd = [
+            sys.executable, "-m", "manimgx", "render", str(script_path), resolved_name,
+            "-r", profile.resolution_str, "--fps", str(profile.fps),
+            "--preset", "ultrafast", "--crf", "12",
+            "-o", str(raw_mp4),
+        ]
+        proc = subprocess.run(cmd, env=env, capture_output=True, text=True)
+        print(proc.stdout.strip())
+        if proc.returncode != 0:
+            print(proc.stderr)
+            raise RuntimeError(f"ManimGX render failed with exit code {proc.returncode}")
 
-    print("[4/5] Verifying automated layout diagnostics...")
-    layout_match = re.search(r"layout:\s*(.+)", proc.stdout)
-    layout_summary = layout_match.group(1).strip() if layout_match else "unknown"
-    print(f"      -> {layout_summary}")
-    layout_ok = "no problems" in layout_summary.lower() or "not checked (a 3d scene)" in layout_summary.lower()
-    if strict_layout and not layout_ok:
-        raise RuntimeError(f"Strict layout QA failed: {proc.stdout}")
+        print("[4/5] Verifying automated layout diagnostics...")
+        layout_match = re.search(r"layout:\s*(.+)", proc.stdout)
+        layout_summary = layout_match.group(1).strip() if layout_match else "unknown"
+        print(f"      -> {layout_summary}")
+        layout_ok = "no problems" in layout_summary.lower() or "not checked (a 3d scene)" in layout_summary.lower()
+        if strict_layout and not layout_ok:
+            raise RuntimeError(f"Strict layout QA failed: {proc.stdout}")
 
-    voice_wav_path = Path(timeline.master_voice_wav)
-    scene_plan = ((extra_env or {}).get("STUDIO_SCENE_PLAN") or (extra_env or {}).get("STUDIO_V3_PLAN")
-                  or os.environ.get("STUDIO_SCENE_PLAN") or os.environ.get("STUDIO_V3_PLAN"))
-    if scene_plan and Path(scene_plan).exists():
+        voice_wav_path = Path(timeline.master_voice_wav)
+        scene_plan = ((extra_env or {}).get("STUDIO_SCENE_PLAN") or (extra_env or {}).get("STUDIO_V3_PLAN")
+                      or os.environ.get("STUDIO_SCENE_PLAN") or os.environ.get("STUDIO_V3_PLAN"))
+        if scene_plan and Path(scene_plan).exists():
+            try:
+                from studio.ai.scene_schema import VideoPlanV3
+                from studio.audio.demo_signals import apply_plan_audio_demos
+
+                p3_obj = VideoPlanV3.model_validate_json(Path(scene_plan).read_text(encoding="utf-8"))
+                voice_wav_path = apply_plan_audio_demos(p3_obj, timeline, build_dir)
+            except Exception as exc:
+                print(f"      (audio demo synthesis skipped: {exc})")
+
+        final_mp4 = out_dir / f"{stem}_{format_name}.mp4"
+        print(f"[5/5] Mastering (sidechain ducking, look={look}{', LUT' if lut_path else ''}) -> {final_mp4.name}...")
+        master_video(
+            raw_video=raw_mp4,
+            voice_wav=voice_wav_path,
+            bgm_wav=bgm_wav,
+            output_mp4=final_mp4,
+            look=look,
+            lut_path=lut_path,
+        )
+        loud_chk = verify_audio_loudness(final_mp4)
+        stream_chk = verify_media_streams(final_mp4)
+        print(f"      -> QA {loud_chk.name}: {loud_chk.status} ({loud_chk.detail})")
+        print(f"      -> QA {stream_chk.name}: {stream_chk.status} ({stream_chk.detail})")
+        if not loud_chk.passed or not stream_chk.passed:
+            jobs.upsert_job(job_id, stem, "qa", "failed", {"loudness": loud_chk.detail, "streams": stream_chk.detail})
+            raise RuntimeError(f"Audio/Media QA failed: {loud_chk.detail}; {stream_chk.detail}")
+        jobs.upsert_job(job_id, stem, "master", "done", {"output": str(final_mp4), "loudness": loud_chk.detail})
+        print(f"DONE! Master video ready at: {final_mp4}")
+        return final_mp4
+    except BaseException as exc:
         try:
-            from studio.ai.scene_schema import VideoPlanV3
-            from studio.audio.demo_signals import apply_plan_audio_demos
-
-            p3_obj = VideoPlanV3.model_validate_json(Path(scene_plan).read_text(encoding="utf-8"))
-            voice_wav_path = apply_plan_audio_demos(p3_obj, timeline, build_dir)
-        except Exception as exc:
-            print(f"      (audio demo synthesis skipped: {exc})")
-
-    final_mp4 = out_dir / f"{stem}_{format_name}.mp4"
-    print(f"[5/5] Mastering (sidechain ducking, look={look}{', LUT' if lut_path else ''}) -> {final_mp4.name}...")
-    master_video(
-        raw_video=raw_mp4,
-        voice_wav=voice_wav_path,
-        bgm_wav=bgm_wav,
-        output_mp4=final_mp4,
-        look=look,
-        lut_path=lut_path,
-    )
-    loud_chk = verify_audio_loudness(final_mp4)
-    stream_chk = verify_media_streams(final_mp4)
-    print(f"      -> QA {loud_chk.name}: {loud_chk.status} ({loud_chk.detail})")
-    print(f"      -> QA {stream_chk.name}: {stream_chk.status} ({stream_chk.detail})")
-    if not loud_chk.passed or not stream_chk.passed:
-        jobs.upsert_job(job_id, stem, "qa", "failed", {"loudness": loud_chk.detail, "streams": stream_chk.detail})
+            jobs.upsert_job(job_id, stem, "pipeline", "failed", {"error": str(exc)})
+        except Exception:
+            pass  # Preserve the original render failure if the store is unavailable.
+        raise
+    finally:
         jobs.close()
-        raise RuntimeError(f"Audio/Media QA failed: {loud_chk.detail}; {stream_chk.detail}")
-    jobs.upsert_job(job_id, stem, "master", "done", {"output": str(final_mp4), "loudness": loud_chk.detail})
-    jobs.close()
-    print(f"DONE! Master video ready at: {final_mp4}")
-    return final_mp4
 
 
 MULTI_SCENE_SCRIPT = PROJECT_ROOT / "scenes" / "multi_scene.py"
@@ -250,10 +257,10 @@ def run_plan(plan_path: Path, **kwargs) -> Path:
             raise ValueError("Invalid VideoPlanV3:\n- " + "\n- ".join(issues))
         stem = _validate_output_stem(stem_override or (f"Scene_{plan_path.stem}" if backend == "manimgx" else plan_path.stem))
         fmt = str(kwargs.get("format_name", "shorts_hd"))
-        theme = str(kwargs.get("theme_name", "midnight_studio"))
-        captions = str(kwargs.get("caption_style") or "editorial")
+        theme = resolve_look(str(kwargs.get("theme_name", "midnight_studio"))).name
         if fmt not in FORMATS:
             raise ValueError(f"Unknown format: {fmt}")
+        captions = str(kwargs.get("caption_style") or ("minimal" if backend == "manimgx" and FORMATS[fmt].is_vertical else "editorial"))
         bdir = PROJECT_ROOT / "build" / f"{stem}_{fmt}"
         if backend != "manimgx":
             from studio.ai.world_model import materialize_constructions
@@ -264,7 +271,8 @@ def run_plan(plan_path: Path, **kwargs) -> Path:
                 materialize_constructions(plan), slug=stem, format_name=fmt,
                 look_name=theme, caption_style=captions,
                 out_path=PROJECT_ROOT / "output" / f"{prefix}_{stem}_{fmt}.mp4",
-                build_dir=PROJECT_ROOT / "build" / f"{prefix.lower()}_{stem}_{fmt}", tts_engine=kwargs.get("tts_engine", "kokoro"),
+                build_dir=PROJECT_ROOT / "build" / f"{'backend_hyperframes' if backend == 'hyperframes' else 'hybrid'}_{stem}_{fmt}",
+                tts_engine=kwargs.get("tts_engine", "kokoro"),
                 allow_edge_fallback=kwargs.get("allow_edge_fallback", True),
                 voice=kwargs.get("voice", "en-US-AndrewNeural"),
                 rate=kwargs.get("rate", "-4%"), pitch=kwargs.get("pitch", "-2Hz"),
@@ -345,11 +353,11 @@ def main() -> None:
     parser.add_argument("--derive-short", action="store_true", help="Derive a native recomposed 9:16 Short when running --longform")
     parser.add_argument("--benchmark-backends", action="store_true", help="Render both ManimGX and HyperFrames for --plan comparison")
     parser.add_argument("--no-creative-director", action="store_true", help="Skip separate CreativeDirector brief/script stages")
-    parser.add_argument("--ui", type=str, default="minimal", choices=["minimal", "card", "neon"], help="Legacy UI style preset")
+    parser.add_argument("--ui", type=str, default=os.environ.get("STUDIO_UI", "minimal"), choices=["minimal", "card", "neon"], help="Legacy UI style preset")
     parser.add_argument(
         "--caption-style",
         type=str,
-        default=None,
+        default=os.environ.get("STUDIO_CAPTION_STYLE") or None,
         choices=CAPTION_STYLE_CHOICES,
         help="Unified caption style preset (default: editorial for widescreen, minimal/kinetic for Shorts)",
     )
