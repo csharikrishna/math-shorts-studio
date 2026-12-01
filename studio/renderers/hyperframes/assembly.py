@@ -46,7 +46,7 @@ def _encode_with_retry(*, port, prof, audio_timeline, ff_cmd, out_mp4, bdir,
     unrelated I/O errors propagate. Record both attempts before publication.
     """
     attempts: list[dict] = []
-    with tempfile.TemporaryDirectory(prefix=".hf_encode_", dir=out_mp4.parent) as staging:
+    with tempfile.TemporaryDirectory(prefix=".hf_encode_", dir=out_mp4.parent, ignore_cleanup_errors=True) as staging:
         stage = Path(staging)
         partial = stage / "render.mp4"
         ff_cmd = [*ff_cmd[:-1], str(partial)]

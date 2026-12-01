@@ -79,7 +79,7 @@ class TestCaptionBoundsAndReleaseGate(unittest.TestCase):
 
         for fmt in ("widescreen_hd", "shorts_hd", "widescreen_fast", "shorts_fast"):
             prof = FORMATS[fmt]
-            with self.subTest(fmt=fmt), tempfile.TemporaryDirectory() as td:
+            with self.subTest(fmt=fmt), tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
                 root = Path(td)
                 html_str, _ = compile_plan_to_html(
                     plan,
