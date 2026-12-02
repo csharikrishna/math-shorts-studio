@@ -39,17 +39,17 @@ def _slot_box(
     pad = 16.0
     if slot == "left" or (slot == "auto" and eff_comp == "side_by_side_comparison"):
         if aspect_label == "9:16" or eff_comp == "stacked_comparison":
-            return (stage_x, stage_y, stage_w, stage_h * 0.46)
+            return (stage_x, stage_y, stage_w, stage_h * 0.52)
         if slot == "left":
             return (stage_x, stage_y, stage_w * 0.48, stage_h)
     if slot == "right":
         if aspect_label == "9:16" or eff_comp == "stacked_comparison":
-            return (stage_x, stage_y + stage_h * 0.52, stage_w, stage_h * 0.46)
+            return (stage_x, stage_y + stage_h * 0.56, stage_w, stage_h * 0.44)
         return (stage_x + stage_w * 0.52, stage_y, stage_w * 0.48, stage_h)
     if slot == "top":
-        return (stage_x, stage_y, stage_w, stage_h * 0.46)
+        return (stage_x, stage_y, stage_w, stage_h * 0.52)
     if slot == "bottom":
-        return (stage_x, stage_y + stage_h * 0.52, stage_w, stage_h * 0.46)
+        return (stage_x, stage_y + stage_h * 0.56, stage_w, stage_h * 0.44)
     if eff_comp == "main_with_equation_panel":
         return (stage_x + pad, stage_y + 18.0, stage_w - 2 * pad, stage_h - 32.0)
     return (stage_x + pad, stage_y + pad, stage_w - 2 * pad, stage_h - 2 * pad)
@@ -136,7 +136,7 @@ def compile_scene_object_element(
 
     if getattr(obj, "sweep_keyframes", None) and (
         obj.model_output in ("winding_curve", "centroid_point", "centroid_vector", "restoring_force", "spectrum_peak", "time_point", "mechanical_body", "body_point", "phase_orbit", "energy_bars", "readout", "trajectory", "loss_curve", "end_point", "sweep", "secant_chord", "secant_point")
-        or obj.kind in ("fraction_bar", "fraction_circle", "counting_group", "number_line", "line", "point", "array_grid", "polygon", "equation_balance", "bar_chart", "rectangle_set", "heatmap", "vector")
+        or obj.kind in ("fraction_bar", "fraction_circle", "counting_group", "number_line", "line", "point", "array_grid", "polygon", "equation_balance", "bar_chart", "rectangle_set", "heatmap", "vector", "graph_network")
     ):
         fb_xr = obj.x_range or ([-2.4, 2.4] if obj.kind == "mechanical_body" else default_geom_xr)
         fb_yr = obj.y_range or ([-1.5, 1.5] if obj.kind == "mechanical_body" else default_geom_yr)

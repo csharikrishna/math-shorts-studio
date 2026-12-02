@@ -22,13 +22,13 @@ from studio.advanced.verification import (
     VerificationError, canonical_json, untraceable_numbers, verify_run,
 )
 from studio.advanced.visuals import (
-    BarsView, Beat, HeatmapView, PlotView, View, VisualSpecError, bars_claims, compile_view, plot_marker_claims, view_object_ids,
+    BarsView, Beat, HeatmapView, NetworkView, PlotView, View, VisualSpecError, bars_claims, compile_view, plot_marker_claims, view_object_ids,
 )
 from studio.ai.scene_schema import AnimationEvent, SceneObject, SceneV3, StructuredClaim, VideoPlanV3
 from studio.config import FORMATS, THEMES
 
 STRATEGY_NAME = "advanced_capability_lesson"
-MAX_CARD_LINE = 96
+MAX_CARD_LINE = 180
 
 
 class LessonBuildError(ValueError):
@@ -97,7 +97,7 @@ def _animations_of(view: View) -> list[tuple[str, int, int]]:
     """The view's computed animations, replayed (one per spoken line) during recap scenes."""
     if isinstance(view, PlotView):
         return [(el.id, 0, len(el.frames) - 1) for el in (*view.movers, *view.vectors)]
-    if isinstance(view, (HeatmapView, BarsView)) and len(view.frames) >= 2:
+    if isinstance(view, (HeatmapView, BarsView, NetworkView)) and len(view.frames) >= 2:
         return [(view.id, 0, len(view.frames) - 1)]
     return []
 
