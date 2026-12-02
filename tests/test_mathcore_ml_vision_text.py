@@ -76,6 +76,7 @@ class TestVision(unittest.TestCase):
             ba = [a[0][0] / 2, a[1][0] / 2, a[0][1] / 2, a[1][1] / 2]
             bb = [b[0][0] / 2, b[1][0] / 2, b[0][1] / 2, b[1][1] / 2]
             self.assertAlmostEqual(vi.iou(ba, bb)["iou"], ref.mask_iou(ba, bb), places=12)
+            self.assertAlmostEqual(vi.iou(ba, bb)["iou"], ref.box_iou(ba, bb), places=12)
         with self.assertRaises(EngineError):
             vi.iou([0, 0, 0, 1], [0, 0, 1, 1])
 

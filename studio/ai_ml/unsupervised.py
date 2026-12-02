@@ -71,10 +71,10 @@ def _km_teach(p, e):
     marks = tuple(Marker(f"p{i}", pt, role=roles[int(e["labels"][i]) % len(roles)])
                   for i, pt in enumerate(pts))
     movers = tuple(Mover(f"c{j}", tuple((float(t), tuple(c)) for t, c in enumerate(e["traj"][j])),
-                         role="highlight", label=f"C{j}")
+                         role=roles[j % len(roles)], label=f"C{j + 1}")
                    for j in range(p["k"]))
     tr_curves = tuple(Curve(f"tr{j}", points=tuple(tuple(c) for c in e["traj"][j]),
-                            role="highlight", label=f"path {j}")
+                            role=roles[j % len(roles)], label=f"cluster {j + 1}")
                       for j in range(p["k"]))
     iters = list(range(len(e["inertias"])))
     last_t = max(1, e["iterations"] - 1)
@@ -88,6 +88,7 @@ def _km_teach(p, e):
                Beat(f"Alternating nearest-centroid assignment and cluster-mean updates drives inertia down to {fmt(e['inertia'], 3)} in {e['iterations']} iterations.",
                     show=tuple(c.id for c in tr_curves),
                     animate=("c0", 0, last_t) if e["iterations"] > 1 else None,
+                    extra_animations=tuple((f"c{j}", 0, last_t) for j in range(1, p["k"])) if e["iterations"] > 1 else (),
                     step=f"final inertia = {fmt(e['inertia'], 3)}")),
         panel_title="Lloyd iterations", evidence=("init_inertia", "inertia", "iterations", "centroids"))
     loss_view = PlotView(

@@ -78,6 +78,19 @@ def brute_receptive_field(layers) -> int:
     return max(positions) - min(positions) + 1
 
 
+def box_iou(box_a, box_b) -> float:
+    """Independent scalar box IoU from corner intersection and union areas."""
+    ax1, ay1, ax2, ay2 = (float(v) for v in box_a)
+    bx1, by1, bx2, by2 = (float(v) for v in box_b)
+    iw = max(0.0, min(ax2, bx2) - max(ax1, bx1))
+    ih = max(0.0, min(ay2, by2) - max(ay1, by1))
+    inter = iw * ih
+    area_a = max(0.0, ax2 - ax1) * max(0.0, ay2 - ay1)
+    area_b = max(0.0, bx2 - bx1) * max(0.0, by2 - by1)
+    union = area_a + area_b - inter
+    return 0.0 if union <= 0.0 else inter / union
+
+
 def mask_iou(box_a, box_b, cells_per_unit: int = 4) -> float:
     """IoU by rasterizing both boxes onto a fine pixel grid (exact for multiples of 1/cells_per_unit)."""
     def cells(b):
