@@ -180,8 +180,8 @@ def compile_plan_to_html(
             | {e.source_id for e in sc.events if e.source_id}
             | {o.axes_id for o in sc.objects if o.axes_id}
         )
-        if any(o.kind in ("axes", "table", "matrix", "bar_chart", "graph_network") for o in sc.objects):
-            new_slots = {getattr(o, "panel_slot", "auto") for o in sc.objects if o.kind in ("axes", "table", "matrix", "bar_chart", "graph_network")}
+        if any(o.kind in ("axes", "table", "matrix", "bar_chart", "graph_network", "heatmap") for o in sc.objects):
+            new_slots = {getattr(o, "panel_slot", "auto") for o in sc.objects if o.kind in ("axes", "table", "matrix", "bar_chart", "graph_network", "heatmap")}
             is_split_keep = bool(new_slots <= {"right", "bottom"}) and comp in ("side_by_side_comparison", "stacked_comparison", "time_frequency_split", "multi_view_dashboard")
             retired_axes: set[str] = set()
             for el in elements_payload:
@@ -190,7 +190,7 @@ def compile_plan_to_html(
                         continue
                     if is_split_keep and el.get("axes_id") and any(p.get("id") == el.get("axes_id") and p.get("panel_slot") in ("left", "top") for p in elements_payload):
                         continue
-                    if el["kind"] in ("axes", "table", "matrix", "bar_chart", "graph_network", "annotation", "function_plot", "parametric_curve", "data_series", "mechanical_body", "vector_field", "equation"):
+                    if el["kind"] in ("axes", "table", "matrix", "bar_chart", "graph_network", "heatmap", "annotation", "function_plot", "parametric_curve", "data_series", "mechanical_body", "vector_field", "equation"):
                         el["hide_at"] = round(t_start, 4)
                         if el["kind"] == "axes":
                             retired_axes.add(el["id"])

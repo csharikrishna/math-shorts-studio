@@ -1,127 +1,127 @@
-"""Advanced capability calculations and integration with the real scene schema."""
+"""Registry-wide checks for advanced (engineering mathematics and AI/ML) capabilities.
+
+Every registered capability is exercised generically: oracle agreement on all examples,
+determinism, rejection of invalid inputs, lesson compilation for several audiences and
+formats, claim recomputation, narrated-number traceability and tamper detection.
+"""
+
 from __future__ import annotations
 
-import math
+import json
 import unittest
 
-from studio.advanced.planner import build_plan, verify_reproducible
-from studio.ai_ml.lessons import gradient_descent, linear_regression, softmax_attention
-from studio.engineering_math.lessons import euler_decay,newton_root
-from studio.engineering_math.advanced_topics import fourier_square,symmetric_eigenvectors,taylor_exponential
-from studio.ai_ml.optimization import logistic_loss
+from studio.advanced.capability import CapabilityInputError
+from studio.advanced.curriculum import CURRICULUM, validate_topic_names
+from studio.advanced.director import acceptable_rewrite, deterministic_plan, duration_tier, llm_refine
+from studio.advanced.planner import LessonBuildError, build_lesson, verify_plan
+from studio.advanced.registry import CapabilityNotFound, all_capabilities, resolve
+from studio.advanced.report import check_capability
+from studio.advanced.verification import untraceable_numbers
+from studio.ai.scene_schema import VideoPlanV3
 
 
-CASES=[
-    ("engineering_math","newton_root",{"radicand":7,"initial":3,"iterations":4}),
-    ("engineering_math","euler_decay",{"rate":.8,"initial":5,"step":.2,"iterations":5}),
-    ("ai_ml","gradient_descent",{"initial":-3,"optimum":2,"learning_rate":.15,"iterations":5}),
-    ("ai_ml","linear_regression",{"x":[-2,0,1,3],"y":[-1,2,4,7]}),
-    ("ai_ml","softmax_attention",{"logits":[2,1,-1],"values":[4,-2,6]}),
-    ("engineering_math","taylor_exponential",{"degree":5,"probe":1.1}),
-    ("engineering_math","fourier_square",{"odd_terms":5,"probe":.75}),
-    ("engineering_math","symmetric_eigenvectors",{"a":3,"b":1,"d":2}),
-    ("ai_ml","logistic_loss",{"feature":2,"weight":.8,"bias":-.5,"target":1}),
-]
+class TestRegistry(unittest.TestCase):
+    def test_domains_are_independent_and_topics_are_curriculum_strings(self):
+        caps = all_capabilities()
+        self.assertTrue(caps)
+        self.assertEqual(validate_topic_names(caps), [])
+        for cap in caps:
+            self.assertIn(cap.domain, CURRICULUM)
+            self.assertIn(cap.category, CURRICULUM[cap.domain], cap.id)
+            self.assertGreaterEqual(len(cap.examples), 3, cap.id)
+            self.assertGreaterEqual(len(cap.invalid_examples), 1, cap.id)
+            for prereq in cap.prerequisites:
+                self.assertEqual(resolve(prereq).domain, cap.domain, f"{cap.id} crosses domains via {prereq}")
+
+    def test_unsupported_topic_gives_suggestions(self):
+        with self.assertRaises(CapabilityNotFound) as ctx:
+            resolve("quantum chromodynamics lattice gauge")
+        self.assertIn("Closest implemented", str(ctx.exception))
+
+    def test_every_capability_passes_the_harness(self):
+        failures = {}
+        for cap in all_capabilities():
+            rep = check_capability(cap, compile_renderer=False)
+            if rep["errors"] or not rep["plan_verified"]:
+                failures[cap.id] = rep["errors"][:2]
+        self.assertEqual(failures, {})
 
 
-class TestAdvancedMath(unittest.TestCase):
-    def test_newton_recursion_and_residual(self):
-        for a in (.5,2,7,32):
-            r=newton_root(radicand=a,initial=3,iterations=6).evidence
-            for x,y in zip(r["iterates"],r["iterates"][1:]):
-                self.assertAlmostEqual(y,(x+a/x)/2)
-            self.assertAlmostEqual(r["iterates"][-1],math.sqrt(a),places=6)
-            self.assertAlmostEqual(r["residual"],abs(r["iterates"][-1]**2-a))
+class TestLessonContracts(unittest.TestCase):
+    def setUp(self):
+        self.cap = resolve("em.linear_algebra.eigenvectors_power_iteration")
 
-    def test_euler_discretization(self):
-        r=euler_decay(rate=1,initial=4,step=.25,iterations=4).evidence
-        self.assertAlmostEqual(r["points"][-1][1],4*.75**4)
-        self.assertAlmostEqual(r["exact_final"],4/math.e)
-        self.assertGreater(r["absolute_error"],0)
+    def test_tamper_detection(self):
+        plan = build_lesson(self.cap.id, None)
+        self.assertEqual(verify_plan(plan)["status"], "reproduced")
+        data = json.loads(plan.model_dump_json())
+        data["instructional_provenance"][0]["runs"][0]["evidence"]["estimate"] = 99.0
+        with self.assertRaises(LessonBuildError):
+            verify_plan(VideoPlanV3.model_validate(data))
+        data = json.loads(plan.model_dump_json())
+        data["scenes"][0]["narration"] = data["scenes"][0]["narration"].replace("dominant", "smallest")
+        with self.assertRaises(LessonBuildError):
+            verify_plan(VideoPlanV3.model_validate(data))
+
+    def test_edited_evidence_fails_claim_recomputation(self):
+        from studio.ai.validate_scene import verify_scene_plan_detailed
+
+        data = json.loads(build_lesson(self.cap.id, None).model_dump_json())
+        data["instructional_provenance"][0]["runs"][0]["evidence_sha256"] = "0" * 64
+        rep = verify_scene_plan_detailed(VideoPlanV3.model_validate(data), require_claims=True)
+        self.assertTrue(any("capability_evidence" in m for m in rep["failed"]))
+
+    def test_invalid_inputs_and_unknown_parameters_are_rejected(self):
+        with self.assertRaises(CapabilityInputError):
+            build_lesson(self.cap.id, {"A": [[0.0, -1.0], [1.0, 0.0]]})
+        with self.assertRaises(CapabilityInputError):
+            build_lesson(self.cap.id, {"bogus": 1})
+        with self.assertRaises(LessonBuildError):
+            build_lesson(self.cap.id, None, format_name="nope")
+
+    def test_duration_tiers_change_structure(self):
+        short = build_lesson(self.cap.id, None, format_name="shorts_hd", duration_s=60)
+        long = build_lesson(self.cap.id, None, audience="exam_preparation", duration_s=500)
+        self.assertEqual([s.scene_id for s in short.scenes], ["main_visual", "summary"])
+        self.assertGreater(len(long.scenes), len(short.scenes))
+        self.assertTrue(any(s.scene_id.startswith("example_") for s in long.scenes))
+        self.assertTrue(any(s.scene_id.startswith("practice_") for s in long.scenes))
         with self.assertRaises(ValueError):
-            euler_decay(rate=2,initial=4,step=.8)
+            duration_tier(5)
 
-    def test_gradient_updates(self):
-        for eta in (.01,.15,.49):
-            r=gradient_descent(initial=-3,optimum=2,learning_rate=eta).evidence
-            self.assertTrue(all(a>b for a,b in zip(r["losses"],r["losses"][1:])))
-            for a,b in zip(r["parameters"],r["parameters"][1:]):
-                self.assertAlmostEqual(b,a-2*eta*(a-2))
-
-    def test_ols_normal_equations(self):
-        r=linear_regression(x=[1,2,3],y=[3,5,7]).evidence
-        self.assertAlmostEqual(r["slope"],2)
-        self.assertAlmostEqual(r["intercept"],1)
-        self.assertAlmostEqual(r["mse"],0)
-        r=linear_regression(x=[-2,0,1,3],y=[-1,2,4,7]).evidence
-        for v in r["normal_equations"]:
-            self.assertAlmostEqual(v,0)
-        with self.assertRaises(ValueError):
-            linear_regression(x=[2,2,2],y=[1,2,3])
-
-    def test_softmax_stability_and_shift_invariance(self):
-        a=softmax_attention(logits=[30,31,32],values=[-2,1,5]).evidence
-        b=softmax_attention(logits=[-2,-1,0],values=[-2,1,5]).evidence
-        self.assertAlmostEqual(sum(a["weights"]),1)
-        for p,q in zip(a["weights"],b["weights"]):
-            self.assertAlmostEqual(p,q)
-        self.assertAlmostEqual(a["weighted_value"],sum(p*v for p,v in zip(a["weights"],[-2,1,5])))
-
-    def test_taylor_error_bound(self):
-        for n in range(1,9):
-            for x in (-2,-.5,0,.8,2):
-                r=taylor_exponential(degree=n,probe=x).evidence
-                self.assertLessEqual(r["absolute_error"],r["remainder_bound"]+1e-12)
-                self.assertAlmostEqual(r["coefficients"][-1],1/math.factorial(n))
-
-    def test_fourier_terms_and_jump(self):
-        r=fourier_square(odd_terms=6,probe=.6).evidence
-        self.assertEqual(r["harmonics"],[1,3,5,7,9,11])
-        self.assertAlmostEqual(r["partial_sum"],4/math.pi*sum(math.sin(k*.6)/k for k in r["harmonics"]))
-        self.assertAlmostEqual(fourier_square(odd_terms=6,probe=0).evidence["partial_sum"],0)
-
-    def test_symmetric_eigenpair_invariants(self):
-        for a,b,d in ((3,1,2),(-3,1,2),(3,0,2)):
-            r=symmetric_eigenvectors(a=a,b=b,d=d).evidence
-            self.assertAlmostEqual(math.prod(r["eigenvalues"]),a*d-b*b)
-            for v,av,lam in zip(r["unit_eigenvectors"],r["images"],r["eigenvalues"]):
-                self.assertAlmostEqual(math.hypot(*v),1)
-                for p,q in zip(av,v):
-                    self.assertAlmostEqual(p,lam*q)
-            self.assertAlmostEqual(sum(p*q for p,q in zip(*r["unit_eigenvectors"])),0)
-
-    def test_logistic_gradient_and_extremes(self):
-        for feature,weight,bias,target in ((2,.8,-.5,1),(5,5,5,0),(-5,5,-5,1),(0,1,0,0)):
-            r=logistic_loss(feature=feature,weight=weight,bias=bias,target=target).evidence
-            self.assertTrue(0<=r["probability"]<=1)
-            self.assertGreaterEqual(r["loss"],0)
-            self.assertAlmostEqual(r["weight_gradient"],r["finite_difference_weight_gradient"],places=6)
-
-    def test_invalid_inputs(self):
-        for bad in (True,float("nan"),float("inf"),"2"):
-            with self.assertRaises(ValueError):
-                newton_root(radicand=bad,initial=3)
-        with self.assertRaises(ValueError):
-            softmax_attention(logits=[1,2],values=[1,2,3])
-        with self.assertRaises(ValueError):
-            build_plan("engineering_math","unimplemented",{})
-        with self.assertRaises(ValueError):
-            build_plan("ai_ml","gradient_descent",{"initial":1,"optimum":0,"learning_rate":.5})
+    def test_number_traceability(self):
+        self.assertEqual(untraceable_numbers(["the value is 3.142"], [{"x": 3.14159}]), [])
+        self.assertEqual(untraceable_numbers(["the value is 2.718"], [{"x": 3.14159}]), ["2.718"])
 
 
-class TestAdvancedPlans(unittest.TestCase):
-    def test_all_capabilities_both_formats(self):
-        for track,topic,inputs in CASES:
-            for fmt in ("shorts_hd","widescreen_hd"):
-                with self.subTest(topic=topic,format=fmt):
-                    plan=build_plan(track,topic,inputs,format_name=fmt)
-                    verify_reproducible(plan)
-                    self.assertEqual(plan.audience,"undergraduate")
-                    self.assertGreaterEqual(len(plan.scenes),3)
-                    self.assertTrue(any(s.claims for s in plan.scenes))
+class _FakeProvider:
+    def __init__(self, directive):
+        self.directive = directive
 
-    def test_tampering_rejected(self):
-        plan=build_plan(*CASES[0])
-        plan.scenes[-1].narration="Incorrect modified explanation."
-        with self.assertRaises(ValueError):
-            verify_reproducible(plan)
+    def generate_structured(self, prompt, schema, **kw):
+        if isinstance(self.directive, Exception):
+            raise self.directive
+        return schema.model_validate(self.directive), type("R", (), {"model": "fake-lite"})()
+
+
+class TestDirector(unittest.TestCase):
+    def test_llm_cannot_inject_numbers_and_falls_back(self):
+        cap = resolve("em.linear_algebra.dot_projection")
+        base = deterministic_plan(audience="ml_practitioner", duration_s=150, difficulty="introductory",
+                                  has_prerequisites=True)
+        teaching = cap.teach(cap.validate_inputs(None), cap.compute(cap.validate_inputs(None)))
+        good = llm_refine(base, provider=_FakeProvider({"strategy": "formal_first", "rationale": "r", "rewrites": [
+            {"field": "hook", "text": "How much do two arrows really agree with each other?"},
+            {"field": "takeaway", "text": "The answer is exactly 42 units."}]}), capability=cap, teaching=teaching)
+        self.assertEqual(good.strategy, "formal_first")
+        self.assertEqual([f for f, _ in good.rewrites], ["hook"])
+        down = llm_refine(base, provider=_FakeProvider(RuntimeError("429")), capability=cap, teaching=teaching)
+        self.assertEqual(down.source, "deterministic")
+        self.assertIn("fallback", down.rationale)
+        plan = build_lesson(cap.id, None, teaching_plan=good)
+        self.assertIn("How much do two arrows", plan.scenes[0].narration)
+        self.assertFalse(acceptable_rewrite("short text here", "uses $x^2$ markup now"))
+
+
+if __name__ == "__main__":
+    unittest.main()

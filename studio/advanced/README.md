@@ -1,25 +1,36 @@
-# Advanced Education — V6 foundation (experimental)
+# Advanced education — engineering mathematics and AI/ML (V6)
 
-The existing K–12 workspace is unchanged. Two independent educational domains now share the existing typed VideoPlanV3 and renderer.
+Two independent domains (`engineering_math`, `ai_ml`) alongside the unchanged K–12 workspace.
 
-- `studio/engineering_math/`: numerical methods, Newton square roots, forward Euler for a first-order linear ODE, exponential Maclaurin series, square-wave Fourier synthesis and symmetric 2x2 eigenvectors.
-- `studio/ai_ml/`: gradient descent, ordinary least squares, one-query softmax attention and a binary logistic neuron with stable loss and finite-difference gradient verification.
+## Layers
 
-These are bounded, parameterized mathematical lessons, not claims of comprehensive undergraduate or AI/ML coverage. Numerical inputs are checked, evidence is included in plan provenance, and scene claims are evaluated. No new dependencies or external APIs are required. Plan validation is not visual or publication acceptance.
+| Layer | Location | Rule |
+|---|---|---|
+| Math engines | `studio/mathcore/` (`linalg`, `calculus`, `optimize`, `ode`, `probability`, `signals`, `complex_analysis`, `roots_interp`, `ml/*`) | Every algorithm is implemented once, bounded, seeded, and returns intermediate states for animation. |
+| Independent oracles | `studio/mathcore/reference/` | Different method from the engine (exact SymPy, closed forms, brute force, finite differences). Never imports the engine it checks. |
+| Capabilities | `studio/engineering_math/*.py`, `studio/ai_ml/*.py` | Thin layers: declared bounded parameters → engine call → oracle checks → teaching content (hook, intuition, steps, beat-synchronized visuals, misconception, practice). |
+| Contract | `studio/advanced/capability.py` | `Capability`, `Param`, `Check`, `Teaching`, `Step`, `Practice`. |
+| Visuals | `studio/advanced/visuals.py` | Typed views (plot, heatmap, matrix, table, bars, network) whose `Beat`s generate bookmarks and events, so narration and visuals cannot drift. |
+| Director | `studio/advanced/director.py` | Deterministic pedagogy by audience × duration tier; optional free-tier LLM may only pick among allowed strategies and rephrase number-free sentences. |
+| Planner | `studio/advanced/planner.py` | Builds a `VideoPlanV3` only after oracle agreement, scene validation (recomputing `capability_evidence` claims) and narrated-number traceability; `verify_plan` rebuilds a saved plan and rejects any edit. |
+| Registry / curriculum | `registry.py`, `curriculum.py`, `report.py` | Explicit module list; every mission topic tracked; coverage is generated, never hand-edited. |
+| Workspace | `workspace.py` + `studio/education/studio_app.py` | Advanced drafts share the K–12 job queue; drafts are recomputed before rendering. |
 
-## Usage (source checkout)
+## Usage
 
-    uv run --frozen python -m studio.advanced list
-    uv run --frozen python -m studio.advanced plan engineering_math newton_root --inputs examples/advanced/newton.json --output build/advanced/newton.json
-    uv run --frozen python -m studio.advanced verify build/advanced/newton.json
-    uv run --frozen python -m studio.pipeline --plan build/advanced/newton.json --backend hyperframes --format widescreen_hd
+    uv run --frozen python -m studio.advanced list --domain ai_ml
+    uv run --frozen python -m studio.advanced describe em.linear_algebra.svd_geometry
+    uv run --frozen python -m studio.advanced plan em.linear_algebra.svd_geometry --output build/svd.json --audience postgraduate --duration 400
+    uv run --frozen python -m studio.advanced verify build/svd.json
+    uv run --frozen python -m studio.pipeline --plan build/svd.json --backend hyperframes --format widescreen_hd --theme dark
+    uv run --frozen python -m studio.advanced coverage          # harness + V6_0_CURRICULUM_COVERAGE.md
 
-For the AI/ML example, use `ai_ml softmax_attention --inputs examples/advanced/attention.json` with a different output path. Use unique build/output names and the same format/theme in the planner and renderer. Duration is a target, not a measured final length. The advanced CLI currently generates plans only; the school workspace and its grade-specific publication workflow do not yet expose these tracks. Human review of mathematical narration, rendered frames, caption timing and audio is required.
+In the local studio (`python -m studio.pipeline --studio`) choose the domain, category and capability, edit the JSON parameters (bounds are enforced), pick audience, style and duration, preview the verified storyboard and render.
 
-## Next curriculum milestones
+Durations: 30–90 s short (visual payoff + takeaway), 90–300 s explainer, 300–600 s tutorial (adds a recomputed second example and practice), 600–1200 s deep dive (more examples, practice, prerequisite recap for beginners).
 
-Engineering mathematics: general matrix factorization, multivariable calculus, vector calculus, nonlinear and higher-order differential equations, general Fourier and Laplace transforms, complex analysis, probability and numerical linear algebra.
+## Adding a capability
 
-AI/ML: classification and metrics, regularization and generalization, multivariable logistic regression, PCA/SVD, clustering, neural networks/backpropagation, embeddings, transformer Q/K/V and multihead attention, sequence models, evaluation and responsible deployment.
+Follow `studio/engineering_math/linear_algebra.py`: no algorithm in the capability module, an oracle by a different method, ≥3 valid and ≥1 invalid example, topics as exact strings from `curriculum.py`, every displayed number taken from evidence. `tests/test_advanced_education.py` runs the whole registry through the harness automatically.
 
-Add each capability with a bounded input schema, independent mathematical oracle, explicit assumptions, visual contracts, tamper/failure tests and representative decoded media review. Existing construction operations in `studio/ai/world_model.py` should be reused where mathematically applicable. Do not label future topics as supported before implementation.
+Plan verification is not media acceptance: rendered videos are reviewed separately (`acceptance/v6/media_reviews.json`).

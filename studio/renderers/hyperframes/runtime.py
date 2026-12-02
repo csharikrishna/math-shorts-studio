@@ -171,7 +171,7 @@ def build_runtime_js(payload_json: str) -> str:
         extra = `:${{Math.max(2, Math.floor(el.polyline.length * p))}}:${{swi}}`;
       }} else if (el.kind === "point" && el.sweep_frames_px && el.sweep_frames_px.length) {{
         extra = `:sw${{sweepIdxFor(el, t)}}`;
-      }} else if ((el.kind === "vector" || el.kind === "line" || el.kind === "annotation" || el.kind === "mechanical_body" || el.kind === "bar_chart" || el.kind === "fraction_bar" || el.kind === "fraction_circle" || el.kind === "counting_group" || el.kind === "number_line" || el.kind === "array_grid" || el.kind === "equation_balance" || el.kind === "rectangle_set") && el.sweep_frames_px && el.sweep_frames_px.length) {{
+      }} else if ((el.kind === "vector" || el.kind === "line" || el.kind === "annotation" || el.kind === "mechanical_body" || el.kind === "bar_chart" || el.kind === "fraction_bar" || el.kind === "fraction_circle" || el.kind === "counting_group" || el.kind === "number_line" || el.kind === "array_grid" || el.kind === "equation_balance" || el.kind === "rectangle_set" || el.kind === "heatmap") && el.sweep_frames_px && el.sweep_frames_px.length) {{
         extra = `:sw${{sweepIdxFor(el, t)}}`;
       }} else if (el.kind === "point" && el.orbit && el.orbit.length > 1) {{
         const oIdx = Math.min(el.orbit.length - 1, Math.floor((el.orbit.length - 1) * easeInOutCubic((t - el.show_at) / Math.max(0.5, el.hide_at - el.show_at))));
@@ -493,6 +493,53 @@ def build_runtime_js(payload_json: str) -> str:
           g.appendChild(svgEl("rect", {{x:bx+padX-6,y:by+2,width:refW,height:26,rx:9,fill:DATA.look.surface,stroke:DATA.look.grid_line}}));
           g.appendChild(refText);
         }}
+        svgTarget.appendChild(g);
+      }} else if (el.kind === "heatmap" && el.heatmap) {{
+        const hm = el.heatmap;
+        const g = svgEl("g", {{ opacity: p, "data-hf-elem": el.id, "data-hf-role": "heatmap" }});
+        const swiH = sweepIdxFor(el, t);
+        const stH = swiH >= 0 ? el.sweep_frames_px[swiH] : null;
+        const live = (stH && stH.bar_values && stH.bar_values.length === hm.rows * hm.cols) ? stH.bar_values : hm.values;
+        const hiIdx = (stH && stH.bar_highlight_indices) ? stH.bar_highlight_indices : [];
+        const labW = hm.row_labels.length ? Math.min(130, bw * 0.18) : 0;
+        const labH = hm.col_labels.length ? 32 : 0;
+        const titleH = hm.title ? 38 : 0;
+        const cell = Math.max(18, Math.min((bw - labW - 12) / hm.cols, (bh - labH - titleH - 12) / hm.rows, 104));
+        const gx = bx + labW + Math.max(0, (bw - labW - cell * hm.cols) / 2);
+        const gy = by + titleH + labH + Math.max(0, (bh - titleH - labH - cell * hm.rows) / 2);
+        const lerp = (a, b, f) => Math.round(a + (b - a) * f);
+        const hex = (h, d) => (typeof h === "string" && /^#[0-9a-fA-F]{{6}}$/.test(h)) ? [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)] : d;
+        const base = hex(DATA.look.surface, [32, 32, 40]);
+        const pos = hex(el.color, [79, 195, 247]);
+        const neg = hex(DATA.look.danger, [239, 83, 80]);
+        if (hm.title) {{
+          const tt = svgEl("text", {{ x: gx + cell * hm.cols / 2, y: by + 26, fill: DATA.look.ink_primary, "font-size": 22, "font-weight": "700", "text-anchor": "middle" }});
+          tt.textContent = hm.title; g.appendChild(tt);
+        }}
+        for (let r = 0; r < hm.rows; r++) {{
+          for (let c = 0; c < hm.cols; c++) {{
+            const k = r * hm.cols + c, v = live[k];
+            let f, col;
+            if (hm.diverging) {{ f = Math.min(1, Math.abs(v) / Math.max(1e-9, hm.hi)); col = v >= 0 ? pos : neg; }}
+            else {{ f = Math.min(1, Math.max(0, (v - hm.lo) / Math.max(1e-9, hm.hi - hm.lo))); col = pos; }}
+            const fill = `rgb(${{lerp(base[0], col[0], f)}},${{lerp(base[1], col[1], f)}},${{lerp(base[2], col[2], f)}})`;
+            const hl = hiIdx.includes(k);
+            g.appendChild(svgEl("rect", {{ x: gx + c * cell + 1.5, y: gy + r * cell + 1.5, width: cell - 3, height: cell - 3, rx: 4, fill: fill, stroke: hl ? DATA.look.ink_primary : DATA.look.grid_line, "stroke-width": hl ? 4 : 1, "data-hf-cell": k, "data-hf-value": Number(v).toFixed(hm.digits), "data-hf-hl": hl ? 1 : 0 }}));
+            if (cell >= 34) {{
+              const txt = svgEl("text", {{ x: gx + (c + 0.5) * cell, y: gy + (r + 0.5) * cell + 6, fill: f > 0.55 ? DATA.look.ground : DATA.look.ink_primary, "font-size": Math.min(20, cell * 0.30), "font-weight": "600", "text-anchor": "middle", "font-variant-numeric": "tabular-nums" }});
+              txt.textContent = Number(v).toFixed(hm.digits);
+              g.appendChild(txt);
+            }}
+          }}
+        }}
+        hm.row_labels.forEach((lb, r) => {{
+          const tx = svgEl("text", {{ x: gx - 10, y: gy + (r + 0.5) * cell + 6, fill: DATA.look.ink_muted, "font-size": 18, "text-anchor": "end" }});
+          tx.textContent = lb; g.appendChild(tx);
+        }});
+        hm.col_labels.forEach((lb, c) => {{
+          const tx = svgEl("text", {{ x: gx + (c + 0.5) * cell, y: gy - 10, fill: DATA.look.ink_muted, "font-size": 18, "text-anchor": "middle" }});
+          tx.textContent = lb; g.appendChild(tx);
+        }});
         svgTarget.appendChild(g);
       }} else if (el.kind === "vector_field" && el.field_arrows) {{
         const g = svgEl("g", {{ opacity: p * 0.85, "data-hf-elem": el.id }});
@@ -1001,8 +1048,13 @@ def build_runtime_js(payload_json: str) -> str:
         for(const k of ["lhs","rhs","operation"]) observed[k]=node.querySelector('[data-hf-math="'+k+'"]')?.textContent||"";
       }} else if(el.kind==="point") {{
         observed.cx=num(node,"cx");observed.cy=num(node,"cy");
-      }} else if(el.kind==="line") {{
+      }} else if(el.kind==="line"||el.kind==="vector") {{
         for(const k of ["x1","y1","x2","y2"]) observed[k]=num(node,k);
+      }} else if(el.kind==="heatmap") {{
+        const cells=Array.from(node.querySelectorAll("[data-hf-cell]"));
+        observed.cell_count=cells.length;
+        observed.cell_highlight_indices=cells.filter(c=>c.getAttribute("data-hf-hl")==="1").map(c=>Number(c.getAttribute("data-hf-cell")));
+        for(const c of cells) observed["cell_value_"+c.getAttribute("data-hf-cell")]=c.getAttribute("data-hf-value")||"";
       }}
       result[id]=observed;
     }}

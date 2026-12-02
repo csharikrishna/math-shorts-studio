@@ -188,7 +188,75 @@ function showDraft(data) {
   }
   make("p","Rendering this draft will not regenerate examples or narration. Change settings and preview again to create a new draft.",w);
 }
+// ---- Advanced domains (engineering mathematics, AI/ML) ----
+let advancedCatalog = [];
+const isAdvanced = () => $("domain").value !== "school";
+function advCap() { return advancedCatalog.find(c => c.id === $("adv_capability").value); }
+function fillSelect(sel, items) {
+  sel.replaceChildren();
+  for (const [value, text] of items) { const o = make("option", text, sel); o.value = value; }
+}
+function syncAdvancedCapability() {
+  const c = advCap(); if (!c) return;
+  $("adv_summary").textContent = c.summary + " Difficulty: " + c.difficulty + ". Assumes: " + c.assumptions.join("; ");
+  const defaults = Object.fromEntries(c.params.map(p => [p.name, p.default]));
+  $("adv_inputs").value = JSON.stringify(defaults, null, 1);
+  fillSelect($("adv_example"), [["", "Defaults"], ...c.examples.map((e, i) => [String(i), "Example " + (i + 1)])]);
+  invalidate();
+}
+function syncAdvancedCategory() {
+  const caps = advancedCatalog.filter(c => c.category === $("adv_category").value);
+  fillSelect($("adv_capability"), caps.map(c => [c.id, c.title]));
+  syncAdvancedCapability();
+}
+async function syncDomain() {
+  const adv = isAdvanced();
+  $("advanced-panel").hidden = !adv; $("school-panel").hidden = adv;
+  invalidate();
+  if (!adv) return;
+  try {
+    advancedCatalog = (await request("/api/advanced/capabilities?domain=" + encodeURIComponent($("domain").value))).capabilities;
+    const cats = [...new Set(advancedCatalog.map(c => c.category))];
+    fillSelect($("adv_category"), cats.map(c => [c, c.replace(/_/g, " ")]));
+    syncAdvancedCategory();
+  } catch (e) { status(e.message); }
+}
+function advancedPayload() {
+  let inputs;
+  try { inputs = JSON.parse($("adv_inputs").value || "{}"); } catch (e) { throw new Error("Parameters are not valid JSON."); }
+  const body = {capability_id: $("adv_capability").value, inputs, format_name: $("format_name").value,
+    theme: $("adv_theme").value, audience: $("adv_audience").value, duration_s: Number($("adv_duration").value)};
+  if ($("adv_style").value) body.style = $("adv_style").value;
+  return body;
+}
+function showAdvancedDraft(data) {
+  const w = $("workspace"); w.replaceChildren();
+  make("h2", data.capability.title, w);
+  const v = data.verification, tp = v.teaching_plan;
+  make("p", `Result type: ${v.result_kind}. Teaching plan: ${tp.strategy.replace(/_/g, " ")} · ${tp.tier} · ${tp.audience.replace(/_/g, " ")} (${tp.source}).`, w);
+  make("h3", "Independent verification", w);
+  const ul = make("ul", "", w);
+  for (const c of v.oracle_checks) make("li", (c.passed ? "✓ " : "✗ ") + c.name + " — " + c.detail + " [" + c.method + "]", ul);
+  make("p", v.scope, w).classList.add("help");
+  make("h3", "Storyboard", w);
+  for (const s of data.scenes) {
+    const d = make("div", "", w); d.classList.add("scene");
+    make("strong", s.scene_id + " — " + s.purpose, d);
+    make("p", s.narration.replace(/<bookmark[^>]*>/g, "").replace(/\s+/g, " "), d);
+  }
+}
+$("domain").addEventListener("change", syncDomain);
+$("adv_category").addEventListener("change", syncAdvancedCategory);
+$("adv_capability").addEventListener("change", syncAdvancedCapability);
+$("adv_example").addEventListener("change", () => {
+  const c = advCap(), i = $("adv_example").value;
+  $("adv_inputs").value = JSON.stringify(i === "" ? Object.fromEntries(c.params.map(p => [p.name, p.default])) : c.examples[Number(i)], null, 1);
+  invalidate();
+});
+for (const id of ["adv_inputs", "adv_audience", "adv_style", "adv_duration", "adv_theme"]) $(id).addEventListener("input", invalidate);
+
 async function previewPlan() {
+  if (isAdvanced()) return previewAdvanced();
   invalidate(); const version=previewVersion;
   status("Generating instructional draft...");
   try {
@@ -197,6 +265,16 @@ async function previewPlan() {
     draft=data; showDraft(data); $("render-btn").disabled=false;
     status("Draft ready for teacher review. Automated preflight is not a teaching-quality guarantee.");
   } catch(e) { if(version===previewVersion) status(e.message); }
+}
+async function previewAdvanced() {
+  invalidate(); const version = previewVersion;
+  status("Computing, verifying and planning the lesson...");
+  try {
+    const data = await request("/api/advanced/generate", advancedPayload());
+    if (version !== previewVersion) return;
+    draft = data; showAdvancedDraft(data); $("render-btn").disabled = false;
+    status("Verified draft ready. Oracle checks passed; review the storyboard before rendering.");
+  } catch (e) { if (version === previewVersion) status(e.message); }
 }
 async function startRenderJob() {
   if(!draft || submitting) return;

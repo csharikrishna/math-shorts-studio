@@ -40,6 +40,7 @@ ObjectKind = Literal[
     "equation_balance",
     "concept_card",
     "rectangle_set",
+    "heatmap",
 ]
 
 EventOp = Literal[
@@ -321,6 +322,7 @@ ClaimRuleKind = Literal[
     "numerical_accuracy",
     "parameter_validity",
     "physical_units",
+    "capability_evidence",
 ]
 
 

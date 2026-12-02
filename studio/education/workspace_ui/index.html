@@ -3,12 +3,31 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Math Shorts Studio — K-12 Educational Studio</title>
+<title>Math Shorts Studio — Educational Studio</title>
 <link rel="stylesheet" href="/assets/studio.css" />
 </head>
 <body>
 <aside aria-label="Lesson settings">
   <header class="brand"><span class="brand-mark" aria-hidden="true">∑</span><div><strong>Math Shorts Studio</strong><p>Lesson workspace</p></div></header><h1>Lesson settings</h1>
+  <label for="domain">Domain</label>
+  <select id="domain"><option value="school">School mathematics (Classes 1–12)</option><option value="engineering_math">Engineering mathematics</option><option value="ai_ml">AI / Machine learning</option></select>
+  <div id="advanced-panel" hidden>
+    <label for="adv_category">Category</label><select id="adv_category"></select>
+    <label for="adv_capability">Capability</label><select id="adv_capability"></select>
+    <p id="adv_summary" class="help"></p>
+    <label for="adv_inputs">Parameters (JSON, validated against the capability's bounds)</label>
+    <textarea id="adv_inputs" rows="6" spellcheck="false"></textarea>
+    <label for="adv_example">Load a verified example</label><select id="adv_example"></select>
+    <label for="adv_audience">Audience</label>
+    <select id="adv_audience"><option value="undergraduate_beginner">Undergraduate beginner</option><option value="exam_preparation">Engineering exam preparation</option><option value="advanced_undergraduate">Advanced undergraduate</option><option value="postgraduate">Postgraduate</option><option value="ml_practitioner">ML practitioner</option><option value="research">Research-oriented</option></select>
+    <label for="adv_style">Teaching style</label>
+    <select id="adv_style"><option value="">Director decides</option><option value="intuition_first">Intuition first</option><option value="example_first">Worked example first</option><option value="formal_first">Formal first</option></select>
+    <div class="fields two">
+      <div><label for="adv_duration">Duration</label><select id="adv_duration"><option value="60">Short (60 s)</option><option value="150" selected>Explainer (2.5 min)</option><option value="420">Tutorial (7 min)</option><option value="900">Deep dive (15 min)</option></select></div>
+      <div><label for="adv_theme">Theme</label><select id="adv_theme"><option value="dark">Dark</option><option value="light">Light</option></select></div>
+    </div>
+  </div>
+  <div id="school-panel">
   <label for="grade">Class / Grade (1–12)</label>
   <select id="grade"></select>
   <label for="board">Curriculum / Board</label>
@@ -49,6 +68,7 @@
   <div class="fields two">
     <div><label for="theme">Theme</label><select id="theme"><option value="light">Light</option><option value="midnight_studio">Dark</option></select></div>
     <div><label for="seed">Seed</label><input id="seed" type="number" min="0" max="2147483647" value="42" title="Problem variation seed" /></div>
+  </div>
   </div>
   <label for="format_name">Aspect Ratio</label>
   <select id="format_name"><option value="widescreen_hd">16:9 Landscape · 1080p / 60 FPS</option><option value="shorts_hd">9:16 Portrait · 1080p / 60 FPS</option><option value="widescreen_fast">16:9 Fast draft · 720p / 30 FPS</option><option value="shorts_fast">9:16 Fast draft · 720p / 30 FPS</option></select>

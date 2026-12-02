@@ -125,13 +125,13 @@ def advance_scene_state(state: SceneRuntimeState, scene: SceneV3) -> SceneRuntim
         | {e.source_id for e in scene.events if e.source_id}
         | {o.axes_id for o in scene.objects if o.axes_id}
     )
-    has_new_apparatus = any(o.kind in ("axes", "table", "matrix", "bar_chart", "graph_network") for o in scene.objects)
+    has_new_apparatus = any(o.kind in ("axes", "table", "matrix", "bar_chart", "graph_network", "heatmap") for o in scene.objects)
     if has_new_apparatus:
         retired_axes: set[str] = set()
         for oid, ost in list(nxt.objects.items()):
             if not ost.visible or oid in referenced or ost.axes_id in referenced:
                 continue
-            if ost.kind in ("axes", "table", "matrix", "bar_chart", "graph_network", "annotation", "function_plot", "parametric_curve", "data_series", "waveform", "particle_system", "mechanical_body", "vector_field"):
+            if ost.kind in ("axes", "table", "matrix", "bar_chart", "graph_network", "heatmap", "annotation", "function_plot", "parametric_curve", "data_series", "waveform", "particle_system", "mechanical_body", "vector_field"):
                 ost.visible = False
                 nxt.removed_ids.add(oid)
                 if ost.kind == "axes":

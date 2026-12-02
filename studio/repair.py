@@ -83,7 +83,7 @@ def diagnose_scene_visual_defects(plan: VideoPlanV3, frame_audit: Any | None = N
         # 3. Multiple large containers lacking disjoint panel slots
         containers = [
             o for o in active.values()
-            if o.kind in ("axes", "matrix", "table", "bar_chart", "graph_network", "fraction_bar", "fraction_circle", "array_grid", "counting_group", "equation_balance", "concept_card")
+            if o.kind in ("axes", "matrix", "table", "bar_chart", "graph_network", "heatmap", "fraction_bar", "fraction_circle", "array_grid", "counting_group", "equation_balance", "concept_card")
             or (o.kind == "mechanical_body" and not o.axes_id)
         ]
         if len(containers) >= 2:

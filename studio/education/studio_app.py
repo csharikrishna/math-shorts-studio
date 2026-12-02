@@ -11,8 +11,9 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
+from studio.advanced.registry import CapabilityNotFound
 from studio.education.capabilities import MATH_CAPABILITIES
 from studio.education.worked_inputs import input_contract
 from studio.education.objective_variants import VARIANTS
@@ -159,6 +160,13 @@ def list_output_library() -> list[dict[str, Any]]:
     return items
 
 
+def _read_any_draft(payload: dict[str, Any]) -> tuple[Any, Any]:
+    """K-12 reviewed drafts and advanced (engineering / AI-ML) drafts share one job queue."""
+    from studio.advanced.workspace import is_advanced, read_advanced_draft
+
+    return read_advanced_draft(payload) if is_advanced(payload) else read_render_draft(payload)
+
+
 def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> None:
     acquired = False
     try:
@@ -174,14 +182,14 @@ def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> N
                 _update_job(job_id, status="cancelled", progress="Cancelled before rendering.")
                 return
             payload = _draft_store().get(draft_id)
-            req, plan = read_render_draft(payload)
+            req, plan = _read_any_draft(payload)
             with _JOBS_LOCK:
                 if cancel_ev.is_set() or _JOBS[job_id].get("cancel_requested"):
                     _update_job_locked(job_id, status="cancelled", progress="Cancelled before rendering.")
                     return
                 _update_job_locked(job_id, status="rendering", progress="Rendering the reviewed lesson; no replanning.")
             slug = re.sub(r"[^a-z0-9]+", "_", plan.topic.lower()).strip("_")[:32] or "lesson"
-            stem = f"k12_c{req.grade}_{slug}"
+            stem = f"k12_c{req.grade}_{slug}" if req.grade is not None else f"adv_{slug}"
             prod_dir = OUTPUT_DIR / f"prod_{job_id}"
             prod_dir.mkdir(parents=True, exist_ok=False)
             bdir = JOBS_STORE_PATH.parent / f"prod_{job_id}_{stem}"
@@ -288,7 +296,7 @@ def _run_render_job(job_id: str, draft_id: str, cancel_ev: threading.Event) -> N
 
 def _enqueue(draft_id: str, *, retry_of: str | None = None) -> dict[str, Any]:
     payload = _draft_store().get(draft_id)
-    req, _ = read_render_draft(payload)
+    req, _ = _read_any_draft(payload)
     jid = uuid.uuid4().hex
     cancel_ev = threading.Event()
     with _JOBS_LOCK:
@@ -484,6 +492,14 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
                 self._send_json({"items": list_output_library()}); return
             if path == "/api/capabilities":
                 self._send_json({"capabilities": [{**c.model_dump(), "worked_input_contract": input_contract(c.capability_id), "objective_variants": list(VARIANTS.get(c.capability_id, ()))} for c in MATH_CAPABILITIES.values()]}); return
+            if path in ("/api/advanced/capabilities", "/api/advanced/coverage"):
+                from studio.advanced.workspace import catalog
+
+                if path.endswith("coverage"):
+                    from studio.advanced.curriculum import CURRICULUM
+                    self._send_json({"curriculum": {d: {c: list(t) for c, t in cats.items()} for d, cats in CURRICULUM.items()}}); return
+                dom = (parse_qs(urlparse(self.path).query).get("domain") or [None])[0]
+                self._send_json({"capabilities": catalog(dom)}); return
             if path == "/api/curriculum":
                 self._send_json({"entries": [v.model_dump() for v in CBSE_MATH_INDEX.values()]}); return
             if path == "/api/jobs":
@@ -565,6 +581,24 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
                     if set(body) != {"draft_id"}:
                         raise ValueError("Preview and review a lesson first; submit only its draft_id.")
                     self._send_json(_enqueue(body["draft_id"]), 202); return
+                if path == "/api/advanced/generate":
+                    if not _PREVIEW_SEMAPHORE.acquire(blocking=False):
+                        self._send_json({"error":"Another preview is being generated."},429); return
+                    try:
+                        from studio.advanced.workspace import build_advanced_draft
+
+                        prov = None
+                        if use_llm:
+                            try:
+                                prov = get_provider("gemini")
+                            except Exception:
+                                prov = None
+                        payload = build_advanced_draft(body, provider=prov)
+                        draft_id = _draft_store().put(payload)
+                    finally:
+                        _PREVIEW_SEMAPHORE.release()
+                    self._send_json({"supported": True, "draft_id": draft_id, **{k: payload[k] for k in (
+                        "capability", "request", "verification", "scenes")}}); return
                 if path in ("/api/generate", "/api/export-exercises"):
                     if not _PREVIEW_SEMAPHORE.acquire(blocking=False):
                         self._send_json({"error":"Another preview is being generated."},429); return
@@ -590,6 +624,8 @@ def create_studio_server(*, port: int = 8770, use_llm: bool = False) -> tuple[Th
                         self._send_json({"supported":True,"draft_id":draft_id,**payload})
                     return
                 self.send_error(404)
+            except CapabilityNotFound as exc:
+                self._send_json({"supported": False, "error": str(exc)}, 422)
             except UnsupportedTopicError as exc:
                 self._send_json({"supported":False,"error":str(exc),"available_capabilities":exc.resolution.available_capability_ids},422)
             except FileNotFoundError:

@@ -136,7 +136,7 @@ def compile_scene_object_element(
 
     if getattr(obj, "sweep_keyframes", None) and (
         obj.model_output in ("winding_curve", "centroid_point", "centroid_vector", "restoring_force", "spectrum_peak", "time_point", "mechanical_body", "body_point", "phase_orbit", "energy_bars", "readout", "trajectory", "loss_curve", "end_point", "sweep", "secant_chord", "secant_point")
-        or obj.kind in ("fraction_bar", "fraction_circle", "counting_group", "number_line", "line", "point", "array_grid", "polygon", "equation_balance", "bar_chart", "rectangle_set")
+        or obj.kind in ("fraction_bar", "fraction_circle", "counting_group", "number_line", "line", "point", "array_grid", "polygon", "equation_balance", "bar_chart", "rectangle_set", "heatmap", "vector")
     ):
         fb_xr = obj.x_range or ([-2.4, 2.4] if obj.kind == "mechanical_body" else default_geom_xr)
         fb_yr = obj.y_range or ([-1.5, 1.5] if obj.kind == "mechanical_body" else default_geom_yr)
@@ -267,6 +267,18 @@ def compile_scene_object_element(
         el["box"] = [round(resolved_b.x, 1), round(resolved_b.y, 1), round(resolved_b.w, 1), round(resolved_b.h, 1)]
         el["text"] = _pretty_math_label(lbl_s) if any(tok in lbl_s for tok in ("\\", "_", "^")) else lbl_s.replace("lambda", "λ")
         ann_idx_local += 1
+    elif obj.kind == "heatmap":
+        vals = [float(v) for v in obj.values]
+        sweep_vals = [float(v) for kf in (obj.sweep_keyframes or []) for v in (kf.bar_values or [])]
+        lo, hi = min(vals + sweep_vals), max(vals + sweep_vals)
+        diverging = obj.line_style == "dashed"
+        if diverging:
+            mag = max(abs(lo), abs(hi)) or 1.0
+            lo, hi = -mag, mag
+        el["heatmap"] = {"rows": int(obj.rows or 1), "cols": int(obj.cols or 1), "values": vals,
+                         "row_labels": list(obj.node_labels), "col_labels": list(obj.bar_labels),
+                         "lo": lo, "hi": hi if hi > lo else lo + 1.0, "diverging": diverging,
+                         "digits": int(obj.count if obj.count is not None else 2), "title": obj.label}
     elif obj.kind == "matrix":
         el["matrix"] = obj.matrix_rows or [["a", "b"], ["c", "d"]]
     elif obj.kind == "table":
