@@ -20,7 +20,7 @@ from studio.mathcore._util import EngineError, check_size, require_finite, rng
 from studio.mathcore.ml.attention import (
     MAX_MODEL_DIM, init_attention_params, self_attention, sinusoidal_positional_encoding, softmax,
 )
-from studio.mathcore.ml.neural import gelu, layer_norm, sigmoid, softmax as _neural_softmax
+from studio.mathcore.ml.neural import gelu, layer_norm, sigmoid
 _sigmoid = sigmoid
 
 MAX_TEXT_CHARS = 4000

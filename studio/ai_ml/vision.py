@@ -15,7 +15,7 @@ from studio.advanced.capability import (
     Capability, Practice, Step, Teaching, all_close, close, fmt, holds, p_choice, p_float, p_int,
 )
 from studio.advanced.visuals import (
-    BarsView, Beat, Curve, HeatmapView, PlotView, TableView, padded_range,
+    BarsView, Beat, Curve, HeatmapView, PlotView, TableView,
 )
 from studio.mathcore.ml import vision as vis
 from studio.mathcore.reference import ml_seq_ref as seq_ref

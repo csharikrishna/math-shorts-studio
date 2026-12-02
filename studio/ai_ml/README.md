@@ -15,4 +15,7 @@ Independent educational AI/ML track built over bounded float64 NumPy engines in 
 | `generative.py` | `generative_ai` | 9 | Linear/trained autoencoders & interpolation, VAE/ELBO, GAN discriminator/training, diffusion forward/reverse schedules, latent diffusion, CFG, autoregressive generation |
 | `applied.py` | `applied_ai` | 16 | Chunking, embeddings, ANN indexes, BM25, hybrid RRF, reranking, retrieval metrics, RAG context budget, grounding, rule-based tool agent, LoRA/QLoRA/quantization, distillation, batching/KV serving, sliced evaluation |
 
-See [V6_0_CURRICULUM_COVERAGE.md](../../V6_0_CURRICULUM_COVERAGE.md) and `python -m studio.advanced list --domain ai_ml`.
+See [`docs/curriculum-coverage.md`](../../docs/curriculum-coverage.md) and `python -m studio.advanced list --domain ai_ml`.
+
+## Must Not Do
+- Never implement ML/tensor algorithms inside capability modules; call `studio/mathcore/ml/` and verify against `studio/mathcore/reference/`.

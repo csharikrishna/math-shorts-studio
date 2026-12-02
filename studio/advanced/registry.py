@@ -112,7 +112,7 @@ def resolve(ref: str, *, domain: str | None = None) -> Capability:
     raise CapabilityNotFound(
         f"No implemented capability matches {ref!r}"
         + (f" in {domain}" if domain else "")
-        + f". Closest implemented capabilities: {hint}. See V6_0_CURRICULUM_COVERAGE.md for topics not yet implemented."
+        + f". Closest implemented capabilities: {hint}. See docs/curriculum-coverage.md for topics not yet implemented."
     )
 
 

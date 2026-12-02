@@ -29,7 +29,6 @@ from studio.creative.script_ir import (
     commit_script_revision,
     export_script_md,
     lock_script_to_plan,
-    sync_beat_anchors,
     validate_script_ir,
 )
 from studio.design.spec import default_design_spec, export_design_md, resolve_look

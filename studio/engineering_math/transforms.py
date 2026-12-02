@@ -11,14 +11,13 @@ stored as evidence.
 
 from __future__ import annotations
 
-import cmath
 import math
 
 import numpy as np
 import sympy as sp
 
 from studio.advanced.capability import (
-    Capability, Check, Practice, Step, Teaching, all_close, close, fmt, holds, p_bool, p_choice, p_float, p_int,
+    Capability, Check, Practice, Step, Teaching, all_close, close, fmt, holds, p_choice, p_float, p_int,
     p_int_vector, p_vector,
 )
 from studio.advanced.visuals import (

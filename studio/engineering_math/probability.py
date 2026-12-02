@@ -17,7 +17,7 @@ from studio.advanced.capability import (
     Capability, Practice, Step, Teaching, all_close, close, fmt, holds, p_choice, p_float, p_int, p_vector,
 )
 from studio.advanced.visuals import (
-    BarsView, Beat, Curve, HeatmapView, Marker, Mover, PlotView, Region, Segment, TableView, padded_range,
+    BarsView, Beat, Curve, HeatmapView, Marker, PlotView, Segment, padded_range,
 )
 from studio.mathcore import probability as pr
 from studio.mathcore.reference import probability_ref as ref
