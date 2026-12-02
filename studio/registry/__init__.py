@@ -65,7 +65,7 @@ def select_scene_backend(scene: object, requested: str = "auto") -> str:
     if any("pythagorean" in c or "rotate" in c or "triangle" in c for c in constructions):
         return "manimgx"
     # HyperFrames excels cleanly on editorial tables, bar charts, network graphs, time-series comparisons, and crisp numeric ticks
-    if any(k in ("table", "bar_chart", "graph_network") for k in kinds) or (
+    if any(k in ("table", "bar_chart", "graph_network", "heatmap") for k in kinds) or (
         getattr(scene, "composition", "") in ("dual_time_series", "before_after_simulation", "time_frequency_split", "model_with_readout")
         and "parametric_curve" not in kinds
     ):

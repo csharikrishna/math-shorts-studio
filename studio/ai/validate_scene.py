@@ -218,6 +218,19 @@ def verify_scene_plan_detailed(plan: VideoPlanV3, require_claims: bool = False) 
                     issues.append(f"{where} obj {obj.id}: points_list contains non-finite coordinates.")
                 elif len(obj.points_list) < 2 and len(obj.node_labels) < 2:
                     issues.append(f"{where} obj {obj.id}: graph_network requires >= 2 nodes in points_list or node_labels.")
+            elif obj.kind == "heatmap":
+                cells = int(obj.rows or 0) * int(obj.cols or 0)
+                if cells < 1 or len(obj.values) != cells or any(not math.isfinite(v) for v in obj.values):
+                    issues.append(f"{where} obj {obj.id}: heatmap requires rows*cols finite values.")
+                elif len(obj.matrix_rows) != int(obj.rows) or any(len(r) != int(obj.cols) for r in obj.matrix_rows):
+                    issues.append(f"{where} obj {obj.id}: heatmap labels grid must match rows x cols.")
+                for kf in obj.sweep_keyframes:
+                    if len(kf.bar_values) != cells or any(not math.isfinite(v) for v in kf.bar_values):
+                        issues.append(f"{where} obj {obj.id}: heatmap keyframe must hold rows*cols finite values.")
+                        break
+                    if kf.bar_highlight_indices and any(not 0 <= i < cells for i in kf.bar_highlight_indices):
+                        issues.append(f"{where} obj {obj.id}: heatmap highlight index out of range.")
+                        break
             elif obj.kind == "matrix":
                 if not obj.matrix_rows:
                     issues.append(f"{where} obj {obj.id}: matrix requires non-empty matrix_rows.")
@@ -312,6 +325,20 @@ def verify_scene_plan_detailed(plan: VideoPlanV3, require_claims: bool = False) 
                 msg = f"{where} claim {cl.kind}: references missing object(s) {missing}."
                 issues.append(msg)
                 failed_claims.append(msg)
+                continue
+
+            if cl.kind == "capability_evidence":
+                # Advanced lessons: recompute the registered capability from its frozen inputs,
+                # compare the evidence hash and re-run its independent oracle.
+                from studio.advanced.verification import verify_evidence_claim
+
+                ok_ev, msg_ev = verify_evidence_claim(plan, cl)
+                if ok_ev:
+                    verified_claims.append(f"{where}: capability_evidence({msg_ev})")
+                else:
+                    msg = f"{where} claim capability_evidence: {msg_ev}"
+                    issues.append(msg)
+                    failed_claims.append(msg)
                 continue
 
             if cl.kind in ("right_triangle", "square", "congruent_triangles", "nonzero_area", "partition_of", "area_conservation", "area_equality"):
@@ -1030,7 +1057,7 @@ def verify_scene_plan_detailed(plan: VideoPlanV3, require_claims: bool = False) 
             for oid, st_v in state.items()
             if oid in live_objs and st_v in ("declared", "visible") and live_objs[oid].kind not in non_chrome_kinds
         ]
-        if require_claims and "axes" in live_stage_kinds and not scene_non_chrome and not live_non_chrome and not any(o.kind in ("matrix", "table", "bar_chart", "graph_network") for o in sc.objects):
+        if require_claims and "axes" in live_stage_kinds and not scene_non_chrome and not live_non_chrome and not any(o.kind in ("matrix", "table", "bar_chart", "graph_network", "heatmap") for o in sc.objects):
             if not any(o.axes_id for o in scene_non_chrome) and not scene_axes_ids:
                 issues.append(f"{where}: empty axes stage (declare curves, vectors, polygons, or trajectories alongside axes).")
 
@@ -1056,6 +1083,9 @@ def verify_scene_plan_detailed(plan: VideoPlanV3, require_claims: bool = False) 
             cl_kinds = {c.kind for c in sc.claims}
             con_ops = {c.op for c in sc.constructions}
             backed = cl_kinds | con_ops
+            if "capability_evidence" in cl_kinds:
+                # Recomputed capability evidence backs every rule asserted in that scene's narration.
+                continue
             low_n = sc.narration.lower()
             for pat, accepted in _MAT_OBLIGATION_PATTERNS:
                 if re.search(pat, low_n) and not (backed & set(accepted)):

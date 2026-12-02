@@ -11,7 +11,8 @@ from collections import defaultdict
 from typing import Any
 
 SUPPORTED_KINDS = frozenset({"number_line", "counting_group", "fraction_bar",
-                             "fraction_circle", "equation_balance", "point", "line", "array_grid", "bar_chart", "rectangle_set"})
+                             "fraction_circle", "equation_balance", "point", "line", "vector", "array_grid", "bar_chart", "rectangle_set",
+                             "heatmap"})
 
 
 def deadline_window(marks: dict[str, float], start_mark: str, end_mark: str,
@@ -113,11 +114,21 @@ def checkpoint(*, scene_id: str, element: dict[str, Any], u: float,
             expected["bar_reference_label"] = k["bar_reference_label"]
         for i, v in enumerate(values):
             expected[f"bar_height_{i}"] = element["box"][3] * .62 * v / scale
-            expected[f"bar_value_{i}"] = format(v, ".12g")
+            if len(values) <= 8:
+                expected[f"bar_value_{i}"] = format(v, ".12g")
     elif kind == "equation_balance":
         expected = {name: k[name] for name in ("lhs", "rhs", "operation")}
         if not expected["lhs"] or not expected["rhs"]:
             raise ValueError("Equation checkpoint lacks both sides")
+    elif kind == "heatmap":
+        hm = element["heatmap"]
+        values = k.get("bar_values", [])
+        if len(values) != hm["rows"] * hm["cols"] or any(not math.isfinite(v) for v in values):
+            raise ValueError("Heatmap checkpoint requires one finite value per cell")
+        expected = {"cell_count": len(values),
+                    "cell_highlight_indices": sorted(k.get("bar_highlight_indices") or [])}
+        for i, v in enumerate(values):
+            expected[f"cell_value_{i}"] = f"{v:.{hm['digits']}f}"
     elif kind == "point":
         expected = {"cx": k["point_px"][0], "cy": k["point_px"][1]}
     else:

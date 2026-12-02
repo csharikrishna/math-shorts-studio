@@ -11,6 +11,7 @@
 ## Key Capabilities
 
 - **Reviewed K–12 Educational Workspace (`--studio`):** Loopback web studio (`127.0.0.1:8770`) covering **20 executable mathematical capabilities** across Classes 1–12, exact teacher-supplied worked examples, assessment objective variants, compound multi-objective lessons (1–3 modules), immutable draft locking, recoverable background jobs, and publication copy generation.
+- **V6 Engineering Mathematics & AI/ML Tracks (`studio/mathcore/`, `studio/advanced/`):** **176 capabilities** (**88** `engineering_math` + **88** `ai_ml` across 16 curriculum categories, covering 303/305 topics) backed by NumPy/SymPy engines in `studio/mathcore/` and verified against independent `studio/mathcore/reference/` oracles (`2,179` checks) with computed number traceability and `verify_plan()` tamper checks.
 - **Composable Mathematical Scene Engine (`studio/ai/scene_schema.py`):** Declarative object-and-event `VideoPlanV3` schema (`schema_version = "3.0"`) with geometric constructions, linked dynamical simulations (adaptive Cash–Karp RK45, frequency response, Markov chains, optimization, spectral analysis), and safe AST-whitelisted math expressions (zero `eval()` or `exec()`).
 - **Semantic Teaching Timelines & Frame Verification:** Spoken `<bookmark/>` timestamps drive keyframed animations (counting groups, number-line hops, fraction subdivisions/accumulations, hundredths decimal grids, progressive equation balance steps, secant-to-tangent sweeps, Riemann rectangles) verified in the exact captured DOM frame.
 - **Voice-First Audio & Caption Sync:** Local Kokoro-82M neural TTS (with optional Edge-TTS), pronunciation normalization, procedural NumPy SFX/BGM, two-pass `loudnorm` + `alimiter` mastering (`-15.1` to `-15.5 LUFS`, TruePeak `<= -1.0 dBFS`, `48 kHz`), and word-aligned `CaptionIR` / SRT / VTT exports.
@@ -43,6 +44,9 @@
 |---|---|---|
 | [`studio/`](studio/README.md) | Core Python engine, CLI (`studio.pipeline`), audio, captions, layout, QA, provenance | [studio/README.md](studio/README.md) |
 | [`studio/education/`](studio/education/README.md) | K–12 curriculum capabilities, exact math engine, reviewed drafts, loopback HTTP workspace | [studio/education/README.md](studio/education/README.md) |
+| [`studio/mathcore/`](studio/mathcore/) | Pure computation engines (`linalg`, `calculus`, `ode`, `signals`, `complex_analysis`, `probability`, `ml/*`) + `reference/` oracles | [V6_0_ENGINEERING_MATH_AI_ML_ARCHITECTURE.md](V6_0_ENGINEERING_MATH_AI_ML_ARCHITECTURE.md) |
+| [`studio/engineering_math/`](studio/engineering_math/README.md) & [`studio/ai_ml/`](studio/ai_ml/README.md) | 88 Engineering Math + 88 AI/ML thin verified capability modules | [studio/engineering_math/README.md](studio/engineering_math/README.md) |
+| [`studio/advanced/`](studio/advanced/README.md) | V6 capability contracts, `visuals.py`, deterministic/free-tier director, planner, curriculum coverage | [V6_0_CURRICULUM_COVERAGE.md](V6_0_CURRICULUM_COVERAGE.md) |
 | [`studio/ai/`](studio/ai/README.md) | Scene schemas, static/semantic validators, AST expression compiler, simulation & AI director | [studio/ai/README.md](studio/ai/README.md) |
 | [`studio/renderers/`](studio/renderers/README.md) | `RenderBackend` interface, HyperFrames SVG/CDP pipeline, ManimGX & Hybrid backends | [studio/renderers/README.md](studio/renderers/README.md) |
 | [`scenes/`](scenes/README.md) | ManimGX scene implementations (`composable_scene.py`, templates, handwritten showcases) | [scenes/README.md](scenes/README.md) |
@@ -153,10 +157,15 @@ uv run --frozen python -m studio.pipeline --topic "Why 0.999... equals 1" --form
 uv run --frozen python -m studio.pipeline scenes/taylor_series.py --format widescreen_hd
 ```
 
-### 3. Release Evidence Verification
+### 3. Release Evidence Verification & V6 Coverage CLI
 
 ```bash
 uv run --frozen python -m studio.education.release_gate path/to/bundle.zip --commit <40-hex-sha>
+
+# List / plan / verify / report V6 Engineering Math & AI/ML capabilities
+uv run --frozen python -m studio.advanced list --domain ai_ml
+uv run --frozen python -m studio.advanced plan ml.transformers.scaled_dot_product_attention --output build/v6/attn.json --duration 150
+uv run --frozen python -m studio.advanced coverage
 ```
 
 ---

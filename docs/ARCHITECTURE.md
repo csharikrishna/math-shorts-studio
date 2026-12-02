@@ -52,6 +52,25 @@ python -m studio.pipeline (--topic | --prompt | --plan | <script.py> | --longfor
   └── Master Audio & QA (studio/audio/master.py, studio/qa/engine.py, studio/provenance.py)
 ```
 
+### Workflow C — V6 Engineering Mathematics & AI/ML (`studio.advanced`)
+
+```text
+python -m studio.advanced plan <capability-or-topic> / Studio Domain Selector
+  │
+  ▼
+Validation & Math Engines (studio/mathcore/*, studio/mathcore/ml/*)
+  ├── Deterministic NumPy/SymPy state traces (shared softmax/gelu/layer_norm/sigmoid in neural.py)
+  ▼
+Independent Differential Oracles (studio/mathcore/reference/*)
+  ├── Cross-checks computed evidence via SymPy, mpmath, Fractions, brute force, or FD gradients
+  ▼
+Lesson Compiler & Guardrails (studio/advanced/{visuals,director,planner,verification}.py)
+  ├── Converts PlotView/HeatmapView/BarsView/TableView/MatrixView/NetworkView -> VideoPlanV3
+  ├── Adapts portrait shorts_hd comparisons to stacked_comparison (`panel_slot="bottom"`)
+  ├── Enforces untraceable_numbers() traceability & verify_plan() recomputation hashes
+  └── Outputs verified VideoPlanV3 -> Workflow B HyperFrames rendering & QA
+```
+
 ---
 
 ## Core Subsystems
@@ -59,6 +78,7 @@ python -m studio.pipeline (--topic | --prompt | --plan | <script.py> | --longfor
 | Subsystem | Key Modules | Responsibilities |
 |---|---|---|
 | **Educational Engine** | `studio/education/` | 20 K–12 capability contracts (`capabilities.py`), exact inputs (`worked_inputs.py`), assessment variants (`objective_variants.py`), rational arithmetic & MCQs (`math_engine.py`, `safe_math.py`), lesson assembly (`planner.py`, `reviewed_lesson.py`), loopback workspace server (`studio_app.py`), release gate (`release_gate.py`) |
+| **V6 Math & AI/ML Tracks** | `studio/mathcore/`, `studio/engineering_math/`, `studio/ai_ml/`, `studio/advanced/` | Pure math/ML computation engines + independent `reference/` oracles backing 176 thin capabilities (88 Engineering Math, 88 AI/ML), declarative `visuals.py` views, tamper-evident `planner.py`, and machine-generated curriculum reports (`V6_0_CURRICULUM_COVERAGE.md`) |
 | **Scene Schemas & Validation** | `studio/ai/` | Declarative `VideoPlanV3` (`scene_schema.py`), state-simulating validator (`validate_scene.py`), AST math sandbox (`expr.py`), symbolic verification (`math_truth.py`), geometric materialization (`world_model.py`), adaptive ODE/spectral solvers (`simulation.py`, `linked_models.py`), beat-level visual reasoning (`visual_intelligence.py`) |
 | **Rendering Backends** | `studio/renderers/`, `scenes/` | Shared `RenderBackend` (`base.py`), HTML5/SVG/CDP backend (`hyperframes/`), GPU ManimGX backend (`manimgx_backend.py` + `scenes/composable_scene.py`), Hybrid router (`hybrid.py`), cross-renderer `SceneRuntimeState` parity (`scene_state.py`) |
 | **Audio & Mastering** | `studio/audio/` | Kokoro-82M CPU/CUDA (with CPU retry) + Edge-TTS (`tts.py`), math speech normalization (`pronounce.py`), procedural DSP SFX/BGM (`sfx.py`, `bgm.py`), two-pass EBU R128 loudnorm (`-15 LUFS`) + `-3.5 dB` limiter (`master.py`) |

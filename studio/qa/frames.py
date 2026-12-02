@@ -274,7 +274,7 @@ def inspect_video_scene_aware(
                     **child_axes_by_scene.get(sc_ch_pref, {}),
                     **child_axes_by_scene.get(tgt.scene_id, {}),
                 }
-                panel_entries = [m_e for m_e in sc_meta_list if m_e.get("kind") in ("axes", "matrix", "table", "bar_chart", "graph_network", "mechanical_body") and isinstance(m_e.get("box"), list) and len(m_e["box"]) == 4]
+                panel_entries = [m_e for m_e in sc_meta_list if m_e.get("kind") in ("axes", "matrix", "table", "bar_chart", "graph_network", "heatmap", "mechanical_body") and isinstance(m_e.get("box"), list) and len(m_e["box"]) == 4]
                 for i_a in range(len(panel_entries)):
                     for i_b in range(i_a + 1, len(panel_entries)):
                         ea, eb = panel_entries[i_a], panel_entries[i_b]

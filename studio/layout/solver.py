@@ -182,7 +182,7 @@ def resolve_composition_layout(
     has_mat_or_tbl = any(k in ("matrix", "table") for k in object_kinds)
     has_eq = "equation" in object_kinds
     n_ann = sum(1 for k in object_kinds if k == "annotation")
-    n_major = sum(1 for k in object_kinds if k in ("axes", "matrix", "table", "bar_chart", "graph_network"))
+    n_major = sum(1 for k in object_kinds if k in ("axes", "matrix", "table", "bar_chart", "graph_network", "heatmap"))
     if n_major >= 2:
         return "stacked_comparison" if aspect_label == "9:16" else "side_by_side_comparison"
     if has_axes and has_mat_or_tbl:

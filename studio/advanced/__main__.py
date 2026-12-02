@@ -1,0 +1,107 @@
+"""Advanced lessons CLI (engineering mathematics and AI/ML).
+
+    python -m studio.advanced list [--domain ai_ml]
+    python -m studio.advanced describe ml.transformers.scaled_attention
+    python -m studio.advanced plan <capability> --output plan.json [--inputs in.json] [--audience ...] [--duration 150]
+    python -m studio.advanced verify plan.json
+    python -m studio.advanced coverage [--out-dir acceptance/v6]
+
+Render a plan with:  python -m studio.pipeline --plan plan.json --backend hyperframes --format <same format>
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import sys
+
+from studio.advanced.capability import DOMAINS
+from studio.advanced.director import AUDIENCES, STRATEGIES
+
+MAX_INPUT_BYTES = 65536
+
+
+def _cmd_list(args) -> None:
+    from studio.advanced.registry import all_capabilities
+
+    for cap in all_capabilities(args.domain):
+        print(f"{cap.id:60s} {cap.difficulty:12s} {cap.title}")
+
+
+def _cmd_describe(args) -> None:
+    from studio.advanced.registry import resolve
+
+    print(json.dumps(resolve(args.capability).describe(), indent=2, ensure_ascii=False))
+
+
+def _cmd_plan(args) -> None:
+    from studio.advanced.planner import build_lesson
+
+    inputs = None
+    if args.inputs:
+        if args.inputs.stat().st_size > MAX_INPUT_BYTES:
+            raise ValueError("parameter file exceeds 64 KiB")
+        inputs = json.loads(args.inputs.read_text(encoding="utf-8"))
+    provider = None
+    if args.llm:
+        from studio.providers.gemini import GeminiProvider
+
+        provider = GeminiProvider(free_only=True)
+    plan = build_lesson(args.capability, inputs, format_name=args.format, theme=args.theme, audience=args.audience,
+                        duration_s=args.duration, style=args.style, provider=provider)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with args.output.open("x", encoding="utf-8") as fh:
+        fh.write(plan.model_dump_json(indent=2) + "\n")
+    tp = plan.instructional_provenance[0]["teaching_plan"]
+    print(f"{args.output}  ({len(plan.scenes)} scenes, {tp['strategy']}, {tp['tier']}, director={tp['source']})")
+
+
+def _cmd_verify(args) -> None:
+    from studio.advanced.planner import verify_plan
+    from studio.ai.scene_schema import VideoPlanV3
+
+    print(json.dumps(verify_plan(VideoPlanV3.model_validate_json(args.plan.read_text(encoding="utf-8")))))
+    print("Reproduced from provenance (math + plan); this is not rendered-media acceptance.")
+
+
+def _cmd_coverage(args) -> None:
+    from studio.advanced.report import write_reports
+
+    paths = write_reports(args.out_dir)
+    print("\n".join(str(p) for p in paths))
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="python -m studio.advanced", description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="action", required=True)
+    p = sub.add_parser("list", help="List implemented capabilities")
+    p.add_argument("--domain", choices=DOMAINS)
+    p = sub.add_parser("describe", help="Show a capability's parameters, assumptions and oracle")
+    p.add_argument("capability")
+    p = sub.add_parser("plan", help="Build a verified VideoPlanV3 lesson")
+    p.add_argument("capability", help="Capability id or exact topic name")
+    p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--inputs", type=Path, help="JSON parameters (defaults used when omitted)")
+    p.add_argument("--format", default="widescreen_hd")
+    p.add_argument("--theme", default="dark")
+    p.add_argument("--audience", default="undergraduate_beginner", choices=AUDIENCES)
+    p.add_argument("--duration", type=float, default=150.0, help="30-1200 s: short, explainer, tutorial or deep dive")
+    p.add_argument("--style", choices=STRATEGIES, default=None)
+    p.add_argument("--llm", action="store_true", help="Let free-tier Gemini choose pedagogy wording (numbers stay computed)")
+    p = sub.add_parser("verify", help="Recompute a saved plan and detect edits")
+    p.add_argument("plan", type=Path)
+    p = sub.add_parser("coverage", help="Run the registry harness and write coverage reports")
+    p.add_argument("--out-dir", type=Path, default=Path("acceptance/v6"))
+    args = parser.parse_args(argv)
+    try:
+        {"list": _cmd_list, "describe": _cmd_describe, "plan": _cmd_plan, "verify": _cmd_verify,
+         "coverage": _cmd_coverage}[args.action](args)
+    except (ValueError, LookupError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        raise SystemExit(2) from exc
+
+
+if __name__ == "__main__":
+    main()

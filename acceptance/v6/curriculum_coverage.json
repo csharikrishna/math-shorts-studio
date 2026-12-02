@@ -1,0 +1,5186 @@
+{
+ "topics": [
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Vector addition and scalar multiplication",
+   "capability_ids": [
+    "em.linear_algebra.linear_combinations"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2D only for the geometric picture"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Dot products and projections",
+   "capability_ids": [
+    "em.linear_algebra.dot_projection"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Planar picture"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Vector spaces and subspaces",
+   "capability_ids": [
+    "em.linear_algebra.span_basis_dimension"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Square sets of vectors only in this version"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Linear independence, basis and dimension",
+   "capability_ids": [
+    "em.linear_algebra.span_basis_dimension"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Square sets of vectors only in this version"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Matrix multiplication",
+   "capability_ids": [
+    "em.linear_algebra.matrix_multiplication"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Up to 3x3 for legible animation"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Matrix transformations",
+   "capability_ids": [
+    "em.linear_algebra.transformations_determinant"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "2x2 picture; larger determinants are computed in elimination lessons"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Determinants and geometric interpretation",
+   "capability_ids": [
+    "em.linear_algebra.transformations_determinant"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "2x2 picture; larger determinants are computed in elimination lessons"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Rank and null space",
+   "capability_ids": [
+    "em.linear_algebra.rank_null_space"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Numerical rank uses a relative singular-value tolerance"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Systems of linear equations",
+   "capability_ids": [
+    "em.linear_algebra.gaussian_elimination"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Floating-point pivots; exact classification is cross-checked in rational arithmetic"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Gaussian elimination",
+   "capability_ids": [
+    "em.linear_algebra.gaussian_elimination"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Floating-point pivots; exact classification is cross-checked in rational arithmetic"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Eigenvalues and eigenvectors",
+   "capability_ids": [
+    "em.linear_algebra.eigenvectors_power_iteration"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Complex eigenvalues are taught in complex analysis; defective matrices are rejected"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Eigenvalue decomposition",
+   "capability_ids": [
+    "em.linear_algebra.diagonalization"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Defective and complex cases are rejected with an explanation"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Diagonalization",
+   "capability_ids": [
+    "em.linear_algebra.diagonalization"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Defective and complex cases are rejected with an explanation"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Orthogonal transformations",
+   "capability_ids": [
+    "em.linear_algebra.orthogonal_transformations"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2D only"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Gram-Schmidt orthogonalization",
+   "capability_ids": [
+    "em.linear_algebra.gram_schmidt_qr"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Modified Gram–Schmidt in floating point"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "QR decomposition",
+   "capability_ids": [
+    "em.linear_algebra.gram_schmidt_qr"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Modified Gram–Schmidt in floating point"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "LU decomposition",
+   "capability_ids": [
+    "em.linear_algebra.lu_decomposition"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Singular matrices are rejected"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Singular value decomposition",
+   "capability_ids": [
+    "em.linear_algebra.svd_geometry"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Geometric picture is 2D; engine supports up to 12x12"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Pseudoinverse",
+   "capability_ids": [
+    "em.linear_algebra.pseudoinverse_least_squares"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Design matrix fixed to [1, t] rows for the picture"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Positive definite matrices",
+   "capability_ids": [
+    "em.linear_algebra.quadratic_forms_definiteness"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2D level sets only"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Quadratic forms",
+   "capability_ids": [
+    "em.linear_algebra.quadratic_forms_definiteness"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2D level sets only"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "linear_algebra",
+   "topic": "Condition numbers and numerical sensitivity",
+   "capability_ids": [
+    "em.linear_algebra.condition_number"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2x2 for display"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "multivariable_calculus",
+   "topic": "Functions of multiple variables",
+   "capability_ids": [
+    "em.multivariable_calculus.partial_derivatives"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "A fixed menu of functions"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "multivariable_calculus",
+   "topic": "Partial derivatives",
+   "capability_ids": [
+    "em.multivariable_calculus.partial_derivatives"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "A fixed menu of functions"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "multivariable_calculus",
+   "topic": "Directional derivatives",
+   "capability_ids": [
+    "em.multivariable_calculus.gradient_directional"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Directions sampled every 30 degrees for the sweep"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "multivariable_calculus",
+   "topic": "Gradients",
+   "capability_ids": [
+    "em.multivariable_calculus.gradient_directional"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Directions sampled every 30 degrees for the sweep"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "multivariable_calculus",
+   "topic": "Tangent planes",
+   "capability_ids": [
+    "em.multivariable_calculus.tangent_plane"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Error sampled on 16 directions per radius"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "multivariable_calculus",
+   "topic": "Jacobian matrices",
+   "capability_ids": [
+    "em.multivariable_calculus.jacobian"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Two-dimensional maps only"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "multivariable_calculus",
+   "topic": "Hessian matrices",
+   "capability_ids": [
+    "em.multivariable_calculus.critical_points"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Newton from an 8×8 seed grid; degenerate points are flagged, not resolved"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "multivariable_calculus",
+   "topic": "Multivariable chain rule",
+   "capability_ids": [
+    "em.multivariable_calculus.chain_rule"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Planar paths"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "multivariable_calculus",
+   "topic": "Critical points",
+   "capability_ids": [
+    "em.multivariable_calculus.critical_points"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Newton from an 8×8 seed grid; degenerate points are flagged, not resolved"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "multivariable_calculus",
+   "topic": "Local minima, maxima and saddle points",
+   "capability_ids": [
+    "em.multivariable_calculus.critical_points"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Newton from an 8×8 seed grid; degenerate points are flagged, not resolved"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "multivariable_calculus",
+   "topic": "Constrained optimization",
+   "capability_ids": [
+    "em.multivariable_calculus.lagrange_multipliers"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Circle and ellipse constraints"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "multivariable_calculus",
+   "topic": "Lagrange multipliers",
+   "capability_ids": [
+    "em.multivariable_calculus.lagrange_multipliers"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Circle and ellipse constraints"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "multivariable_calculus",
+   "topic": "Double integrals",
+   "capability_ids": [
+    "em.multivariable_calculus.double_integral"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Polynomial integrands"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "multivariable_calculus",
+   "topic": "Triple integrals",
+   "capability_ids": [
+    "em.multivariable_calculus.triple_integral"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Polynomial densities"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "multivariable_calculus",
+   "topic": "Coordinate transformations",
+   "capability_ids": [
+    "em.multivariable_calculus.coordinate_change"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Disks, cylinders and balls only"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "multivariable_calculus",
+   "topic": "Taylor expansion in multiple variables",
+   "capability_ids": [
+    "em.multivariable_calculus.taylor_two_variables"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Errors sampled on 16 directions per radius"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "vector_calculus",
+   "topic": "Scalar fields",
+   "capability_ids": [
+    "em.vector_calculus.scalar_vector_fields"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Ascent path uses fixed-step gradient ascent and stops at the edge of the box"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "vector_calculus",
+   "topic": "Vector fields",
+   "capability_ids": [
+    "em.vector_calculus.scalar_vector_fields"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Ascent path uses fixed-step gradient ascent and stops at the edge of the box"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "vector_calculus",
+   "topic": "Gradient fields",
+   "capability_ids": [
+    "em.vector_calculus.scalar_vector_fields"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Ascent path uses fixed-step gradient ascent and stops at the edge of the box"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "vector_calculus",
+   "topic": "Divergence",
+   "capability_ids": [
+    "em.vector_calculus.divergence"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Planar fields; 3D appears in the theorems"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "vector_calculus",
+   "topic": "Curl",
+   "capability_ids": [
+    "em.vector_calculus.curl"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Planar fields; 3D appears in the theorems"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "vector_calculus",
+   "topic": "Conservative fields",
+   "capability_ids": [
+    "em.vector_calculus.conservative_fields"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Planar fields"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "vector_calculus",
+   "topic": "Potential functions",
+   "capability_ids": [
+    "em.vector_calculus.conservative_fields"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Planar fields"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "vector_calculus",
+   "topic": "Line integrals",
+   "capability_ids": [
+    "em.vector_calculus.line_integrals"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Planar curves from a fixed menu"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "vector_calculus",
+   "topic": "Flux",
+   "capability_ids": [
+    "em.vector_calculus.flux_surface_integrals"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Four surfaces of revolution"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "vector_calculus",
+   "topic": "Surface integrals",
+   "capability_ids": [
+    "em.vector_calculus.flux_surface_integrals"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Four surfaces of revolution"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "vector_calculus",
+   "topic": "Green's theorem",
+   "capability_ids": [
+    "em.vector_calculus.greens_theorem"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Regions from a fixed menu"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "vector_calculus",
+   "topic": "Divergence theorem",
+   "capability_ids": [
+    "em.vector_calculus.divergence_theorem"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Cubes and balls"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "vector_calculus",
+   "topic": "Stokes' theorem",
+   "capability_ids": [
+    "em.vector_calculus.stokes_theorem"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Surfaces of revolution bounded by a horizontal circle"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "First-order differential equations",
+   "capability_ids": [
+    "em.differential_equations.first_order_odes"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Preset separable and linear equations"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "Separable equations",
+   "capability_ids": [
+    "em.differential_equations.first_order_odes"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Preset separable and linear equations"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "First-order linear equations",
+   "capability_ids": [
+    "em.differential_equations.first_order_odes"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Preset separable and linear equations"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "Second-order differential equations",
+   "capability_ids": [
+    "em.differential_equations.second_order_linear"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Positive damping b >= 0.2 so transients stay bounded"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "Homogeneous and nonhomogeneous equations",
+   "capability_ids": [
+    "em.differential_equations.second_order_linear"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Positive damping b >= 0.2 so transients stay bounded"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "Exponential growth and decay",
+   "capability_ids": [
+    "em.differential_equations.exponential_logistic_growth"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Autonomous scalar population models"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "Logistic growth",
+   "capability_ids": [
+    "em.differential_equations.exponential_logistic_growth"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Autonomous scalar population models"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "Simple harmonic motion",
+   "capability_ids": [
+    "em.differential_equations.harmonic_damped_oscillators"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Fixed 10 s simulation horizon"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "Damped oscillators",
+   "capability_ids": [
+    "em.differential_equations.harmonic_damped_oscillators"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Fixed 10 s simulation horizon"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "Forced oscillations",
+   "capability_ids": [
+    "em.differential_equations.forced_resonance"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Steady-state sinusoidal response only"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "Resonance",
+   "capability_ids": [
+    "em.differential_equations.forced_resonance"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Steady-state sinusoidal response only"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "Coupled differential equations",
+   "capability_ids": [
+    "em.differential_equations.linear_phase_portraits"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Fixed 2.5 box and 4 s integration span"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "Phase portraits",
+   "capability_ids": [
+    "em.differential_equations.linear_phase_portraits"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Fixed 2.5 box and 4 s integration span"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "Equilibrium points",
+   "capability_ids": [
+    "em.differential_equations.linear_phase_portraits"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Fixed 2.5 box and 4 s integration span"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "Stability analysis",
+   "capability_ids": [
+    "em.differential_equations.linear_phase_portraits"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Fixed 2.5 box and 4 s integration span"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "Predator-prey systems",
+   "capability_ids": [
+    "em.differential_equations.nonlinear_predator_prey"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Two-species Lotka-Volterra without carrying capacity"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "Nonlinear dynamical systems",
+   "capability_ids": [
+    "em.differential_equations.nonlinear_predator_prey"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Two-species Lotka-Volterra without carrying capacity"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "Introduction to partial differential equations",
+   "capability_ids": [
+    "em.differential_equations.heat_equation_ftcs"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "1D explicit FTCS restricted to stable r <= 0.48"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "Heat equation",
+   "capability_ids": [
+    "em.differential_equations.heat_equation_ftcs"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "1D explicit FTCS restricted to stable r <= 0.48"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "Wave equation",
+   "capability_ids": [
+    "em.differential_equations.wave_and_laplace_pdes"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "First sine mode for analytic cross-verification"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "differential_equations",
+   "topic": "Laplace equation",
+   "capability_ids": [
+    "em.differential_equations.wave_and_laplace_pdes"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "First sine mode for analytic cross-verification"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "Fourier series",
+   "capability_ids": [
+    "em.transforms_signals.fourier_series"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Three standard waves; arbitrary waveforms are not accepted here"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "Fourier transform",
+   "capability_ids": [
+    "em.transforms_signals.fourier_transform"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Numerical quadrature on a finite window"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "Discrete Fourier transform",
+   "capability_ids": [
+    "em.transforms_signals.dft_spectrum"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "On-bin tones only; leakage is not shown"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "Fast Fourier transform",
+   "capability_ids": [
+    "em.transforms_signals.fft_butterflies"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Lengths 4, 8 and 16 for display"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "Frequency-domain interpretation",
+   "capability_ids": [
+    "em.transforms_signals.dft_spectrum"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "On-bin tones only; leakage is not shown"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "Harmonic decomposition",
+   "capability_ids": [
+    "em.transforms_signals.dft_spectrum"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "On-bin tones only; leakage is not shown"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "Gibbs phenomenon",
+   "capability_ids": [
+    "em.transforms_signals.gibbs_phenomenon"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Square wave only; the limit fraction applies to any jump discontinuity"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "Convolution",
+   "capability_ids": [
+    "em.transforms_signals.convolution"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Up to 8 input and 5 response samples"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "Correlation",
+   "capability_ids": [
+    "em.transforms_signals.cross_correlation"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Seeded noise; large noise can hide the pulse (reported honestly)"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "Sampling theorem",
+   "capability_ids": [
+    "em.transforms_signals.sampling_aliasing"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "One tone at a time"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "Aliasing",
+   "capability_ids": [
+    "em.transforms_signals.sampling_aliasing"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "One tone at a time"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "Low-pass filtering",
+   "capability_ids": [
+    "em.transforms_signals.fir_filtering"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Tones must avoid the transition bands so pass/stop verdicts are unambiguous"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "High-pass filtering",
+   "capability_ids": [
+    "em.transforms_signals.fir_filtering"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Tones must avoid the transition bands so pass/stop verdicts are unambiguous"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "Band-pass filtering",
+   "capability_ids": [
+    "em.transforms_signals.fir_filtering"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Tones must avoid the transition bands so pass/stop verdicts are unambiguous"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "Laplace transforms",
+   "capability_ids": [
+    "em.transforms_signals.laplace_transforms"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Preset causal exponential and trigonometric families"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "Inverse Laplace transforms",
+   "capability_ids": [
+    "em.transforms_signals.laplace_transforms"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Preset causal exponential and trigonometric families"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "Transfer functions",
+   "capability_ids": [
+    "em.transforms_signals.transfer_functions_poles_zeros"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Second-order preset systems for legible pole-zero plots"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "Poles and zeros",
+   "capability_ids": [
+    "em.transforms_signals.transfer_functions_poles_zeros"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Second-order preset systems for legible pole-zero plots"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "Z-transforms",
+   "capability_ids": [
+    "em.transforms_signals.z_transform"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "First-order real pole so the recurrence and z-plane stay transparent"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "transforms_signals",
+   "topic": "Time-frequency representations",
+   "capability_ids": [
+    "em.transforms_signals.time_frequency_stft"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "First 12 frequency bins (0 to 88 Hz) shown for legible spectrogram cells"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "complex_analysis",
+   "topic": "Complex numbers and the complex plane",
+   "capability_ids": [
+    "em.complex_analysis.polar_multiplication"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2D plane display only"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "complex_analysis",
+   "topic": "Polar representation",
+   "capability_ids": [
+    "em.complex_analysis.polar_multiplication"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2D plane display only"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "complex_analysis",
+   "topic": "Euler's formula",
+   "capability_ids": [
+    "em.complex_analysis.eulers_formula"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "First 18 terms cover angles up to pi accurately"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "complex_analysis",
+   "topic": "Complex multiplication",
+   "capability_ids": [
+    "em.complex_analysis.polar_multiplication"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2D plane display only"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "complex_analysis",
+   "topic": "Roots of unity",
+   "capability_ids": [
+    "em.complex_analysis.roots_of_unity"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Unit-circle roots z^n = 1"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "complex_analysis",
+   "topic": "Complex functions",
+   "capability_ids": [
+    "em.complex_analysis.analytic_cauchy_riemann"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Four preset complex functions"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "complex_analysis",
+   "topic": "Analytic functions",
+   "capability_ids": [
+    "em.complex_analysis.analytic_cauchy_riemann"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Four preset complex functions"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "complex_analysis",
+   "topic": "Cauchy-Riemann equations",
+   "capability_ids": [
+    "em.complex_analysis.analytic_cauchy_riemann"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Four preset complex functions"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "complex_analysis",
+   "topic": "Conformal mappings",
+   "capability_ids": [
+    "em.complex_analysis.conformal_mappings"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "5x5 grid lines on preset domains"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "complex_analysis",
+   "topic": "Complex differentiation",
+   "capability_ids": [
+    "em.complex_analysis.analytic_cauchy_riemann"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Four preset complex functions"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "complex_analysis",
+   "topic": "Contour integration",
+   "capability_ids": [
+    "em.complex_analysis.contour_integration"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Three preset integrands with fixed pole positions"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "complex_analysis",
+   "topic": "Singularities",
+   "capability_ids": [
+    "em.complex_analysis.residues_and_theorem"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Three preset integrands covering simple poles, double poles and essential singularity"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "complex_analysis",
+   "topic": "Residues",
+   "capability_ids": [
+    "em.complex_analysis.residues_and_theorem"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Three preset integrands covering simple poles, double poles and essential singularity"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "complex_analysis",
+   "topic": "Residue theorem",
+   "capability_ids": [
+    "em.complex_analysis.residues_and_theorem"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Three preset integrands covering simple poles, double poles and essential singularity"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "numerical_methods",
+   "topic": "Bisection method",
+   "capability_ids": [
+    "em.numerical_methods.bisection"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Preset one-parameter equations"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "numerical_methods",
+   "topic": "Newton-Raphson method",
+   "capability_ids": [
+    "em.numerical_methods.newton_raphson"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Preset one-parameter equations"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "numerical_methods",
+   "topic": "Secant method",
+   "capability_ids": [
+    "em.numerical_methods.secant"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Preset one-parameter equations"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "numerical_methods",
+   "topic": "Fixed-point iteration",
+   "capability_ids": [
+    "em.numerical_methods.fixed_point_iteration"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Preset one-parameter maps"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "numerical_methods",
+   "topic": "Polynomial interpolation",
+   "capability_ids": [
+    "em.numerical_methods.lagrange_interpolation"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "3 to 6 nodes"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "numerical_methods",
+   "topic": "Lagrange interpolation",
+   "capability_ids": [
+    "em.numerical_methods.lagrange_interpolation"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "3 to 6 nodes"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "numerical_methods",
+   "topic": "Newton interpolation",
+   "capability_ids": [
+    "em.numerical_methods.newton_interpolation"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "3 to 6 nodes"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "numerical_methods",
+   "topic": "Numerical differentiation",
+   "capability_ids": [
+    "em.numerical_methods.numerical_differentiation"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Step sizes 10^-1 to 10^-10"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "numerical_methods",
+   "topic": "Trapezoidal integration",
+   "capability_ids": [
+    "em.numerical_methods.trapezoidal_rule"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "At most 12 panels drawn"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "numerical_methods",
+   "topic": "Simpson's rule",
+   "capability_ids": [
+    "em.numerical_methods.simpsons_rule"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "At most 12 subintervals drawn"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "numerical_methods",
+   "topic": "Taylor and Maclaurin series",
+   "capability_ids": [
+    "em.numerical_methods.taylor_series"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Window of ±1.5 (inside the radius for ln(1 + x))"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "numerical_methods",
+   "topic": "Forward Euler",
+   "capability_ids": [
+    "em.numerical_methods.forward_euler"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Scalar equation"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "numerical_methods",
+   "topic": "Improved Euler",
+   "capability_ids": [
+    "em.numerical_methods.runge_kutta"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Fixed step sizes only"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "numerical_methods",
+   "topic": "Runge-Kutta methods",
+   "capability_ids": [
+    "em.numerical_methods.runge_kutta"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Fixed step sizes only"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "numerical_methods",
+   "topic": "Numerical linear systems",
+   "capability_ids": [],
+   "status": "Not started",
+   "computation": "none",
+   "verification": "none",
+   "visual": "none",
+   "teaching_plan": "none",
+   "renderer": "none",
+   "tests": "none",
+   "media": "not rendered",
+   "limitations": "not implemented"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "numerical_methods",
+   "topic": "Numerical stability",
+   "capability_ids": [
+    "em.numerical_methods.numerical_stability"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Real axis of the stability region only"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "numerical_methods",
+   "topic": "Approximation and error analysis",
+   "capability_ids": [
+    "em.numerical_methods.numerical_differentiation"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Step sizes 10^-1 to 10^-10"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Discrete and continuous random variables",
+   "capability_ids": [
+    "em.probability_statistics.pmf_pdf_cdf"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "One discrete and one continuous family for direct comparison"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Probability mass and density functions",
+   "capability_ids": [
+    "em.probability_statistics.pmf_pdf_cdf"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "One discrete and one continuous family for direct comparison"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Cumulative distribution functions",
+   "capability_ids": [
+    "em.probability_statistics.pmf_pdf_cdf"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "One discrete and one continuous family for direct comparison"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Expectation",
+   "capability_ids": [
+    "em.probability_statistics.expectation_variance"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Weights are normalized if their sum differs from 1"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Variance",
+   "capability_ids": [
+    "em.probability_statistics.expectation_variance"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Weights are normalized if their sum differs from 1"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Covariance",
+   "capability_ids": [
+    "em.probability_statistics.covariance_correlation"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2x2 binary support for transparent exact arithmetic"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Correlation (statistics)",
+   "capability_ids": [
+    "em.probability_statistics.covariance_correlation"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2x2 binary support for transparent exact arithmetic"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Binomial distribution",
+   "capability_ids": [
+    "em.probability_statistics.binomial_and_poisson"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Displays bins k = 0..min(14, n)"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Poisson distribution",
+   "capability_ids": [
+    "em.probability_statistics.binomial_and_poisson"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Displays bins k = 0..min(14, n)"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Normal distribution",
+   "capability_ids": [
+    "em.probability_statistics.normal_and_exponential"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Univariate Normal and Exponential models"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Exponential distribution",
+   "capability_ids": [
+    "em.probability_statistics.normal_and_exponential"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Univariate Normal and Exponential models"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Conditional probability",
+   "capability_ids": [
+    "em.probability_statistics.bayes_theorem"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Binary hypothesis and binary test outcome"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Bayes' theorem",
+   "capability_ids": [
+    "em.probability_statistics.bayes_theorem"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Binary hypothesis and binary test outcome"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Law of large numbers",
+   "capability_ids": [
+    "em.probability_statistics.lln_and_clt"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "400 Monte Carlo repetitions per CLT histogram"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Central limit theorem",
+   "capability_ids": [
+    "em.probability_statistics.lln_and_clt"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "400 Monte Carlo repetitions per CLT histogram"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Confidence intervals",
+   "capability_ids": [
+    "em.probability_statistics.confidence_intervals_tests"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "One-sample two-sided t-test and interval"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Hypothesis testing",
+   "capability_ids": [
+    "em.probability_statistics.confidence_intervals_tests"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "One-sample two-sided t-test and interval"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Monte Carlo simulation",
+   "capability_ids": [
+    "em.probability_statistics.monte_carlo"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "60-repetition error study up to N = 3200"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Markov chains",
+   "capability_ids": [
+    "em.probability_statistics.markov_and_random_walks"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2-state chain and 20-step 1D walk for clear plots"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Random walks",
+   "capability_ids": [
+    "em.probability_statistics.markov_and_random_walks"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2-state chain and 20-step 1D walk for clear plots"
+  },
+  {
+   "domain": "engineering_math",
+   "category": "probability_statistics",
+   "topic": "Introduction to stochastic processes",
+   "capability_ids": [
+    "em.probability_statistics.markov_and_random_walks"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2-state chain and 20-step 1D walk for clear plots"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Supervised learning fundamentals",
+   "capability_ids": [
+    "ml.classical_ml.linear_regression"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Training-set fit only; generalization is taught in the overfitting lesson"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Linear regression",
+   "capability_ids": [
+    "ml.classical_ml.linear_regression"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Training-set fit only; generalization is taught in the overfitting lesson"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Multiple linear regression",
+   "capability_ids": [
+    "ml.classical_ml.multiple_regression"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Up to three features for a legible matrix"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Polynomial regression",
+   "capability_ids": [
+    "ml.classical_ml.polynomial_overfitting"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "One held-out set, not cross-validation"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Logistic regression",
+   "capability_ids": [
+    "ml.classical_ml.logistic_regression"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Fixed-step gradient descent may stop before full convergence; the loss is still exact"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Loss functions",
+   "capability_ids": [
+    "ml.classical_ml.loss_functions"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Minimizers of MSE and MAE are located on a 121-point grid"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Mean squared error",
+   "capability_ids": [
+    "ml.classical_ml.loss_functions"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Minimizers of MSE and MAE are located on a 121-point grid"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Mean absolute error",
+   "capability_ids": [
+    "ml.classical_ml.loss_functions"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Minimizers of MSE and MAE are located on a 121-point grid"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Cross-entropy",
+   "capability_ids": [
+    "ml.classical_ml.logistic_regression"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Fixed-step gradient descent may stop before full convergence; the loss is still exact"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Gradient descent",
+   "capability_ids": [
+    "ml.classical_ml.gradient_descent"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "A convex quadratic loss; neural-network losses are not convex"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Stochastic gradient descent",
+   "capability_ids": [
+    "ml.classical_ml.stochastic_minibatch_gd"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Constant learning rate; no momentum"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Mini-batch gradient descent",
+   "capability_ids": [
+    "ml.classical_ml.stochastic_minibatch_gd"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Constant learning rate; no momentum"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "K-nearest neighbors",
+   "capability_ids": [
+    "ml.classical_ml.k_nearest_neighbors"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2D toy datasets up to 36 points"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Decision trees",
+   "capability_ids": [
+    "ml.classical_ml.decision_trees"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Greedy depth-limited CART on 2D data"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Random forests",
+   "capability_ids": [
+    "ml.classical_ml.random_forest_ensemble"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Small ensemble up to 11 trees for legible bar plots"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Support vector machines",
+   "capability_ids": [
+    "ml.classical_ml.support_vector_machines"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Linear soft-margin SVM; non-linear boundaries use kernels"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Kernel methods",
+   "capability_ids": [
+    "ml.classical_ml.kernel_methods"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "First 8 points shown in the Gram matrix"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Naive Bayes",
+   "capability_ids": [
+    "ml.classical_ml.naive_bayes"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2D toy data; diagonal covariances only"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Ensemble learning",
+   "capability_ids": [
+    "ml.classical_ml.random_forest_ensemble"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Small ensemble up to 11 trees for legible bar plots"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Boosting",
+   "capability_ids": [
+    "ml.classical_ml.boosting_adaboost"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Discrete AdaBoost on 2D data; stops early if a stump is perfect or hits chance"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Overfitting and underfitting",
+   "capability_ids": [
+    "ml.classical_ml.polynomial_overfitting"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "One held-out set, not cross-validation"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Bias-variance tradeoff",
+   "capability_ids": [
+    "ml.classical_ml.bias_variance"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Seeded Monte Carlo estimates of expectations"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "L1 and L2 regularization",
+   "capability_ids": [
+    "ml.classical_ml.regularization_l1_l2"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Three features so every weight curve stays legible"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Cross-validation",
+   "capability_ids": [
+    "ml.classical_ml.cross_validation"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Evaluates a k-NN classifier on 2D two-moons data"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Precision, recall and F1",
+   "capability_ids": [
+    "ml.classical_ml.precision_recall_f1"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "In-sample threshold sweep on toy blobs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "Confusion matrices",
+   "capability_ids": [
+    "ml.classical_ml.precision_recall_f1"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "In-sample threshold sweep on toy blobs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "classical_ml",
+   "topic": "ROC curves and AUC",
+   "capability_ids": [
+    "ml.classical_ml.roc_auc"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Evaluated on training probabilities of a 2D toy logistic model"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "unsupervised",
+   "topic": "K-means clustering",
+   "capability_ids": [
+    "ml.unsupervised.kmeans_clustering"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "2D clusters of 5 points each for clear centroid paths"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "unsupervised",
+   "topic": "Hierarchical clustering",
+   "capability_ids": [
+    "ml.unsupervised.hierarchical_clustering"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "9 leaves for clean dendrogram readability"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "unsupervised",
+   "topic": "DBSCAN",
+   "capability_ids": [
+    "ml.unsupervised.dbscan_clustering"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Fixed 17-point synthetic geometry to illustrate core vs border vs noise"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "unsupervised",
+   "topic": "Gaussian mixture models",
+   "capability_ids": [
+    "ml.unsupervised.gmm_and_em"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2D geometry with tiny covariance ridge 1e-4"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "unsupervised",
+   "topic": "Expectation-maximization",
+   "capability_ids": [
+    "ml.unsupervised.gmm_and_em"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2D geometry with tiny covariance ridge 1e-4"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "unsupervised",
+   "topic": "Principal component analysis",
+   "capability_ids": [
+    "ml.unsupervised.pca_and_svd_reduction"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2D-to-1D projection so perpendicular residuals are directly visible"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "unsupervised",
+   "topic": "Singular value decomposition (ML)",
+   "capability_ids": [
+    "ml.unsupervised.pca_and_svd_reduction"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2D-to-1D projection so perpendicular residuals are directly visible"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "unsupervised",
+   "topic": "Dimensionality reduction",
+   "capability_ids": [
+    "ml.unsupervised.pca_and_svd_reduction"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2D-to-1D projection so perpendicular residuals are directly visible"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "unsupervised",
+   "topic": "Anomaly detection",
+   "capability_ids": [
+    "ml.unsupervised.anomaly_detection"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Small 21-point dataset for visual clarity"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "unsupervised",
+   "topic": "t-SNE fundamentals",
+   "capability_ids": [
+    "ml.unsupervised.tsne_visualization"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "UMAP fundamentals is omitted because UMAP is outside studio.mathcore"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "unsupervised",
+   "topic": "UMAP fundamentals",
+   "capability_ids": [],
+   "status": "Not started",
+   "computation": "none",
+   "verification": "none",
+   "visual": "none",
+   "teaching_plan": "none",
+   "renderer": "none",
+   "tests": "none",
+   "media": "not rendered",
+   "limitations": "not implemented"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Artificial neurons",
+   "capability_ids": [
+    "ml.deep_learning.artificial_neuron"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "At most three inputs for a legible diagram"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Perceptrons",
+   "capability_ids": [
+    "ml.deep_learning.perceptron"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Six 2D points; no margin maximization"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Activation functions",
+   "capability_ids": [
+    "ml.deep_learning.activation_functions"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Scalar inputs; z restricted to [-4, 4] for display"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Sigmoid",
+   "capability_ids": [
+    "ml.deep_learning.activation_functions"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Scalar inputs; z restricted to [-4, 4] for display"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Tanh",
+   "capability_ids": [
+    "ml.deep_learning.activation_functions"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Scalar inputs; z restricted to [-4, 4] for display"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "ReLU",
+   "capability_ids": [
+    "ml.deep_learning.activation_functions"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Scalar inputs; z restricted to [-4, 4] for display"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "GELU",
+   "capability_ids": [
+    "ml.deep_learning.activation_functions"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Scalar inputs; z restricted to [-4, 4] for display"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Softmax",
+   "capability_ids": [
+    "ml.deep_learning.softmax"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Three to six classes"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Feedforward neural networks",
+   "capability_ids": [
+    "ml.deep_learning.forward_propagation"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Two inputs, up to four hidden units, three outputs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Forward propagation",
+   "capability_ids": [
+    "ml.deep_learning.forward_propagation"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Two inputs, up to four hidden units, three outputs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Computational graphs",
+   "capability_ids": [
+    "ml.deep_learning.computational_graph_chain_rule"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Scalar graph with one weight and one bias"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Chain rule",
+   "capability_ids": [
+    "ml.deep_learning.computational_graph_chain_rule"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Scalar graph with one weight and one bias"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Backpropagation",
+   "capability_ids": [
+    "ml.deep_learning.backpropagation_weight_updates"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "fail",
+   "limitations": "2-3-1 network, four samples"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Weight updates",
+   "capability_ids": [
+    "ml.deep_learning.backpropagation_weight_updates"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "fail",
+   "limitations": "2-3-1 network, four samples"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Momentum",
+   "capability_ids": [
+    "ml.deep_learning.momentum_rmsprop_adam"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2D quadratic bowl only; real loss surfaces are not quadratic"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "RMSProp",
+   "capability_ids": [
+    "ml.deep_learning.momentum_rmsprop_adam"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2D quadratic bowl only; real loss surfaces are not quadratic"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Adam",
+   "capability_ids": [
+    "ml.deep_learning.momentum_rmsprop_adam"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "2D quadratic bowl only; real loss surfaces are not quadratic"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "AdamW",
+   "capability_ids": [
+    "ml.deep_learning.adamw_decoupled_decay"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Two parameters; illustrates the mechanism, not generalization benefits"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Weight initialization",
+   "capability_ids": [
+    "ml.deep_learning.initialization_gradient_flow"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Gradient size at initialization only; no training"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Vanishing gradients",
+   "capability_ids": [
+    "ml.deep_learning.initialization_gradient_flow"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Gradient size at initialization only; no training"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Exploding gradients",
+   "capability_ids": [
+    "ml.deep_learning.initialization_gradient_flow"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Gradient size at initialization only; no training"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Dropout",
+   "capability_ids": [
+    "ml.deep_learning.dropout"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Fixed 4 x 6 activation grid"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Batch normalization",
+   "capability_ids": [
+    "ml.deep_learning.batch_and_layer_normalization"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Fixed 4 x 3 activation grid; running averages not shown"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Layer normalization",
+   "capability_ids": [
+    "ml.deep_learning.batch_and_layer_normalization"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Fixed 4 x 3 activation grid; running averages not shown"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Residual connections",
+   "capability_ids": [
+    "ml.deep_learning.residual_connections"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Single block of width 3 with 4 hidden units"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "deep_learning",
+   "topic": "Learning rate scheduling",
+   "capability_ids": [
+    "ml.deep_learning.learning_rate_schedules"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Demonstration run is a 2D quadratic, not a neural network"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "computer_vision",
+   "topic": "Image representation as tensors",
+   "capability_ids": [
+    "ml.computer_vision.image_tensors_channels"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Up to 3 channels and 10x10 cells for crisp heatmap inspection"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "computer_vision",
+   "topic": "Pixel channels",
+   "capability_ids": [
+    "ml.computer_vision.image_tensors_channels"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Up to 3 channels and 10x10 cells for crisp heatmap inspection"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "computer_vision",
+   "topic": "Convolution (vision)",
+   "capability_ids": [
+    "ml.computer_vision.conv2d_kernels"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Cross-correlation convention standard in deep learning frameworks"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "computer_vision",
+   "topic": "Kernels and feature maps",
+   "capability_ids": [
+    "ml.computer_vision.conv2d_kernels"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Cross-correlation convention standard in deep learning frameworks"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "computer_vision",
+   "topic": "Padding",
+   "capability_ids": [
+    "ml.computer_vision.conv2d_kernels"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Cross-correlation convention standard in deep learning frameworks"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "computer_vision",
+   "topic": "Stride",
+   "capability_ids": [
+    "ml.computer_vision.conv2d_kernels"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Cross-correlation convention standard in deep learning frameworks"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "computer_vision",
+   "topic": "Pooling",
+   "capability_ids": [
+    "ml.computer_vision.pooling_and_receptive_fields"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Fixed 8x8 base feature map"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "computer_vision",
+   "topic": "Convolutional neural networks",
+   "capability_ids": [
+    "ml.computer_vision.tiny_cnn_classification"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "8x8 grayscale synthetic glyphs with 3 seeded output logits"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "computer_vision",
+   "topic": "Feature extraction",
+   "capability_ids": [
+    "ml.computer_vision.tiny_cnn_classification"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "8x8 grayscale synthetic glyphs with 3 seeded output logits"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "computer_vision",
+   "topic": "Receptive fields",
+   "capability_ids": [
+    "ml.computer_vision.pooling_and_receptive_fields"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Fixed 8x8 base feature map"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "computer_vision",
+   "topic": "Image classification",
+   "capability_ids": [
+    "ml.computer_vision.tiny_cnn_classification"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "8x8 grayscale synthetic glyphs with 3 seeded output logits"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "computer_vision",
+   "topic": "Object detection fundamentals",
+   "capability_ids": [
+    "ml.computer_vision.detection_iou_nms"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "4 fixed-geometry candidate boxes with tunable overlap shift"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "computer_vision",
+   "topic": "Intersection over union",
+   "capability_ids": [
+    "ml.computer_vision.detection_iou_nms"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "4 fixed-geometry candidate boxes with tunable overlap shift"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "computer_vision",
+   "topic": "Non-maximum suppression",
+   "capability_ids": [
+    "ml.computer_vision.detection_iou_nms"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "4 fixed-geometry candidate boxes with tunable overlap shift"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "computer_vision",
+   "topic": "Semantic segmentation",
+   "capability_ids": [
+    "ml.computer_vision.semantic_segmentation"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Fixed 6x6 mask for readable cell-by-cell inspection"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "computer_vision",
+   "topic": "Vision transformer fundamentals",
+   "capability_ids": [
+    "ml.computer_vision.vision_transformer_patches"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Even d_model enforced when required; works cleanly across d_model in 4..8"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "nlp",
+   "topic": "Text preprocessing",
+   "capability_ids": [
+    "ml.nlp.text_tokenization_bpe"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Small illustrative corpus so every merge count is inspectable"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "nlp",
+   "topic": "Tokenization",
+   "capability_ids": [
+    "ml.nlp.text_tokenization_bpe"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Small illustrative corpus so every merge count is inspectable"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "nlp",
+   "topic": "Byte-pair encoding",
+   "capability_ids": [
+    "ml.nlp.text_tokenization_bpe"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Small illustrative corpus so every merge count is inspectable"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "nlp",
+   "topic": "Vocabulary construction",
+   "capability_ids": [
+    "ml.nlp.text_tokenization_bpe"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Small illustrative corpus so every merge count is inspectable"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "nlp",
+   "topic": "Bag of words",
+   "capability_ids": [
+    "ml.nlp.bag_of_words_and_tfidf"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Unordered term representations; syntax/position ignored"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "nlp",
+   "topic": "TF-IDF",
+   "capability_ids": [
+    "ml.nlp.bag_of_words_and_tfidf"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Unordered term representations; syntax/position ignored"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "nlp",
+   "topic": "Word embeddings",
+   "capability_ids": [
+    "ml.nlp.word_embeddings_word2vec_contextual"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Contextual comparison uses a seeded untuned self-attention layer"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "nlp",
+   "topic": "Cosine similarity",
+   "capability_ids": [
+    "ml.nlp.word_embeddings_word2vec_contextual"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Contextual comparison uses a seeded untuned self-attention layer"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "nlp",
+   "topic": "Word2Vec principles",
+   "capability_ids": [
+    "ml.nlp.word_embeddings_word2vec_contextual"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Contextual comparison uses a seeded untuned self-attention layer"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "nlp",
+   "topic": "Contextual embeddings",
+   "capability_ids": [
+    "ml.nlp.word_embeddings_word2vec_contextual"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Contextual comparison uses a seeded untuned self-attention layer"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "nlp",
+   "topic": "Recurrent neural networks",
+   "capability_ids": [
+    "ml.nlp.rnn_lstm_gru_cells"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Forward-pass cell dynamics on short sequences (3..8 steps)"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "nlp",
+   "topic": "LSTM",
+   "capability_ids": [
+    "ml.nlp.rnn_lstm_gru_cells"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Forward-pass cell dynamics on short sequences (3..8 steps)"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "nlp",
+   "topic": "GRU",
+   "capability_ids": [
+    "ml.nlp.rnn_lstm_gru_cells"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Forward-pass cell dynamics on short sequences (3..8 steps)"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "nlp",
+   "topic": "Sequence-to-sequence models",
+   "capability_ids": [
+    "ml.nlp.seq2seq_encoder_decoder"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Shows exact tensor bridge rather than trained translation fluency"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "nlp",
+   "topic": "Language modeling",
+   "capability_ids": [
+    "ml.nlp.ngram_language_modeling"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Small bigram vocabulary so exact Fraction conditionals are transparent"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "nlp",
+   "topic": "Autoregressive prediction",
+   "capability_ids": [
+    "ml.nlp.ngram_language_modeling"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Small bigram vocabulary so exact Fraction conditionals are transparent"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Attention intuition",
+   "capability_ids": [
+    "ml.transformers.scaled_dot_product_attention"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Query, key and value vectors",
+   "capability_ids": [
+    "ml.transformers.scaled_dot_product_attention"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Dot-product attention",
+   "capability_ids": [
+    "ml.transformers.scaled_dot_product_attention"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Scaled dot-product attention",
+   "capability_ids": [
+    "ml.transformers.scaled_dot_product_attention"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Softmax attention",
+   "capability_ids": [
+    "ml.transformers.scaled_dot_product_attention"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Self-attention",
+   "capability_ids": [
+    "ml.transformers.self_and_cross_attention"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Cross-attention",
+   "capability_ids": [
+    "ml.transformers.self_and_cross_attention"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Attention matrices",
+   "capability_ids": [
+    "ml.transformers.scaled_dot_product_attention"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Multihead attention",
+   "capability_ids": [
+    "ml.transformers.multi_head_attention"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Positional encodings",
+   "capability_ids": [
+    "ml.transformers.sinusoidal_positional_encoding"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Widths up to 12 instead of hundreds or thousands"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Rotary positional embeddings",
+   "capability_ids": [
+    "ml.transformers.rotary_positional_embeddings"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Production models rotate d/2 pairs at different frequencies"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Causal masking",
+   "capability_ids": [
+    "ml.transformers.scaled_dot_product_attention"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Encoder architecture",
+   "capability_ids": [
+    "ml.transformers.transformer_block"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Decoder architecture",
+   "capability_ids": [
+    "ml.transformers.transformer_block"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Feedforward blocks",
+   "capability_ids": [
+    "ml.transformers.transformer_block"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Residual pathways",
+   "capability_ids": [
+    "ml.transformers.transformer_block"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Layer normalization (transformers)",
+   "capability_ids": [
+    "ml.transformers.transformer_block"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Transformer training",
+   "capability_ids": [
+    "ml.transformers.next_token_prediction"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Next-token prediction",
+   "capability_ids": [
+    "ml.transformers.next_token_prediction"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Temperature",
+   "capability_ids": [
+    "ml.transformers.sampling_decoding"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Top-k sampling",
+   "capability_ids": [
+    "ml.transformers.sampling_decoding"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Top-p sampling",
+   "capability_ids": [
+    "ml.transformers.sampling_decoding"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "KV caching",
+   "capability_ids": [
+    "ml.transformers.kv_cache_and_complexity"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Context windows",
+   "capability_ids": [
+    "ml.transformers.kv_cache_and_complexity"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Attention computational complexity",
+   "capability_ids": [
+    "ml.transformers.kv_cache_and_complexity"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "transformers",
+   "topic": "Mixture-of-experts fundamentals",
+   "capability_ids": [
+    "ml.transformers.mixture_of_experts"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Toy scale: a few tokens and a model width of 2 to 4, versus thousands of tokens, widths in the thousands and dozens of layers in production LLMs"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "generative_ai",
+   "topic": "Autoencoders",
+   "capability_ids": [
+    "ml.generative_ai.autoencoder_latent"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model: tiny, seeded and analytic; production generators use large learned networks."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "generative_ai",
+   "topic": "Latent spaces",
+   "capability_ids": [
+    "ml.generative_ai.autoencoder_latent"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model: tiny, seeded and analytic; production generators use large learned networks."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "generative_ai",
+   "topic": "Variational autoencoders",
+   "capability_ids": [
+    "ml.generative_ai.vae_elbo"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model: tiny, seeded and analytic; production generators use large learned networks."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "generative_ai",
+   "topic": "Generative adversarial networks",
+   "capability_ids": [
+    "ml.generative_ai.gan_optimal_discriminator"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model: tiny, seeded and analytic; production generators use large learned networks."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "generative_ai",
+   "topic": "Generator and discriminator objectives",
+   "capability_ids": [
+    "ml.generative_ai.gan_training"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model: tiny, seeded and analytic; production generators use large learned networks."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "generative_ai",
+   "topic": "Diffusion model fundamentals",
+   "capability_ids": [
+    "ml.generative_ai.reverse_denoising"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model: tiny, seeded and analytic; production generators use large learned networks."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "generative_ai",
+   "topic": "Forward noise process",
+   "capability_ids": [
+    "ml.generative_ai.forward_noise_schedules"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model: tiny, seeded and analytic; production generators use large learned networks."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "generative_ai",
+   "topic": "Reverse denoising process",
+   "capability_ids": [
+    "ml.generative_ai.reverse_denoising"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model: tiny, seeded and analytic; production generators use large learned networks."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "generative_ai",
+   "topic": "Noise schedules",
+   "capability_ids": [
+    "ml.generative_ai.forward_noise_schedules"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model: tiny, seeded and analytic; production generators use large learned networks."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "generative_ai",
+   "topic": "Latent diffusion",
+   "capability_ids": [
+    "ml.generative_ai.latent_diffusion"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model: tiny, seeded and analytic; production generators use large learned networks."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "generative_ai",
+   "topic": "Conditional generation",
+   "capability_ids": [
+    "ml.generative_ai.classifier_free_guidance"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model: tiny, seeded and analytic; production generators use large learned networks."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "generative_ai",
+   "topic": "Classifier-free guidance",
+   "capability_ids": [
+    "ml.generative_ai.classifier_free_guidance"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model: tiny, seeded and analytic; production generators use large learned networks."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "generative_ai",
+   "topic": "Autoregressive generation",
+   "capability_ids": [
+    "ml.generative_ai.autoregressive_generation"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model: tiny, seeded and analytic; production generators use large learned networks."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Retrieval-augmented generation",
+   "capability_ids": [
+    "ml.applied_ai.rag_context_construction"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Simplified educational model on a tiny fixed corpus; production systems use learned models at scale."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Document chunking",
+   "capability_ids": [
+    "ml.applied_ai.document_chunking"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model on a tiny fixed corpus; production systems use learned models at scale."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Dense embeddings",
+   "capability_ids": [
+    "ml.applied_ai.embedding_similarity"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model on a tiny fixed corpus; production systems use learned models at scale."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Vector similarity",
+   "capability_ids": [
+    "ml.applied_ai.embedding_similarity"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model on a tiny fixed corpus; production systems use learned models at scale."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Vector databases",
+   "capability_ids": [
+    "ml.applied_ai.vector_index_ann"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model on a tiny fixed corpus; production systems use learned models at scale."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Approximate nearest-neighbor search",
+   "capability_ids": [
+    "ml.applied_ai.vector_index_ann"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model on a tiny fixed corpus; production systems use learned models at scale."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "BM25",
+   "capability_ids": [
+    "ml.applied_ai.bm25_ranking"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model on a tiny fixed corpus; production systems use learned models at scale."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Hybrid retrieval",
+   "capability_ids": [
+    "ml.applied_ai.hybrid_retrieval"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model on a tiny fixed corpus; production systems use learned models at scale."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Reranking",
+   "capability_ids": [
+    "ml.applied_ai.reranking"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model on a tiny fixed corpus; production systems use learned models at scale."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Retrieval evaluation",
+   "capability_ids": [
+    "ml.applied_ai.retrieval_evaluation"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model on a tiny fixed corpus; production systems use learned models at scale."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Context construction",
+   "capability_ids": [
+    "ml.applied_ai.rag_context_construction"
+   ],
+   "status": "Media verified",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "pass",
+   "limitations": "Simplified educational model on a tiny fixed corpus; production systems use learned models at scale."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Grounded answer generation",
+   "capability_ids": [
+    "ml.applied_ai.grounding_check"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model on a tiny fixed corpus; production systems use learned models at scale."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Hallucination detection principles",
+   "capability_ids": [
+    "ml.applied_ai.grounding_check"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model on a tiny fixed corpus; production systems use learned models at scale."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "AI agents",
+   "capability_ids": [
+    "ml.applied_ai.tool_calling_agent"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Conceptual system lesson: the planner is deterministic rules, not a language model"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Tool calling",
+   "capability_ids": [
+    "ml.applied_ai.tool_calling_agent"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Conceptual system lesson: the planner is deterministic rules, not a language model"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Agent orchestration",
+   "capability_ids": [
+    "ml.applied_ai.tool_calling_agent"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Conceptual system lesson: the planner is deterministic rules, not a language model"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Fine-tuning",
+   "capability_ids": [
+    "ml.applied_ai.lora_finetuning"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model on a tiny fixed corpus; production systems use learned models at scale."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "LoRA",
+   "capability_ids": [
+    "ml.applied_ai.lora_finetuning"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model on a tiny fixed corpus; production systems use learned models at scale."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "QLoRA",
+   "capability_ids": [
+    "ml.applied_ai.qlora_memory"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model on a tiny fixed corpus; production systems use learned models at scale."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Quantization",
+   "capability_ids": [
+    "ml.applied_ai.quantization"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model on a tiny fixed corpus; production systems use learned models at scale."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Knowledge distillation",
+   "capability_ids": [
+    "ml.applied_ai.knowledge_distillation"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Simplified educational model on a tiny fixed corpus; production systems use learned models at scale."
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Model inference",
+   "capability_ids": [
+    "ml.applied_ai.inference_batching_caching"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Conceptual system lesson: an illustrative arithmetic cost model, not a measured benchmark"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Batch processing",
+   "capability_ids": [
+    "ml.applied_ai.inference_batching_caching"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Conceptual system lesson: an illustrative arithmetic cost model, not a measured benchmark"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Inference caching",
+   "capability_ids": [
+    "ml.applied_ai.inference_batching_caching"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Conceptual system lesson: an illustrative arithmetic cost model, not a measured benchmark"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Model evaluation",
+   "capability_ids": [
+    "ml.applied_ai.sliced_evaluation_gate"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Covers one measurable slice of responsible AI (subgroup error rates); privacy, security, consent and societal impact are not computed here"
+  },
+  {
+   "domain": "ai_ml",
+   "category": "applied_ai",
+   "topic": "Responsible AI and deployment fundamentals",
+   "capability_ids": [
+    "ml.applied_ai.sliced_evaluation_gate"
+   ],
+   "status": "Renderer integrated",
+   "computation": "implemented",
+   "verification": "oracle passed",
+   "visual": "compiled",
+   "teaching_plan": "verified",
+   "renderer": "compiled",
+   "tests": "registry harness",
+   "media": "not rendered",
+   "limitations": "Covers one measurable slice of responsible AI (subgroup error rates); privacy, security, consent and societal impact are not computed here"
+  }
+ ],
+ "topic_name_errors": []
+}

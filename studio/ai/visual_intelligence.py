@@ -276,7 +276,7 @@ def apply_visual_intelligence_and_fit(plan: VideoPlanV3, *, aspect_label: str = 
             active_map[o.id] = o
         major_panels = [
             o for o in active_map.values()
-            if o.kind in ("axes", "table", "matrix", "bar_chart", "graph_network", "fraction_bar", "fraction_circle", "array_grid", "counting_group", "equation_balance", "concept_card")
+            if o.kind in ("axes", "table", "matrix", "bar_chart", "graph_network", "heatmap", "fraction_bar", "fraction_circle", "array_grid", "counting_group", "equation_balance", "concept_card")
             or (o.kind == "mechanical_body" and not o.axes_id)
         ]
         if len(major_panels) >= 2:
