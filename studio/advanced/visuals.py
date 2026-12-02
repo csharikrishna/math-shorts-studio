@@ -63,6 +63,7 @@ class Marker:
     role: str = "secondary"
     label: str = ""
     on_curve: str | None = None          # safe-grammar f(x) the point must satisfy (verified claim)
+    style: str = "dot"                   # "dot" | "ring" | "cross" | "diamond"
 
 
 @dataclass(frozen=True)
@@ -92,6 +93,7 @@ class Mover:
     frames: tuple[tuple[float, tuple[float, float]], ...]  # (parameter value, (x, y))
     role: str = "highlight"
     label: str = ""
+    style: str = "dot"                   # "dot" | "ring" | "cross" | "diamond"
 
 
 @dataclass(frozen=True)
@@ -287,12 +289,16 @@ def view_elements(view: View, prefix: str) -> tuple[list[SceneObject], dict[str,
                                     color_role=s.role, line_style="dashed" if s.dashed else "solid", label=s.label))
         for m in view.markers:
             _finite(*m.xy)
+            if m.style not in ("dot", "ring", "cross", "diamond"):
+                raise VisualSpecError(f"marker {m.id} has unknown style {m.style!r}")
             objs.append(SceneObject(id=pid(_check_id(m.id)), kind="point", persist=False, axes_id=ax,
                                     coords=list(map(float, m.xy)), color_role=m.role, label=m.label,
-                                    point_label=bool(m.label)))
+                                    point_label=bool(m.label), marker_style=m.style))
         for mv in view.movers:
             if len(mv.frames) < 2:
                 raise VisualSpecError(f"mover {mv.id} needs at least two computed frames")
+            if mv.style not in ("dot", "ring", "cross", "diamond"):
+                raise VisualSpecError(f"mover {mv.id} has unknown style {mv.style!r}")
             us = _frames_u(len(mv.frames))
             kfs = []
             for u, (par, xy) in zip(us, mv.frames):
@@ -300,7 +306,7 @@ def view_elements(view: View, prefix: str) -> tuple[list[SceneObject], dict[str,
                 kfs.append(SweepKeyframe(param=float(par), u=u, point=list(map(float, xy))))
             objs.append(SceneObject(id=pid(_check_id(mv.id)), kind="point", persist=False, axes_id=ax,
                                     coords=list(map(float, mv.frames[0][1])), color_role=mv.role, label=mv.label,
-                                    sweep_keyframes=kfs, param_name="u"))
+                                    sweep_keyframes=kfs, param_name="u", marker_style=mv.style))
             frames[mv.id] = len(kfs)
         for vec in view.vectors:
             if len(vec.frames) < 2:

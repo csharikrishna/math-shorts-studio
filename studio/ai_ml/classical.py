@@ -418,7 +418,7 @@ def _gd_teach(p, e):
     xr, yr = _box(path + contour_pts + [tuple(e["theta_star"])], frac=0.06)
     contours = tuple(Curve(f"level{i}", points=tuple(tuple(q) for q in c), role="tertiary")
                      for i, c in enumerate(e["contours"]))
-    mover = Mover("theta", tuple((float(s), q) for s, q in zip(e["path_steps"], path)), role="highlight", label="θ")
+    mover = Mover("theta", tuple((float(s), q) for s, q in zip(e["path_steps"], path)), role="highlight", label="θ", style="ring")
     n = len(path) - 1
     view = PlotView(
         title="Gradient descent on the MSE bowl", x_range=xr, y_range=yr, x_label="intercept b", y_label="slope w",

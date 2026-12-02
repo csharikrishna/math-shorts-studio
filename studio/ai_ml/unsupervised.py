@@ -20,7 +20,7 @@ from studio.advanced.capability import (
     Capability, Practice, Step, Teaching, all_close, close, fmt, holds, p_choice, p_float, p_int,
 )
 from studio.advanced.visuals import (
-    BarsView, Beat, Curve, Marker, Mover, PlotView, Segment, TableView, padded_range,
+    BarsView, Beat, Curve, Marker, Mover, PlotView, Segment, padded_range,
 )
 from studio.mathcore import linalg as la
 from studio.mathcore.ml import cluster as cl
@@ -71,7 +71,7 @@ def _km_teach(p, e):
     marks = tuple(Marker(f"p{i}", pt, role=roles[int(e["labels"][i]) % len(roles)])
                   for i, pt in enumerate(pts))
     movers = tuple(Mover(f"c{j}", tuple((float(t), tuple(c)) for t, c in enumerate(e["traj"][j])),
-                         role=roles[j % len(roles)], label=f"C{j + 1}")
+                         role=roles[j % len(roles)], label="centroid", style="cross")
                    for j in range(p["k"]))
     tr_curves = tuple(Curve(f"tr{j}", points=tuple(tuple(c) for c in e["traj"][j]),
                             role=roles[j % len(roles)], label=f"cluster {j + 1}")
@@ -351,15 +351,18 @@ def _gmm_teach(p, e):
     ell = tuple(Curve(f"el{j}", points=tuple(tuple(pt) for pt in e["ellipses"][j]),
                       role="highlight" if j == 0 else "secondary", label=f"w={fmt(e['weights'][j], 2)}")
                 for j in range(p["k"]))
+    mu_marks = tuple(Marker(f"mu{j}", tuple(float(v) for v in e["means"][j]),
+                            role="highlight" if j == 0 else "secondary", style="cross")
+                     for j in range(p["k"]))
     view = PlotView(
         title=f"Gaussian mixture model via EM (k = {p['k']})",
         x_range=padded_range([pt[0] for pt in pts], 0.35),
         y_range=padded_range([pt[1] for pt in pts], 0.35), equal_aspect=True,
-        x_label="x1", y_label="x2", curves=ell, markers=marks,
+        x_label="x1", y_label="x2", curves=ell, markers=marks + mu_marks,
         beats=(Beat(f"E-step assigns soft probabilities (e.g. point 0 gets responsibility {fmt(e['resp0'][0], 3)}) under current Gaussians.",
                     show=tuple(m.id for m in marks), step=f"LL start = {fmt(e['ll_start'], 3)}"),
                Beat(f"M-step updates means, full covariance ellipses and mixing weights over {e['iterations']} EM rounds, climbing to LL = {fmt(e['ll_end'], 3)}.",
-                    show=tuple(c.id for c in ell), step=f"LL end = {fmt(e['ll_end'], 3)}")),
+                    show=tuple(c.id for c in ell) + tuple(m.id for m in mu_marks), step=f"LL end = {fmt(e['ll_end'], 3)}")),
         panel_title="EM ellipsoids", evidence=("ll_start", "ll_end", "weights", "resp0"))
     iters = list(range(len(e["lls"])))
     ll_view = PlotView(
