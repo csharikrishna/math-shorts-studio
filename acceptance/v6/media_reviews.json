@@ -1,5 +1,5 @@
 {
-  "scope_note": "11 of 176 capabilities were rendered to MP4 via HyperFrames, audited for QA, and visually inspected via ffmpeg decoded frames. The remaining 165 capabilities are verified up to math oracle, scene-claim verification, and plan compilation only.",
+  "scope_note": "11 of 176 capabilities were rendered to MP4 via HyperFrames, audited for QA, and visually inspected across multi-frame ffmpeg extracts. The remaining 165 capabilities are verified up to math oracle, scene-claim checks, and HyperFrames compilation only.",
   "reviews": [
     {
       "capability_id": "em.linear_algebra.transformations_determinant",
@@ -8,7 +8,7 @@
       "duration_s": 73.16,
       "qa_score": 100.0,
       "verdict": "pass",
-      "notes": "Publication approved (5/5 scenes, 4/5 animated, 7/7 semantic endpoints verified, 0 overlaps/clips). Re-rendered with nice round integer axis ticks (-4, -2, 0, 2, 4) and full untruncated takeaway text; decoded frame transform_20s.png verified."
+      "notes": "Publication approved (5/5 scenes, 4/5 animated, 7/7 semantic endpoints verified, 0 overlaps/clips). Clean integer ticks (-4, -2, 0, 2, 4), sharp basis vectors & shear square, and full untruncated takeaway verified in decoded frame transform_20s.png."
     },
     {
       "capability_id": "em.multivariable_calculus.gradient_directional",
@@ -17,7 +17,7 @@
       "duration_s": 120.68,
       "qa_score": 100.0,
       "verdict": "pass",
-      "notes": "Publication approved (6/6 scenes, 5/6 animated, 5/5 semantic endpoints verified, 0 overlaps/clips). Re-rendered with nice round ticks (0, 1, 2 on x; 0, 0.2, 0.4, 0.6 on y) replacing odd fractions; decoded frame gradient_40s.png verified."
+      "notes": "Publication approved (6/6 scenes, 5/6 animated, 5/5 semantic endpoints verified, 0 overlaps/clips). Clean round ticks (0, 1, 2 and 0, 0.2, 0.4, 0.6) and clear gradient sweep verified in gradient_40s.png."
     },
     {
       "capability_id": "em.differential_equations.linear_phase_portraits",
@@ -26,7 +26,7 @@
       "duration_s": 79.48,
       "qa_score": 94.0,
       "verdict": "pass",
-      "notes": "Publication approved (5/5 scenes, 4/5 animated, 3/3 semantic endpoints verified, 0 overlaps/clips; advisory 1 dynamic_gap note on static practice_0 card). Re-rendered with clean integer ticks (-2..2) over spiral phase portrait; decoded frame phase_35s.png verified."
+      "notes": "Publication approved (5/5 scenes, 4/5 animated, 3/3 semantic endpoints verified, 0 overlaps/clips; advisory 1 dynamic wording note on static practice_0 card). Clean integer ticks (-2..2) and spiral phase trajectories verified in phase_35s.png."
     },
     {
       "capability_id": "em.transforms_signals.fourier_series",
@@ -35,7 +35,7 @@
       "duration_s": 104.83,
       "qa_score": 100.0,
       "verdict": "pass",
-      "notes": "Publication approved (6/6 scenes, 2/6 animated, 1/1 semantic endpoint verified, 0 overlaps/clips). Re-rendered with crisp -1, -0.5, 0, 0.5, 1 ticks and untruncated takeaway; decoded frame fourier_45s.png verified."
+      "notes": "Publication approved (6/6 scenes, 2/6 animated, 1/1 semantic endpoint verified, 0 overlaps/clips). Re-rendered after A1 recap visibility fix: decoded frames fourier_10s/35s/52s/72s/88s confirm derivation (52s) and summary (88s) show only square wave + final S15 with matching legend."
     },
     {
       "capability_id": "em.probability_statistics.bayes_theorem",
@@ -44,7 +44,7 @@
       "duration_s": 40.23,
       "qa_score": 100.0,
       "verdict": "pass",
-      "notes": "Publication approved on 9:16 portrait (2/2 scenes, 2/2 animated, 1/1 semantic endpoint verified, 0 overlaps/clips). Re-rendered with compact bottom stacked_comparison card alignment and full untruncated takeaway; decoded frames bayes_18s.png and bayes_32s.png verified."
+      "notes": "Publication approved on 9:16 portrait (2/2 scenes, 2/2 animated, 1/1 semantic endpoint verified, 0 overlaps/clips). Re-rendered after A3 portrait centering fix: decoded frames bayes_08s/18s/26s/34s show bars + bottom card centered cleanly inside safe stage with full takeaway text."
     },
     {
       "capability_id": "ml.classical_ml.logistic_regression",
@@ -53,7 +53,7 @@
       "duration_s": 123.45,
       "qa_score": 100.0,
       "verdict": "pass",
-      "notes": "Publication approved (6/6 scenes, 3/6 animated, 3/3 semantic endpoints verified, 0 overlaps/clips). Re-rendered with clean integer ticks (-4, -2, 0, 2 and -1, 0, 1, 2) and untruncated takeaway; decoded frame logreg_35s.png verified."
+      "notes": "Publication approved (6/6 scenes, 3/6 animated, 3/3 semantic endpoints verified, 0 overlaps/clips). Integer ticks (-4..2, -1..2) and linear decision half-space verified in logreg_35s.png."
     },
     {
       "capability_id": "ml.unsupervised.kmeans_clustering",
@@ -62,7 +62,7 @@
       "duration_s": 37.56,
       "qa_score": 100.0,
       "verdict": "pass",
-      "notes": "Publication approved on 9:16 portrait (2/2 scenes, 2/2 animated, 1/1 semantic endpoint verified, 0 overlaps/clips). Fixed cluster-matched centroid path and dot colors, legend labels (cluster 1..3), simultaneous k-centroid motion, round ticks (-2, 0, 2 and -1..3), compact top-aligned bottom card eliminating empty portrait gap, and full untruncated takeaway sentence; decoded frames kmeans_v2_23s.png and kmeans_v2_33s.png verified."
+      "notes": "Publication approved on 9:16 portrait (2/2 scenes, 2/2 animated, 1/1 semantic endpoint verified, 0 overlaps/clips). Re-rendered after A2/A3 + recap fixes: frames kmeans_08s/16s/23s/33s confirm ringed cross centroid markers distinct from data dots, centroid legend entry, all 3 centroids animating in both main and summary scenes, and vertically centered portrait framing."
     },
     {
       "capability_id": "ml.deep_learning.backpropagation_weight_updates",
@@ -71,7 +71,7 @@
       "duration_s": 139.38,
       "qa_score": 100.0,
       "verdict": "pass",
-      "notes": "Promoted from 84.0 fail to 100.0 publication approved (7/7 scenes, 4/7 animated, 5/5 semantic endpoints verified, 0 dynamic gaps, 0 overlaps/clips). Added traveling forward/backward signal-orb and halo edge animations to NetworkView, fixed duplicate narrow-range y-axis ticks (now 0.6, 0.65, 0.7), split dense chain-rule step text, and removed takeaway ellipsis; decoded frames backprop_25s.png, backprop_45s.png, and backprop_65s.png verified."
+      "notes": "Promoted from 84.0 fail to 100.0 publication approved (7/7 scenes, 4/7 animated, 5/5 semantic endpoints verified, 0 dynamic gaps, 0 overlaps/clips). Animated forward/backward pulse orbs on NetworkView, distinct 0.6/0.65/0.7 y-ticks, clean step wrapping, and full takeaway verified in backprop_25s/45s/65s.png."
     },
     {
       "capability_id": "ml.computer_vision.conv2d_kernels",
@@ -80,7 +80,7 @@
       "duration_s": 38.48,
       "qa_score": 100.0,
       "verdict": "pass",
-      "notes": "Publication approved on 9:16 portrait (2/2 scenes, 2/2 animated, 1/1 semantic endpoint verified, 0 overlaps/clips). Re-rendered with anchored heatmap title, enlarged grid, compact portrait bottom card, and full untruncated takeaway; decoded frames conv2d_15s.png and conv2d_30s.png verified."
+      "notes": "Publication approved on 9:16 portrait (2/2 scenes, 2/2 animated, 1/1 semantic endpoint verified, 0 overlaps/clips). Re-rendered after A3 portrait centering fix: frames conv2d_06s/15s/25s/33s show centered 8x8 Sobel-x grid + anchored title + balanced takeaway card."
     },
     {
       "capability_id": "ml.transformers.scaled_dot_product_attention",
@@ -89,7 +89,7 @@
       "duration_s": 141.88,
       "qa_score": 100.0,
       "verdict": "pass",
-      "notes": "Publication approved (6/6 scenes, 3/6 animated, 5/5 semantic endpoints verified, 0 overlaps/clips). Fixed heatmap cell cap (104 -> 175) so the 4x4 matrix fills its left panel and anchored the title directly above column headers; decoded frame attention_30s.png verified."
+      "notes": "Publication approved (6/6 scenes, 3/6 animated, 5/5 semantic endpoints verified, 0 overlaps/clips). Enlarged 4x4 heatmap filling left panel + title directly above k1..k4 verified in attention_30s.png."
     },
     {
       "capability_id": "ml.applied_ai.rag_context_construction",
@@ -98,7 +98,7 @@
       "duration_s": 91.03,
       "qa_score": 100.0,
       "verdict": "pass",
-      "notes": "Publication approved (6/6 scenes, 3/6 animated, 3/3 semantic endpoints verified, 0 overlaps/clips). Re-rendered with untruncated takeaway; decoded frames rag_30s.png and rag_60s.png verified (minor cosmetic note: multi-word node labels like 'context builder' extend slightly past circle borders in rag_60s.png without overlapping nodes or failing readability)."
+      "notes": "Publication approved (6/6 scenes, 3/6 animated, 3/3 semantic endpoints verified, 0 overlaps/clips). Token-budget bars and conceptual pipeline verified in rag_30s.png and rag_60s.png (minor cosmetic note: multi-word node labels like 'context builder' extend slightly past circle borders)."
     }
   ]
 }
