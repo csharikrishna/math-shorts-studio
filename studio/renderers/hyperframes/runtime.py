@@ -171,8 +171,12 @@ def build_runtime_js(payload_json: str) -> str:
         extra = `:${{Math.max(2, Math.floor(el.polyline.length * p))}}:${{swi}}`;
       }} else if (el.kind === "point" && el.sweep_frames_px && el.sweep_frames_px.length) {{
         extra = `:sw${{sweepIdxFor(el, t)}}`;
-      }} else if ((el.kind === "vector" || el.kind === "line" || el.kind === "annotation" || el.kind === "mechanical_body" || el.kind === "bar_chart" || el.kind === "fraction_bar" || el.kind === "fraction_circle" || el.kind === "counting_group" || el.kind === "number_line" || el.kind === "array_grid" || el.kind === "equation_balance" || el.kind === "rectangle_set" || el.kind === "heatmap") && el.sweep_frames_px && el.sweep_frames_px.length) {{
+      }} else if ((el.kind === "vector" || el.kind === "line" || el.kind === "annotation" || el.kind === "mechanical_body" || el.kind === "bar_chart" || el.kind === "fraction_bar" || el.kind === "fraction_circle" || el.kind === "counting_group" || el.kind === "number_line" || el.kind === "array_grid" || el.kind === "equation_balance" || el.kind === "rectangle_set" || el.kind === "heatmap" || el.kind === "graph_network") && el.sweep_frames_px && el.sweep_frames_px.length) {{
         extra = `:sw${{sweepIdxFor(el, t)}}`;
+        if (el.kind === "graph_network" && el.sweep_segments && el.sweep_segments.length) {{
+          const segN = el.sweep_segments.find(s => t >= s.t0 && t <= s.t1);
+          if (segN) extra += `:nph${{Math.round(clamp01((t - segN.t0) / Math.max(0.15, segN.t1 - segN.t0)) * 30)}}`;
+        }}
       }} else if (el.kind === "point" && el.orbit && el.orbit.length > 1) {{
         const oIdx = Math.min(el.orbit.length - 1, Math.floor((el.orbit.length - 1) * easeInOutCubic((t - el.show_at) / Math.max(0.5, el.hide_at - el.show_at))));
         const sQ = Math.round(springEval(t - el.show_at, enterDur, 0.72, 180) * 500);
@@ -319,30 +323,61 @@ def build_runtime_js(payload_json: str) -> str:
         const oyClamped = Math.max(by, Math.min(by + bh, el.axes.oy));
         const xr = el.axes.xr || [0, 1], yr = el.axes.yr || [0, 1];
         const xSpan = (xr[1] - xr[0]) || 1, ySpan = (yr[1] - yr[0]) || 1;
-        const fmtTick = (v) => {{
-          if (Math.abs(v) < 1e-6) return "0";
-          const av = Math.abs(v);
-          return av >= 10 || Math.abs(v - Math.round(v)) < 1e-3 ? String(Math.round(v * 10) / 10) : v.toFixed(1);
+        const niceTicks = (lo, hi) => {{
+          const span = hi - lo;
+          if (!(span > 0) || !Number.isFinite(span)) return {{ ticks: [lo], step: 1 }};
+          const cands = [];
+          const basePow = Math.pow(10, Math.floor(Math.log10(span / 4)));
+          for (const mul of [0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10]) {{
+            const step = mul * basePow;
+            const eps = step * 1e-6;
+            const start = Math.ceil((lo - eps) / step) * step;
+            const arr = [];
+            for (let k = 0; k < 24; k++) {{
+              const v = start + k * step;
+              if (v > hi + eps) break;
+              arr.push(Math.abs(v) < 1e-9 * Math.max(1, span) ? 0 : v);
+            }}
+            if (arr.length >= 2 && arr.length <= 12) cands.push({{ step, mul, ticks: arr }});
+          }}
+          const score = (c) => {{
+            const pen = (c.mul === 0.25 || c.mul === 2.5) ? 0.35 : 0;
+            const band = (c.ticks.length >= 3 && c.ticks.length <= 5) ? 0 : 10;
+            return band + Math.abs(c.ticks.length - 4) + pen;
+          }};
+          cands.sort((a, b) => score(a) - score(b));
+          return cands[0] || {{ ticks: [lo, hi], step: span }};
         }};
-        const nTicks = 4;
-        for (let ti = 0; ti <= nTicks; ti++) {{
-          const tx = bx + (bw * ti) / nTicks;
-          const xVal = xr[0] + (xSpan * ti) / nTicks;
-          if (ti > 0 && ti < nTicks) {{
+        const fmtTick = (v, step) => {{
+          if (Math.abs(v) < 1e-9) return "0";
+          const ls = Math.floor(Math.log10(Math.abs(step)) + 1e-9);
+          let dec = Math.max(0, -ls);
+          const scaled = Math.abs(step) * Math.pow(10, dec);
+          if (Math.abs(scaled - Math.round(scaled)) > 0.05) dec = Math.min(6, dec + 1);
+          dec = Math.min(6, dec);
+          const s = v.toFixed(dec);
+          return dec > 0 ? s.replace(/(\\.\\d*?[1-9])0+$/, "$1").replace(/\\.0+$/, "") : s;
+        }};
+        const xNice = niceTicks(xr[0], xr[1]);
+        const yNice = niceTicks(yr[0], yr[1]);
+        for (const xVal of xNice.ticks) {{
+          const tx = bx + ((xVal - xr[0]) / xSpan) * bw;
+          if (tx > bx + 2 && tx < bx + bw - 2) {{
             g.appendChild(svgEl("line", {{ x1: tx, y1: by, x2: tx, y2: by + bh, stroke: DATA.look.grid_line, "stroke-width": 1, "stroke-opacity": 0.45, "stroke-dasharray": "3 4" }}));
           }}
           g.appendChild(svgEl("line", {{ x1: tx, y1: oyClamped - 4, x2: tx, y2: oyClamped + 4, stroke: DATA.look.ink_muted, "stroke-width": 1.5 }}));
           const xt = svgEl("text", {{ x: tx, y: by + bh + 20, fill: DATA.look.ink_muted, "font-size": 17, "text-anchor": "middle", "font-variant-numeric": "tabular-nums" }});
-          xt.textContent = fmtTick(xVal);
+          xt.textContent = fmtTick(xVal, xNice.step);
           g.appendChild(xt);
-          const ty = by + bh - (bh * ti) / nTicks;
-          const yVal = yr[0] + (ySpan * ti) / nTicks;
-          if (ti > 0 && ti < nTicks) {{
+        }}
+        for (const yVal of yNice.ticks) {{
+          const ty = by + bh - ((yVal - yr[0]) / ySpan) * bh;
+          if (ty > by + 2 && ty < by + bh - 2) {{
             g.appendChild(svgEl("line", {{ x1: bx, y1: ty, x2: bx + bw, y2: ty, stroke: DATA.look.grid_line, "stroke-width": 1, "stroke-opacity": 0.45, "stroke-dasharray": "3 4" }}));
           }}
           g.appendChild(svgEl("line", {{ x1: oxClamped - 4, y1: ty, x2: oxClamped + 4, y2: ty, stroke: DATA.look.ink_muted, "stroke-width": 1.5 }}));
           const yt = svgEl("text", {{ x: bx - 8, y: ty + 5, fill: DATA.look.ink_muted, "font-size": 17, "text-anchor": "end", "font-variant-numeric": "tabular-nums" }});
-          yt.textContent = fmtTick(yVal);
+          yt.textContent = fmtTick(yVal, yNice.step);
           g.appendChild(yt);
         }}
         g.appendChild(svgEl("line", {{ x1: bx, y1: oyClamped, x2: bx + bw, y2: oyClamped, stroke: DATA.look.ink_muted, "stroke-width": 2.2, "marker-end":"url(#hf-axis-arrow)" }}));
@@ -361,7 +396,20 @@ def build_runtime_js(payload_json: str) -> str:
           el.legend_items.forEach((li, lIdx) => {{
             const lx = bx + bw - 8;
             const ly = Math.max(22, by + 20 + lIdx * 26);
-            g.appendChild(svgEl("circle", {{ cx: lx - 8, cy: ly - 5, r: 5.5, fill: li.color }}));
+            const shp = li.shape || "dot";
+            if (shp === "cross") {{
+              const d = 5.2, cxL = lx - 8, cyL = ly - 5;
+              g.appendChild(svgEl("line", {{ x1: cxL - d, y1: cyL - d, x2: cxL + d, y2: cyL + d, stroke: li.color, "stroke-width": 2.6, "stroke-linecap": "round" }}));
+              g.appendChild(svgEl("line", {{ x1: cxL - d, y1: cyL + d, x2: cxL + d, y2: cyL - d, stroke: li.color, "stroke-width": 2.6, "stroke-linecap": "round" }}));
+            }} else if (shp === "ring") {{
+              g.appendChild(svgEl("circle", {{ cx: lx - 8, cy: ly - 5, r: 6.0, fill: DATA.look.ground, stroke: li.color, "stroke-width": 2.4 }}));
+              g.appendChild(svgEl("circle", {{ cx: lx - 8, cy: ly - 5, r: 2.2, fill: li.color }}));
+            }} else if (shp === "diamond") {{
+              const cxL = lx - 8, cyL = ly - 5, d = 6.2;
+              g.appendChild(svgEl("polygon", {{ points: `${{cxL}},${{cyL-d}} ${{cxL+d}},${{cyL}} ${{cxL}},${{cyL+d}} ${{cxL-d}},${{cyL}}`, fill: li.color }}));
+            }} else {{
+              g.appendChild(svgEl("circle", {{ cx: lx - 8, cy: ly - 5, r: 5.5, fill: li.color }}));
+            }}
             const lt = svgEl("text", {{ x: lx - 18, y: ly, fill: DATA.look.ink_primary, "font-size": Math.max(16, DATA.typo.body_px - 7), "text-anchor": "end", "font-weight": "600" }});
             lt.textContent = li.label;
             g.appendChild(lt);
@@ -403,7 +451,29 @@ def build_runtime_js(payload_json: str) -> str:
           : (el.orbit && el.orbit.length > 1
             ? el.orbit[Math.min(el.orbit.length - 1, Math.floor((el.orbit.length - 1) * easeInOutCubic((t - el.show_at) / Math.max(0.5, el.hide_at - el.show_at))))]
             : el.point);
-        svgTarget.appendChild(svgEl("circle", {{ cx: pt[0], cy: pt[1], r: 9 * springEval(t - el.show_at, enterDur, 0.72, 180), fill: el.color, stroke: DATA.look.ground, "stroke-width": 2, "data-hf-elem": el.id }}));
+        const spScale = springEval(t - el.show_at, enterDur, 0.72, 180);
+        const mStyle = el.marker_style || "dot";
+        if (mStyle === "cross") {{
+          const gPt = svgEl("g", {{ "data-hf-elem": el.id, "data-hf-style": "cross", cx: pt[0], cy: pt[1] }});
+          const arm = 9 * spScale;
+          gPt.appendChild(svgEl("circle", {{ cx: pt[0], cy: pt[1], r: 13.5 * spScale, fill: DATA.look.ground, "fill-opacity": 0.86, stroke: el.color, "stroke-width": 2.0, "stroke-opacity": 0.55 }}));
+          gPt.appendChild(svgEl("line", {{ x1: pt[0] - arm, y1: pt[1] - arm, x2: pt[0] + arm, y2: pt[1] + arm, stroke: el.color, "stroke-width": 4.2, "stroke-linecap": "round" }}));
+          gPt.appendChild(svgEl("line", {{ x1: pt[0] - arm, y1: pt[1] + arm, x2: pt[0] + arm, y2: pt[1] - arm, stroke: el.color, "stroke-width": 4.2, "stroke-linecap": "round" }}));
+          svgTarget.appendChild(gPt);
+        }} else if (mStyle === "ring") {{
+          const gPt = svgEl("g", {{ "data-hf-elem": el.id, "data-hf-style": "ring", cx: pt[0], cy: pt[1] }});
+          gPt.appendChild(svgEl("circle", {{ cx: pt[0], cy: pt[1], r: 13.5 * spScale, fill: DATA.look.ground, "fill-opacity": 0.90, stroke: el.color, "stroke-width": 3.5 }}));
+          gPt.appendChild(svgEl("circle", {{ cx: pt[0], cy: pt[1], r: 4.8 * spScale, fill: el.color }}));
+          svgTarget.appendChild(gPt);
+        }} else if (mStyle === "diamond") {{
+          const d = 11.5 * spScale;
+          svgTarget.appendChild(svgEl("polygon", {{
+            points: `${{pt[0]}},${{pt[1]-d}} ${{pt[0]+d}},${{pt[1]}} ${{pt[0]}},${{pt[1]+d}} ${{pt[0]-d}},${{pt[1]}}`,
+            fill: el.color, stroke: DATA.look.ground, "stroke-width": 2.2, "data-hf-elem": el.id, cx: pt[0], cy: pt[1]
+          }}));
+        }} else {{
+          svgTarget.appendChild(svgEl("circle", {{ cx: pt[0], cy: pt[1], r: 9 * spScale, fill: el.color, stroke: DATA.look.ground, "stroke-width": 2, "data-hf-elem": el.id }}));
+        }}
         if (el.point_label && el.label) {{
           const tag = svgEl("text", {{fill:DATA.look.ink_primary,"font-weight":"700","text-anchor":"middle"}});
           fitTeachingLabel(tag,el.label,Math.max(60,Math.min(200,bw*.7)),22);
@@ -501,10 +571,10 @@ def build_runtime_js(payload_json: str) -> str:
         const stH = swiH >= 0 ? el.sweep_frames_px[swiH] : null;
         const live = (stH && stH.bar_values && stH.bar_values.length === hm.rows * hm.cols) ? stH.bar_values : hm.values;
         const hiIdx = (stH && stH.bar_highlight_indices) ? stH.bar_highlight_indices : [];
-        const labW = hm.row_labels.length ? Math.min(130, bw * 0.18) : 0;
-        const labH = hm.col_labels.length ? 32 : 0;
-        const titleH = hm.title ? 38 : 0;
-        const cell = Math.max(18, Math.min((bw - labW - 12) / hm.cols, (bh - labH - titleH - 12) / hm.rows, 104));
+        const labW = hm.row_labels.length ? Math.min(110, bw * 0.14) : 0;
+        const labH = hm.col_labels.length ? 36 : 0;
+        const titleH = hm.title ? 44 : 0;
+        const cell = Math.max(20, Math.min((bw - labW - 16) / hm.cols, (bh - labH - titleH - 16) / hm.rows, 175));
         const gx = bx + labW + Math.max(0, (bw - labW - cell * hm.cols) / 2);
         const gy = by + titleH + labH + Math.max(0, (bh - titleH - labH - cell * hm.rows) / 2);
         const lerp = (a, b, f) => Math.round(a + (b - a) * f);
@@ -513,7 +583,16 @@ def build_runtime_js(payload_json: str) -> str:
         const pos = hex(el.color, [79, 195, 247]);
         const neg = hex(DATA.look.danger, [239, 83, 80]);
         if (hm.title) {{
-          const tt = svgEl("text", {{ x: gx + cell * hm.cols / 2, y: by + 26, fill: DATA.look.ink_primary, "font-size": 22, "font-weight": "700", "text-anchor": "middle" }});
+          const titleY = Math.max(by + 24, gy - labH - 14);
+          let titleSize = Math.min(28, Math.max(20, cell * 0.22));
+          const maxTitleW = Math.max(bw * 0.94, cell * hm.cols + labW);
+          const fam = getComputedStyle(layers).fontFamily;
+          teachingMeasure.font = "700 " + titleSize + "px " + fam;
+          while (titleSize > 16 && teachingMeasure.measureText(hm.title).width > maxTitleW) {{
+            titleSize -= 1;
+            teachingMeasure.font = "700 " + titleSize + "px " + fam;
+          }}
+          const tt = svgEl("text", {{ x: gx + cell * hm.cols / 2, y: titleY, fill: DATA.look.ink_primary, "font-size": titleSize, "font-weight": "700", "text-anchor": "middle" }});
           tt.textContent = hm.title; g.appendChild(tt);
         }}
         for (let r = 0; r < hm.rows; r++) {{
@@ -524,20 +603,21 @@ def build_runtime_js(payload_json: str) -> str:
             else {{ f = Math.min(1, Math.max(0, (v - hm.lo) / Math.max(1e-9, hm.hi - hm.lo))); col = pos; }}
             const fill = `rgb(${{lerp(base[0], col[0], f)}},${{lerp(base[1], col[1], f)}},${{lerp(base[2], col[2], f)}})`;
             const hl = hiIdx.includes(k);
-            g.appendChild(svgEl("rect", {{ x: gx + c * cell + 1.5, y: gy + r * cell + 1.5, width: cell - 3, height: cell - 3, rx: 4, fill: fill, stroke: hl ? DATA.look.ink_primary : DATA.look.grid_line, "stroke-width": hl ? 4 : 1, "data-hf-cell": k, "data-hf-value": Number(v).toFixed(hm.digits), "data-hf-hl": hl ? 1 : 0 }}));
+            g.appendChild(svgEl("rect", {{ x: gx + c * cell + 2, y: gy + r * cell + 2, width: cell - 4, height: cell - 4, rx: 6, fill: fill, stroke: hl ? DATA.look.ink_primary : DATA.look.grid_line, "stroke-width": hl ? 4 : 1, "data-hf-cell": k, "data-hf-value": Number(v).toFixed(hm.digits), "data-hf-hl": hl ? 1 : 0 }}));
             if (cell >= 34) {{
-              const txt = svgEl("text", {{ x: gx + (c + 0.5) * cell, y: gy + (r + 0.5) * cell + 6, fill: f > 0.55 ? DATA.look.ground : DATA.look.ink_primary, "font-size": Math.min(20, cell * 0.30), "font-weight": "600", "text-anchor": "middle", "font-variant-numeric": "tabular-nums" }});
+              const txt = svgEl("text", {{ x: gx + (c + 0.5) * cell, y: gy + (r + 0.5) * cell + 7, fill: f > 0.55 ? DATA.look.ground : DATA.look.ink_primary, "font-size": Math.min(26, Math.max(17, cell * 0.27)), "font-weight": "600", "text-anchor": "middle", "font-variant-numeric": "tabular-nums" }});
               txt.textContent = Number(v).toFixed(hm.digits);
               g.appendChild(txt);
             }}
           }}
         }}
+        const lblFs = Math.min(22, Math.max(18, cell * 0.19));
         hm.row_labels.forEach((lb, r) => {{
-          const tx = svgEl("text", {{ x: gx - 10, y: gy + (r + 0.5) * cell + 6, fill: DATA.look.ink_muted, "font-size": 18, "text-anchor": "end" }});
+          const tx = svgEl("text", {{ x: gx - 12, y: gy + (r + 0.5) * cell + 6, fill: DATA.look.ink_muted, "font-size": lblFs, "font-weight": "600", "text-anchor": "end" }});
           tx.textContent = lb; g.appendChild(tx);
         }});
         hm.col_labels.forEach((lb, c) => {{
-          const tx = svgEl("text", {{ x: gx + (c + 0.5) * cell, y: gy - 10, fill: DATA.look.ink_muted, "font-size": 18, "text-anchor": "middle" }});
+          const tx = svgEl("text", {{ x: gx + (c + 0.5) * cell, y: gy - 12, fill: DATA.look.ink_muted, "font-size": lblFs, "font-weight": "600", "text-anchor": "middle" }});
           tx.textContent = lb; g.appendChild(tx);
         }});
         svgTarget.appendChild(g);
@@ -607,17 +687,59 @@ def build_runtime_js(payload_json: str) -> str:
       }} else if (el.kind === "graph_network" && el.network) {{
         const g = svgEl("g", {{ opacity: p, "data-hf-elem": el.id }});
         const ns = el.network.nodes || [];
-        for (const edge of (el.network.edges || [])) {{
+        const swiNet = sweepIdxFor(el, t);
+        const segNet = (el.sweep_segments || []).find(s => t >= s.t0 && t <= s.t1);
+        const targetKf = segNet && el.sweep_frames_px && el.sweep_frames_px.length
+          ? el.sweep_frames_px.reduce((best, k) => Math.abs(k.u - segNet.u1) < Math.abs(best.u - segNet.u1) ? k : best)
+          : (swiNet >= 0 ? el.sweep_frames_px[swiNet] : null);
+        const activeEdges = new Set((targetKf && targetKf.bar_highlight_indices) ? targetKf.bar_highlight_indices : []);
+        const flowOp = (targetKf && targetKf.operation) ? targetKf.operation : "forward";
+        const flowCol = flowOp === "backward" ? DATA.look.accent_highlight : DATA.look.accent_primary;
+        const pulseFrac = segNet ? easeInOutCubic(clamp01((t - segNet.t0) / Math.max(0.15, segNet.t1 - segNet.t0))) : 1.0;
+        const activeNodes = new Set();
+        (el.network.edges || []).forEach((edge, eIdx) => {{
           const si = parseInt(edge[0], 10), di = parseInt(edge[1], 10);
-          if (ns[si] && ns[di]) {{
-            g.appendChild(svgEl("line", {{ x1: ns[si][0], y1: ns[si][1], x2: ns[di][0], y2: ns[di][1], stroke: DATA.look.accent_secondary, "stroke-width": 2.5 }}));
+          if (!ns[si] || !ns[di]) return;
+          const isHl = activeEdges.has(eIdx);
+          if (isHl) {{ activeNodes.add(si); activeNodes.add(di); }}
+          const [x1, y1] = ns[si], [x2, y2] = ns[di];
+          g.appendChild(svgEl("line", {{
+            x1, y1, x2, y2,
+            stroke: isHl ? flowCol : DATA.look.accent_secondary,
+            "stroke-width": isHl ? 4.2 : 2.2,
+            "stroke-opacity": activeEdges.size && !isHl ? 0.35 : 0.92,
+            "data-hf-edge": eIdx,
+            "data-hf-hl": isHl ? 1 : 0,
+          }}));
+          if (isHl) {{
+            const fFlow = flowOp === "backward" ? (1.0 - pulseFrac) : pulseFrac;
+            const px = x1 + (x2 - x1) * fFlow;
+            const py = y1 + (y2 - y1) * fFlow;
+            g.appendChild(svgEl("circle", {{ cx: px, cy: py, r: 9, fill: flowCol, "fill-opacity": 0.28 }}));
+            g.appendChild(svgEl("circle", {{ cx: px, cy: py, r: 5.2, fill: flowCol, stroke: DATA.look.ground, "stroke-width": 1.6 }}));
           }}
-        }}
+        }});
+        const nodeVals = (targetKf && targetKf.bar_values && targetKf.bar_values.length === ns.length) ? targetKf.bar_values : null;
         ns.forEach((pt, idx) => {{
-          g.appendChild(svgEl("circle", {{ cx: pt[0], cy: pt[1], r: 24, fill: DATA.look.surface, stroke: el.color, "stroke-width": 3 }}));
+          const isNodeHl = activeNodes.has(idx);
+          if (isNodeHl) {{
+            g.appendChild(svgEl("circle", {{ cx: pt[0], cy: pt[1], r: 30, fill: "none", stroke: flowCol, "stroke-width": 2, "stroke-opacity": 0.45 }}));
+          }}
+          g.appendChild(svgEl("circle", {{
+            cx: pt[0], cy: pt[1], r: 24,
+            fill: DATA.look.surface,
+            stroke: isNodeHl ? flowCol : el.color,
+            "stroke-width": isNodeHl ? 3.5 : 2.8,
+            "data-hf-node": idx,
+          }}));
           const lbl = svgEl("text", {{ x: pt[0], y: pt[1] + 6, fill: DATA.look.ink_primary, "font-size": 18, "font-weight": "bold", "text-anchor": "middle" }});
           lbl.textContent = (el.network.labels && el.network.labels[idx]) ? el.network.labels[idx] : `S${{idx}}`;
           g.appendChild(lbl);
+          if (nodeVals && Number.isFinite(nodeVals[idx])) {{
+            const vTxt = svgEl("text", {{ x: pt[0], y: pt[1] + 42, fill: isNodeHl ? flowCol : DATA.look.ink_muted, "font-size": 15, "font-weight": "600", "text-anchor": "middle", "font-variant-numeric": "tabular-nums" }});
+            vTxt.textContent = Number(nodeVals[idx]).toFixed(2);
+            g.appendChild(vTxt);
+          }}
         }});
         svgTarget.appendChild(g);
       }} else if (el.kind === "particle_system" && el.particles) {{
@@ -866,7 +988,10 @@ def build_runtime_js(payload_json: str) -> str:
         }}
         if (!fit) throw new Error("Concept card cannot fit readable text; split the explanation.");
         const cx0 = bx + (bw - cw) * 0.5;
-        const cy0 = by + (bh - fit.cardH) * 0.5;
+        const isBottomStack = (el.panel_slot === "bottom") || (DATA.height > DATA.width && by > DATA.height * 0.42);
+        const cy0 = isBottomStack
+          ? by + (bh - fit.cardH) * 0.30
+          : by + (bh - fit.cardH) * 0.5;
         g.appendChild(svgEl("rect", {{x: cx0, y: cy0, width: cw, height: fit.cardH, rx: 18, fill: DATA.look.surface, stroke: el.color, "stroke-width": 2.0}}));
         let y = cy0 + pad;
         fit.header.forEach(ln => {{
@@ -1055,6 +1180,10 @@ def build_runtime_js(payload_json: str) -> str:
         observed.cell_count=cells.length;
         observed.cell_highlight_indices=cells.filter(c=>c.getAttribute("data-hf-hl")==="1").map(c=>Number(c.getAttribute("data-hf-cell")));
         for(const c of cells) observed["cell_value_"+c.getAttribute("data-hf-cell")]=c.getAttribute("data-hf-value")||"";
+      }} else if(el.kind==="graph_network") {{
+        const edges=Array.from(node.querySelectorAll("[data-hf-edge]"));
+        observed.node_count=node.querySelectorAll("[data-hf-node]").length;
+        observed.edge_highlight_indices=edges.filter(e=>e.getAttribute("data-hf-hl")==="1").map(e=>Number(e.getAttribute("data-hf-edge")));
       }}
       result[id]=observed;
     }}

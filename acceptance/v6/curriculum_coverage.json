@@ -3301,14 +3301,14 @@
    "capability_ids": [
     "ml.deep_learning.backpropagation_weight_updates"
    ],
-   "status": "Renderer integrated",
+   "status": "Media verified",
    "computation": "implemented",
    "verification": "oracle passed",
    "visual": "compiled",
    "teaching_plan": "verified",
    "renderer": "compiled",
    "tests": "registry harness",
-   "media": "fail",
+   "media": "pass",
    "limitations": "2-3-1 network, four samples"
   },
   {
@@ -3318,14 +3318,14 @@
    "capability_ids": [
     "ml.deep_learning.backpropagation_weight_updates"
    ],
-   "status": "Renderer integrated",
+   "status": "Media verified",
    "computation": "implemented",
    "verification": "oracle passed",
    "visual": "compiled",
    "teaching_plan": "verified",
    "renderer": "compiled",
    "tests": "registry harness",
-   "media": "fail",
+   "media": "pass",
    "limitations": "2-3-1 network, four samples"
   },
   {

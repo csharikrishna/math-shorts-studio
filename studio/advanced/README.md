@@ -23,7 +23,7 @@ Two independent domains (`engineering_math`, `ai_ml`) alongside the unchanged Kâ
     uv run --frozen python -m studio.advanced plan em.linear_algebra.svd_geometry --output build/svd.json --audience postgraduate --duration 400
     uv run --frozen python -m studio.advanced verify build/svd.json
     uv run --frozen python -m studio.pipeline --plan build/svd.json --backend hyperframes --format widescreen_hd --theme dark
-    uv run --frozen python -m studio.advanced coverage          # harness + V6_0_CURRICULUM_COVERAGE.md
+    uv run --frozen python -m studio.advanced coverage          # harness + docs/curriculum-coverage.md
 
 In the local studio (`python -m studio.pipeline --studio`) choose the domain, category and capability, edit the JSON parameters (bounds are enforced), pick audience, style and duration, preview the verified storyboard and render.
 

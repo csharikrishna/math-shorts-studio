@@ -89,7 +89,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.38
+    "seconds": 0.33
    }
   },
   {
@@ -151,7 +151,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.32
+    "seconds": 0.33
    }
   },
   {
@@ -221,7 +221,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.2
+    "seconds": 0.16
    }
   },
   {
@@ -288,7 +288,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.2
+    "seconds": 0.14
    }
   },
   {
@@ -377,7 +377,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.18
+    "seconds": 0.05
    }
   },
   {
@@ -449,7 +449,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 1.44
+    "seconds": 0.86
    }
   },
   {
@@ -511,7 +511,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.39
+    "seconds": 0.17
    }
   },
   {
@@ -597,7 +597,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 1.7
+    "seconds": 1.13
    }
   },
   {
@@ -677,7 +677,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 12.7
+    "seconds": 10.01
    }
   },
   {
@@ -755,7 +755,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.8
+    "seconds": 0.63
    }
   },
   {
@@ -841,7 +841,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 1.22
+    "seconds": 0.93
    }
   },
   {
@@ -918,7 +918,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.19
+    "seconds": 0.14
    }
   },
   {
@@ -1032,7 +1032,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 5.17
+    "seconds": 3.59
    }
   },
   {
@@ -1140,7 +1140,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 11.45
+    "seconds": 8.76
    }
   },
   {
@@ -1246,7 +1246,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 1.6
+    "seconds": 1.0
    }
   },
   {
@@ -1324,7 +1324,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.41
+    "seconds": 0.25
    }
   },
   {
@@ -1474,7 +1474,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.12
+    "seconds": 0.09
    }
   },
   {
@@ -1589,7 +1589,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.11
+    "seconds": 0.08
    }
   },
   {
@@ -1687,7 +1687,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.08
+    "seconds": 0.06
    }
   },
   {
@@ -1822,7 +1822,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.2
+    "seconds": 0.14
    }
   },
   {
@@ -1991,7 +1991,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.09
+    "seconds": 0.07
    }
   },
   {
@@ -2095,7 +2095,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.1
+    "seconds": 0.07
    }
   },
   {
@@ -2213,7 +2213,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.08
+    "seconds": 0.06
    }
   },
   {
@@ -2339,7 +2339,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.15
+    "seconds": 0.11
    }
   },
   {
@@ -2494,7 +2494,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.07
+    "seconds": 0.05
    }
   },
   {
@@ -2632,7 +2632,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.18
+    "seconds": 0.08
    }
   },
   {
@@ -2797,7 +2797,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.28
+    "seconds": 0.11
    }
   },
   {
@@ -2922,7 +2922,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.32
+    "seconds": 0.14
    }
   },
   {
@@ -3048,7 +3048,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.09
+    "seconds": 0.05
    }
   },
   {
@@ -3166,7 +3166,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.08
+    "seconds": 0.05
    }
   },
   {
@@ -3266,7 +3266,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.23
+    "seconds": 0.17
    }
   },
   {
@@ -3378,7 +3378,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.14
+    "seconds": 0.1
    }
   },
   {
@@ -3472,7 +3472,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.79
+    "seconds": 0.62
    }
   },
   {
@@ -3579,7 +3579,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 6.62
+    "seconds": 5.11
    }
   },
   {
@@ -3660,7 +3660,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 1.22
+    "seconds": 0.56
    }
   },
   {
@@ -3752,7 +3752,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 1.25
+    "seconds": 0.73
    }
   },
   {
@@ -3858,7 +3858,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.63
+    "seconds": 0.52
    }
   },
   {
@@ -3960,7 +3960,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.71
+    "seconds": 0.33
    }
   },
   {
@@ -4053,7 +4053,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 1.14
+    "seconds": 0.97
    }
   },
   {
@@ -4143,7 +4143,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.23
+    "seconds": 0.18
    }
   },
   {
@@ -4240,7 +4240,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.18
+    "seconds": 0.16
    }
   },
   {
@@ -4344,7 +4344,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.88
+    "seconds": 0.59
    }
   },
   {
@@ -4437,7 +4437,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 1.13
+    "seconds": 0.88
    }
   },
   {
@@ -4551,7 +4551,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.3
+    "seconds": 0.26
    }
   },
   {
@@ -4651,7 +4651,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.26
+    "seconds": 0.24
    }
   },
   {
@@ -4742,7 +4742,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.45
+    "seconds": 0.38
    }
   },
   {
@@ -4867,7 +4867,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.3
+    "seconds": 0.29
    }
   },
   {
@@ -4993,7 +4993,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.23
+    "seconds": 0.19
    }
   },
   {
@@ -5097,7 +5097,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.26
+    "seconds": 0.19
    }
   },
   {
@@ -5279,7 +5279,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.58
+    "seconds": 0.55
    }
   },
   {
@@ -5385,7 +5385,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 6.68
+    "seconds": 5.03
    }
   },
   {
@@ -5494,7 +5494,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.22
+    "seconds": 0.26
    }
   },
   {
@@ -5597,7 +5597,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.44
+    "seconds": 0.28
    }
   },
   {
@@ -5697,7 +5697,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 2.99
+    "seconds": 2.71
    }
   },
   {
@@ -5791,7 +5791,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.32
+    "seconds": 0.31
    }
   },
   {
@@ -6033,7 +6033,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 1.8
+    "seconds": 1.73
    }
   },
   {
@@ -6093,7 +6093,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.05
+    "seconds": 0.04
    }
   },
   {
@@ -6276,7 +6276,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.37
+    "seconds": 0.35
    }
   },
   {
@@ -6366,7 +6366,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.15
+    "seconds": 0.14
    }
   },
   {
@@ -6445,7 +6445,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.77
+    "seconds": 0.7
    }
   },
   {
@@ -6523,7 +6523,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.62
+    "seconds": 0.55
    }
   },
   {
@@ -6600,7 +6600,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.15
+    "seconds": 0.13
    }
   },
   {
@@ -6707,7 +6707,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.06
+    "seconds": 0.05
    }
   },
   {
@@ -6823,7 +6823,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.1
+    "seconds": 0.09
    }
   },
   {
@@ -6927,7 +6927,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.1
+    "seconds": 0.09
    }
   },
   {
@@ -7157,7 +7157,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.56
+    "seconds": 0.51
    }
   },
   {
@@ -7252,7 +7252,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 5.15
+    "seconds": 4.59
    }
   },
   {
@@ -7327,7 +7327,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 5.95
+    "seconds": 5.61
    }
   },
   {
@@ -7398,7 +7398,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.38
+    "seconds": 0.29
    }
   },
   {
@@ -7478,7 +7478,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 2.8
+    "seconds": 2.45
    }
   },
   {
@@ -7550,7 +7550,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.2
+    "seconds": 0.26
    }
   },
   {
@@ -7632,7 +7632,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.18
+    "seconds": 0.16
    }
   },
   {
@@ -7705,7 +7705,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 1.42
+    "seconds": 1.25
    }
   },
   {
@@ -7770,7 +7770,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.98
+    "seconds": 0.9
    }
   },
   {
@@ -7920,7 +7920,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 6.52
+    "seconds": 5.95
    }
   },
   {
@@ -8029,7 +8029,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.82
+    "seconds": 0.55
    }
   },
   {
@@ -8138,7 +8138,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.66
+    "seconds": 0.55
    }
   },
   {
@@ -8231,7 +8231,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 1.13
+    "seconds": 1.38
    }
   },
   {
@@ -8326,7 +8326,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 1.96
+    "seconds": 1.7
    }
   },
   {
@@ -8422,7 +8422,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.84
+    "seconds": 0.57
    }
   },
   {
@@ -8515,7 +8515,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 6.0
+    "seconds": 5.41
    }
   },
   {
@@ -8612,7 +8612,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 3.52
+    "seconds": 3.08
    }
   },
   {
@@ -8691,7 +8691,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.79
+    "seconds": 0.74
    }
   },
   {
@@ -8774,7 +8774,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.08
+    "seconds": 0.07
    }
   },
   {
@@ -8867,7 +8867,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.19
+    "seconds": 0.08
    }
   },
   {
@@ -8948,7 +8948,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.18
+    "seconds": 0.16
    }
   },
   {
@@ -9024,7 +9024,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.06
+    "seconds": 0.05
    }
   },
   {
@@ -9110,7 +9110,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.11
+    "seconds": 0.12
    }
   },
   {
@@ -9237,7 +9237,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.05
+    "seconds": 0.04
    }
   },
   {
@@ -9361,7 +9361,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.15
+    "seconds": 0.14
    }
   },
   {
@@ -9487,7 +9487,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.66
+    "seconds": 0.55
    }
   },
   {
@@ -9593,7 +9593,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.93
+    "seconds": 0.48
    }
   },
   {
@@ -9716,7 +9716,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.15
+    "seconds": 0.19
    }
   },
   {
@@ -9803,7 +9803,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.17
+    "seconds": 0.06
    }
   },
   {
@@ -9877,7 +9877,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.09
+    "seconds": 0.05
    }
   },
   {
@@ -9959,7 +9959,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.1
+    "seconds": 0.07
    }
   },
   {
@@ -10095,7 +10095,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.08
+    "seconds": 0.06
    }
   },
   {
@@ -10197,7 +10197,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.05
+    "seconds": 0.04
    }
   },
   {
@@ -10303,7 +10303,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.9
+    "seconds": 0.53
    }
   },
   {
@@ -10410,7 +10410,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 1.8
+    "seconds": 1.27
    }
   },
   {
@@ -10500,7 +10500,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.27
+    "seconds": 0.16
    }
   },
   {
@@ -10587,7 +10587,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.15
+    "seconds": 0.08
    }
   },
   {
@@ -10687,7 +10687,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.65
+    "seconds": 0.24
    }
   },
   {
@@ -10828,7 +10828,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.44
+    "seconds": 0.36
    }
   },
   {
@@ -10938,7 +10938,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.28
+    "seconds": 0.32
    }
   },
   {
@@ -11040,7 +11040,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.37
+    "seconds": 0.15
    }
   },
   {
@@ -11143,7 +11143,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.38
+    "seconds": 0.34
    }
   },
   {
@@ -11270,7 +11270,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 1.89
+    "seconds": 1.48
    }
   },
   {
@@ -11371,7 +11371,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.65
+    "seconds": 0.5
    }
   },
   {
@@ -11490,7 +11490,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.16
+    "seconds": 0.14
    }
   },
   {
@@ -11586,7 +11586,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.32
+    "seconds": 0.38
    }
   },
   {
@@ -11711,7 +11711,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.46
+    "seconds": 0.32
    }
   },
   {
@@ -11799,7 +11799,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.56
+    "seconds": 0.4
    }
   },
   {
@@ -11900,7 +11900,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.3
+    "seconds": 0.26
    }
   },
   {
@@ -11977,7 +11977,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.33
+    "seconds": 0.14
    }
   },
   {
@@ -12064,7 +12064,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.66
+    "seconds": 0.5
    }
   },
   {
@@ -12205,7 +12205,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.37
+    "seconds": 0.29
    }
   },
   {
@@ -12290,7 +12290,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.92
+    "seconds": 0.87
    }
   },
   {
@@ -12388,7 +12388,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.11
+    "seconds": 0.09
    }
   },
   {
@@ -12467,7 +12467,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.1
+    "seconds": 0.09
    }
   },
   {
@@ -12547,7 +12547,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.08
+    "seconds": 0.06
    }
   },
   {
@@ -12639,7 +12639,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.11
+    "seconds": 0.06
    }
   },
   {
@@ -12706,7 +12706,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.07
+    "seconds": 0.05
    }
   },
   {
@@ -12780,7 +12780,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 1.49
+    "seconds": 1.17
    }
   },
   {
@@ -12872,7 +12872,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.21
+    "seconds": 0.06
    }
   },
   {
@@ -12953,7 +12953,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.16
+    "seconds": 0.12
    }
   },
   {
@@ -13082,7 +13082,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.5
+    "seconds": 0.41
    }
   },
   {
@@ -13210,7 +13210,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.08
+    "seconds": 0.06
    }
   },
   {
@@ -13412,7 +13412,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.36
+    "seconds": 0.26
    }
   },
   {
@@ -13581,7 +13581,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.13
+    "seconds": 0.06
    }
   },
   {
@@ -13688,7 +13688,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.17
+    "seconds": 0.15
    }
   },
   {
@@ -13801,7 +13801,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.91
+    "seconds": 0.41
    }
   },
   {
@@ -13912,7 +13912,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 1.67
+    "seconds": 1.17
    }
   },
   {
@@ -14024,7 +14024,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.51
+    "seconds": 0.48
    }
   },
   {
@@ -14149,7 +14149,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.27
+    "seconds": 0.32
    }
   },
   {
@@ -14278,7 +14278,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.76
+    "seconds": 0.63
    }
   },
   {
@@ -14503,7 +14503,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.1
+    "seconds": 0.09
    }
   },
   {
@@ -14616,7 +14616,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.06
+    "seconds": 0.05
    }
   },
   {
@@ -14707,7 +14707,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.11
+    "seconds": 0.1
    }
   },
   {
@@ -14823,7 +14823,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.73
+    "seconds": 0.66
    }
   },
   {
@@ -14929,7 +14929,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.08
+    "seconds": 0.07
    }
   },
   {
@@ -15060,7 +15060,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 1.8
+    "seconds": 1.36
    }
   },
   {
@@ -15175,7 +15175,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.18
+    "seconds": 0.16
    }
   },
   {
@@ -15267,7 +15267,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 2.78
+    "seconds": 2.53
    }
   },
   {
@@ -15384,7 +15384,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 4.78
+    "seconds": 4.53
    }
   },
   {
@@ -15511,7 +15511,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.44
+    "seconds": 0.47
    }
   },
   {
@@ -15652,7 +15652,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.69
+    "seconds": 0.94
    }
   },
   {
@@ -15769,7 +15769,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.38
+    "seconds": 0.47
    }
   },
   {
@@ -15832,7 +15832,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.06
+    "seconds": 0.08
    }
   },
   {
@@ -16069,7 +16069,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.09
+    "seconds": 0.07
    }
   },
   {
@@ -16210,7 +16210,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 6.07
+    "seconds": 7.73
    }
   },
   {
@@ -16354,7 +16354,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.09
+    "seconds": 0.21
    }
   },
   {
@@ -16471,7 +16471,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 1.87
+    "seconds": 2.48
    }
   },
   {
@@ -16606,7 +16606,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.11
+    "seconds": 0.08
    }
   },
   {
@@ -16698,7 +16698,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 11.21
+    "seconds": 9.25
    }
   },
   {
@@ -16817,7 +16817,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.1
+    "seconds": 0.08
    }
   },
   {
@@ -16931,7 +16931,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.25
+    "seconds": 0.2
    }
   },
   {
@@ -17166,7 +17166,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.18
+    "seconds": 0.16
    }
   },
   {
@@ -17507,7 +17507,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 3.24
+    "seconds": 3.04
    }
   },
   {
@@ -17584,7 +17584,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.23
+    "seconds": 0.21
    }
   },
   {
@@ -17651,7 +17651,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.42
+    "seconds": 0.31
    }
   },
   {
@@ -17719,7 +17719,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.44
+    "seconds": 0.52
    }
   },
   {
@@ -17799,7 +17799,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.34
+    "seconds": 0.21
    }
   },
   {
@@ -17874,7 +17874,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.19
+    "seconds": 0.18
    }
   },
   {
@@ -17951,7 +17951,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.56
+    "seconds": 0.5
    }
   },
   {
@@ -18019,7 +18019,7 @@
     "oracle_passed": true,
     "plan_verified": true,
     "renderer_compiled": true,
-    "seconds": 0.98
+    "seconds": 0.96
    }
   }
  ]

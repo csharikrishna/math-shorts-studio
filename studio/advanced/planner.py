@@ -22,13 +22,13 @@ from studio.advanced.verification import (
     VerificationError, canonical_json, untraceable_numbers, verify_run,
 )
 from studio.advanced.visuals import (
-    BarsView, Beat, HeatmapView, PlotView, View, VisualSpecError, bars_claims, compile_view, plot_marker_claims, view_object_ids,
+    BarsView, Beat, HeatmapView, NetworkView, PlotView, View, VisualSpecError, bars_claims, compile_view, plot_marker_claims, view_object_ids,
 )
 from studio.ai.scene_schema import AnimationEvent, SceneObject, SceneV3, StructuredClaim, VideoPlanV3
 from studio.config import FORMATS, THEMES
 
 STRATEGY_NAME = "advanced_capability_lesson"
-MAX_CARD_LINE = 96
+MAX_CARD_LINE = 180
 
 
 class LessonBuildError(ValueError):
@@ -97,25 +97,56 @@ def _animations_of(view: View) -> list[tuple[str, int, int]]:
     """The view's computed animations, replayed (one per spoken line) during recap scenes."""
     if isinstance(view, PlotView):
         return [(el.id, 0, len(el.frames) - 1) for el in (*view.movers, *view.vectors)]
-    if isinstance(view, (HeatmapView, BarsView)) and len(view.frames) >= 2:
+    if isinstance(view, (HeatmapView, BarsView, NetworkView)) and len(view.frames) >= 2:
         return [(view.id, 0, len(view.frames) - 1)]
     return []
 
 
+def _final_plot_view(view: PlotView) -> PlotView:
+    """Return a copy keeping only elements still visible after executing ``view.beats`` in order."""
+    if not view.beats:
+        return view
+    collections = (view.curves, view.markers, view.segments, view.regions, view.movers, view.vectors, view.fields)
+    all_ids = [item.id for coll in collections for item in coll]
+    ever_shown = {name for b in view.beats for name in b.show}
+    visible = {eid for eid in all_ids if eid not in ever_shown}
+    for b in view.beats:
+        visible.update(b.show)
+        visible.difference_update(b.hide)
+    if len(visible) == len(all_ids):
+        return view
+    return replace(
+        view,
+        curves=tuple(x for x in view.curves if x.id in visible),
+        markers=tuple(x for x in view.markers if x.id in visible),
+        segments=tuple(x for x in view.segments if x.id in visible),
+        regions=tuple(x for x in view.regions if x.id in visible),
+        movers=tuple(x for x in view.movers if x.id in visible),
+        vectors=tuple(x for x in view.vectors if x.id in visible),
+        fields=tuple(x for x in view.fields if x.id in visible),
+    )
+
+
 def _panel_scene(view: View, scene_id: str, title: str, rows: list[tuple[str, str]], *, example: int = 0,
                  lead: tuple[str, ...] = ()) -> SceneV3:
-    """Recap beside the computed picture: the visual stays on screen (its computed animation
-    replays) while each line appears in the side panel as it is spoken - no bare text slides."""
+    """Recap beside the computed picture: the visual stays on screen (showing its final state
+    and replaying remaining animations) while each line appears in the side panel."""
     if not rows:
         raise LessonBuildError(f"{scene_id}: empty panel")
-    anims = _animations_of(view)
+    recap_view = _final_plot_view(view) if isinstance(view, PlotView) else view
+    anims = _animations_of(recap_view)
     beats = []
+    extra_last = tuple(anims[len(rows) :]) if len(anims) > len(rows) else ()
     for i, (line, say) in enumerate(rows):
         line = " ".join(str(line).split())
         if len(line) > MAX_CARD_LINE:
             raise LessonBuildError(f"{scene_id}: panel line too long ({len(line)} chars): {line[:40]}...")
-        beats.append(Beat(say=say, step=line, animate=anims[i] if i < len(anims) else None))
-    return _view_scene(replace(view, beats=tuple(beats), panel_title=title), scene_id, example, lead=lead)
+        beats.append(Beat(
+            say=say, step=line,
+            animate=anims[i] if i < len(anims) else None,
+            extra_animations=extra_last if i == len(rows) - 1 else (),
+        ))
+    return _view_scene(replace(recap_view, beats=tuple(beats), panel_title=title), scene_id, example, lead=lead)
 
 
 def _label(text: str, fallback: str) -> str:

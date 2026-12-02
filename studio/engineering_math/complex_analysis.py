@@ -8,7 +8,6 @@ Cauchy-Riemann symbolic partials, Cauchy integral formula) or direct algebraic i
 
 from __future__ import annotations
 
-import cmath
 import math
 
 import numpy as np
@@ -18,8 +17,7 @@ from studio.advanced.capability import (
     Capability, Practice, Step, Teaching, all_close, close, fmt, holds, p_choice, p_float, p_int, p_vector,
 )
 from studio.advanced.visuals import (
-    BarsView, Beat, Curve, HeatmapView, Marker, Mover, MovingVector, PlotView, Region, Segment, TableView,
-    padded_range,
+    Beat, Curve, Marker, Mover, PlotView, Segment, TableView, padded_range,
 )
 from studio.mathcore import complex_analysis as ca
 from studio.mathcore.reference import complex_ref as ref

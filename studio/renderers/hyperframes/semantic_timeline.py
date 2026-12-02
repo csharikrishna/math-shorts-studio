@@ -12,7 +12,7 @@ from typing import Any
 
 SUPPORTED_KINDS = frozenset({"number_line", "counting_group", "fraction_bar",
                              "fraction_circle", "equation_balance", "point", "line", "vector", "array_grid", "bar_chart", "rectangle_set",
-                             "heatmap"})
+                             "heatmap", "graph_network"})
 
 
 def deadline_window(marks: dict[str, float], start_mark: str, end_mark: str,
@@ -129,6 +129,12 @@ def checkpoint(*, scene_id: str, element: dict[str, Any], u: float,
                     "cell_highlight_indices": sorted(k.get("bar_highlight_indices") or [])}
         for i, v in enumerate(values):
             expected[f"cell_value_{i}"] = f"{v:.{hm['digits']}f}"
+    elif kind == "graph_network":
+        net = element["network"]
+        expected = {
+            "node_count": len(net.get("nodes", [])),
+            "edge_highlight_indices": sorted(k.get("bar_highlight_indices") or []),
+        }
     elif kind == "point":
         expected = {"cx": k["point_px"][0], "cy": k["point_px"][1]}
     else:

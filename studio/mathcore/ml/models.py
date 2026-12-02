@@ -102,27 +102,13 @@ def _num(v, name: str, low: float, high: float, *, low_open: bool = False) -> fl
     return x
 
 
-def sigmoid(z) -> np.ndarray:
-    """Numerically stable logistic function."""
-    z = np.asarray(z, dtype=float)
-    out = np.empty_like(z)
-    pos = z >= 0
-    out[pos] = 1.0 / (1.0 + np.exp(-z[pos]))
-    ez = np.exp(z[~pos])
-    out[~pos] = ez / (1.0 + ez)
-    return out
-
-
 def logsumexp(z, axis: int = -1) -> np.ndarray:
     z = np.asarray(z, dtype=float)
     m = np.max(z, axis=axis, keepdims=True)
     return (m + np.log(np.sum(np.exp(z - m), axis=axis, keepdims=True))).squeeze(axis)
 
 
-def softmax(z, axis: int = -1) -> np.ndarray:
-    z = np.asarray(z, dtype=float)
-    e = np.exp(z - np.max(z, axis=axis, keepdims=True))
-    return e / np.sum(e, axis=axis, keepdims=True)
+from studio.mathcore.ml.neural import sigmoid, softmax  # noqa: E402
 
 
 # ----------------------------------------------------------------------------- losses

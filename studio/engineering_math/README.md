@@ -15,4 +15,7 @@ Independent undergraduate track built over deterministic `studio/mathcore/` engi
 | `numerical_methods.py` | `numerical_methods` | 13 | Bisection, Newton–Raphson, secant, fixed point, Lagrange/Newton interpolation, differentiation, trapezoid, Simpson's rule, Taylor series, Euler, RK4, stability (`Numerical linear systems` left uncovered) |
 | `probability.py` | `probability_statistics` | 10 | PMF/PDF/CDF, expectation/variance, covariance/correlation, Binomial/Poisson, Normal/Exponential, Bayes' theorem, LLN/CLT, confidence intervals/t-tests, Monte Carlo, Markov chains & random walks |
 
-See [V6_0_CURRICULUM_COVERAGE.md](../../V6_0_CURRICULUM_COVERAGE.md) and `python -m studio.advanced list --domain engineering_math`.
+See [`docs/curriculum-coverage.md`](../../docs/curriculum-coverage.md) and `python -m studio.advanced list --domain engineering_math`.
+
+## Must Not Do
+- Never implement numerical/symbolic algorithms inside capability modules; call `studio/mathcore/` and verify against `studio/mathcore/reference/`.

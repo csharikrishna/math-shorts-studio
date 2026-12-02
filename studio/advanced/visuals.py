@@ -39,6 +39,7 @@ class Beat:
     step: str | None = None
     animate: tuple[str, int, int] | None = None
     hide: tuple[str, ...] = ()
+    extra_animations: tuple[tuple[str, int, int], ...] = ()
 
 
 # ----------------------------------------------------------------------------- plot elements
@@ -62,6 +63,7 @@ class Marker:
     role: str = "secondary"
     label: str = ""
     on_curve: str | None = None          # safe-grammar f(x) the point must satisfy (verified claim)
+    style: str = "dot"                   # "dot" | "ring" | "cross" | "diamond"
 
 
 @dataclass(frozen=True)
@@ -91,6 +93,7 @@ class Mover:
     frames: tuple[tuple[float, tuple[float, float]], ...]  # (parameter value, (x, y))
     role: str = "highlight"
     label: str = ""
+    style: str = "dot"                   # "dot" | "ring" | "cross" | "diamond"
 
 
 @dataclass(frozen=True)
@@ -197,6 +200,8 @@ class NetworkView:
     nodes: tuple[tuple[float, float], ...]
     labels: tuple[str, ...]
     edges: tuple[tuple[int, int], ...]
+    # Optional computed states: (param, active_edge_indices, direction[, node_values])
+    frames: tuple[tuple[Any, ...], ...] = ()
     id: str = "network"
     panel_title: str = ""
     evidence: tuple[str, ...] = ()
@@ -284,12 +289,16 @@ def view_elements(view: View, prefix: str) -> tuple[list[SceneObject], dict[str,
                                     color_role=s.role, line_style="dashed" if s.dashed else "solid", label=s.label))
         for m in view.markers:
             _finite(*m.xy)
+            if m.style not in ("dot", "ring", "cross", "diamond"):
+                raise VisualSpecError(f"marker {m.id} has unknown style {m.style!r}")
             objs.append(SceneObject(id=pid(_check_id(m.id)), kind="point", persist=False, axes_id=ax,
                                     coords=list(map(float, m.xy)), color_role=m.role, label=m.label,
-                                    point_label=bool(m.label)))
+                                    point_label=bool(m.label), marker_style=m.style))
         for mv in view.movers:
             if len(mv.frames) < 2:
                 raise VisualSpecError(f"mover {mv.id} needs at least two computed frames")
+            if mv.style not in ("dot", "ring", "cross", "diamond"):
+                raise VisualSpecError(f"mover {mv.id} has unknown style {mv.style!r}")
             us = _frames_u(len(mv.frames))
             kfs = []
             for u, (par, xy) in zip(us, mv.frames):
@@ -297,7 +306,7 @@ def view_elements(view: View, prefix: str) -> tuple[list[SceneObject], dict[str,
                 kfs.append(SweepKeyframe(param=float(par), u=u, point=list(map(float, xy))))
             objs.append(SceneObject(id=pid(_check_id(mv.id)), kind="point", persist=False, axes_id=ax,
                                     coords=list(map(float, mv.frames[0][1])), color_role=mv.role, label=mv.label,
-                                    sweep_keyframes=kfs, param_name="u"))
+                                    sweep_keyframes=kfs, param_name="u", marker_style=mv.style))
             frames[mv.id] = len(kfs)
         for vec in view.vectors:
             if len(vec.frames) < 2:
@@ -370,11 +379,29 @@ def view_elements(view: View, prefix: str) -> tuple[list[SceneObject], dict[str,
             if not (0 <= a < len(view.nodes) and 0 <= b < len(view.nodes)):
                 raise VisualSpecError("network edge references a missing node")
         _finite(*(v for n in view.nodes for v in n))
+        kfs = []
+        for u, fr in zip(_frames_u(len(view.frames)), view.frames):
+            par = float(fr[0])
+            active_edges = [int(ei) for ei in fr[1]]
+            direction = str(fr[2]) if len(fr) > 2 else "forward"
+            node_vals = [float(v) for v in fr[3]] if len(fr) > 3 else []
+            if any(not (0 <= ei < len(view.edges)) for ei in active_edges):
+                raise VisualSpecError("network frame edge index out of range")
+            if node_vals and len(node_vals) != len(view.nodes):
+                raise VisualSpecError("network node values must match node count")
+            _finite(par, *node_vals)
+            kfs.append(SweepKeyframe(
+                param=par, u=u, bar_highlight_indices=active_edges,
+                operation=direction, bar_values=node_vals,
+            ))
         objs.append(SceneObject(id=pid(_check_id(view.id)), kind="graph_network", persist=False,
                                 points_list=[list(map(float, n)) for n in view.nodes], node_labels=list(view.labels),
                                 edge_pairs=[[str(a), str(b)] for a, b in view.edges], label=view.title,
                                 x_range=[-3.2, 3.2], y_range=[-3.2, 3.2],
+                                sweep_keyframes=kfs, param_name="u" if kfs else None,
                                 panel_slot="left" if _has_steps(view) else "auto"))
+        if kfs:
+            frames[view.id] = len(kfs)
     else:  # pragma: no cover - typing guard
         raise VisualSpecError(f"unknown view type {type(view).__name__}")
     return objs, frames
@@ -401,8 +428,10 @@ def compile_view(view: View, *, scene_id: str, lead: tuple[str, ...] = (),
         for name in (*b.show, *b.hide):
             if name not in local_ids:
                 raise VisualSpecError(f"{scene_id}: beat references unknown element {name!r}")
-        if b.animate and b.animate[0] not in frame_counts:
-            raise VisualSpecError(f"{scene_id}: beat animates {b.animate[0]!r}, which has no computed frames")
+        anims_b = ([b.animate] if b.animate else []) + list(b.extra_animations)
+        for name, _, _ in anims_b:
+            if name not in frame_counts:
+                raise VisualSpecError(f"{scene_id}: beat animates {name!r}, which has no computed frames")
         shown.update(b.show)
 
     # Elements not introduced by a beat are on screen from the first frame.
@@ -430,8 +459,7 @@ def compile_view(view: View, *, scene_id: str, lead: tuple[str, ...] = (),
         if b.step:
             steps.append(b.step)
             step_marks.append(mark)
-        if b.animate:
-            name, f0, f1 = b.animate
+        for name, f0, f1 in ([b.animate] if b.animate else []) + list(b.extra_animations):
             n = frame_counts[name]
             if not (0 <= f0 < n and 0 <= f1 < n and f0 != f1):
                 raise VisualSpecError(f"{scene_id}: animation frames out of range for {name}")

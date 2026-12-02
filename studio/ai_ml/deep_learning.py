@@ -749,18 +749,28 @@ def _bp_teach(p, e):
     edges = ((0, 2), (0, 3), (0, 4), (1, 2), (1, 3), (1, 4), (2, 5), (3, 5), (4, 5), (5, 6))
     losses = e["losses"]
     dec = losses[-1] < losses[0]
+    net_frames = (
+        (0.0, (0, 1, 2, 3, 4, 5, 6, 7, 8, 9), "forward"),
+        (1.0, (6, 7, 8, 9), "backward"),
+        (2.0, (0, 1, 2, 3, 4, 5), "backward"),
+        (3.0, (0, 1, 2, 3, 4, 5, 6, 7, 8, 9), "forward"),
+    )
     net = NetworkView(
         title=f"Backpropagation through a 2-3-1 {name} network", nodes=nodes, labels=labels, edges=edges,
+        frames=net_frames,
         beats=(Beat(f"Forward: four labelled points pass through the network; the average cross-entropy is {fmt(e['loss0'])}.",
                     step=f"L(θ₀) = {fmt(e['loss0'])}"),
                Beat(f"Backward, the output layer first: the gradient for the three output weights is {_vec(an[9:12])}.",
-                    step=f"∂L/∂W² = hᵀ·δ² = {_vec(an[9:12])}"),
+                    animate=("network", 0, 1),
+                    step=f"∂L/∂W² = {_vec(an[9:12])}"),
                Beat(f"That error signal flows back through W² and {name}'s slope to the first layer: {_vec(an[0:3])} for the first row.",
+                    animate=("network", 1, 2),
                     step=f"δ¹ = (δ²W²ᵀ) ⊙ {name}'(z¹)"),
                Beat(f"Finite differences agree to within {fmt(e['max_abs_diff'], 2)} on every parameter.",
+                    animate=("network", 2, 3),
                     step=f"max |backprop − FD| = {fmt(e['max_abs_diff'], 2)}"),
                Beat(f"A gradient step with learning rate {fmt(p['lr'])} moves every weight against its gradient; the loss becomes {fmt(losses[1])}.",
-                    step=f"θ₁ = θ₀ − η∇L,  L(θ₁) = {fmt(losses[1])}")),
+                    step=f"θ₁ = θ₀ − η∇L, L(θ₁) = {fmt(losses[1])}")),
         panel_title="Backward pass", evidence=("analytic", "fd", "losses"))
     rows = tuple((_BP_NAMES[i], fmt(an[i]), fmt(fd[i])) for i in (0, 1, 2, 9, 10, 11, 12))
     table = TableView(
@@ -780,8 +790,9 @@ def _bp_teach(p, e):
     return Teaching(
         hook="How does a network know which of its weights to blame for a wrong answer?",
         intuition="The output error is passed backward, layer by layer; each weight receives blame in proportion to how much it contributed.",
-        steps=(Step("δ² = σ(o) − y  (per sample, averaged)", "Output error signal for cross-entropy."),
-               Step("∂L/∂W² = hᵀδ²,  δ¹ = (δ²W²ᵀ) ⊙ φ'(z¹),  ∂L/∂W¹ = xᵀδ¹", "Each layer reuses the signal from the layer above."),
+        steps=(Step("δ² = σ(o) − y  (per sample)", "Output error signal for cross-entropy."),
+               Step("∂L/∂W² = hᵀ·δ²", "Output-layer weights multiply hidden activations by δ²."),
+               Step("δ¹ = (δ²W²ᵀ) ⊙ φ'(z¹),  ∂L/∂W¹ = xᵀ·δ¹", "Each hidden layer reuses the signal from above."),
                Step("θ ← θ − η·∇L", "A weight update steps against the gradient.")),
         visuals=(plot, net, table),
         takeaway="Backpropagation computes every gradient in one backward sweep; gradient descent then updates all weights at once.",

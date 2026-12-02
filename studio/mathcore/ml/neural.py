@@ -14,10 +14,29 @@ import math
 
 import numpy as np
 
+
+def sigmoid(z) -> np.ndarray:
+    """Numerically stable logistic function."""
+    z = np.asarray(z, dtype=float)
+    out = np.empty_like(z)
+    pos = z >= 0
+    out[pos] = 1.0 / (1.0 + np.exp(-z[pos]))
+    ez = np.exp(z[~pos])
+    out[~pos] = ez / (1.0 + ez)
+    return out
+
+
+def softmax(z, axis: int = -1) -> np.ndarray:
+    """Numerically stable softmax."""
+    z = np.asarray(z, dtype=float)
+    e = np.exp(z - np.max(z, axis=axis, keepdims=True))
+    return e / np.sum(e, axis=axis, keepdims=True)
+
+
 from studio.mathcore import optimize as opt
 from studio.mathcore._util import EngineError, as_vector, check_size, rng
 from studio.mathcore.ml.models import (
-    MAX_POINTS, as_features, as_labels, as_signed, logsumexp, sigmoid, softmax,
+    MAX_POINTS, as_features, as_labels, as_signed, logsumexp,
 )
 
 MAX_LAYERS = 4

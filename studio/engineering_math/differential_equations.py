@@ -13,10 +13,10 @@ import math
 import numpy as np
 
 from studio.advanced.capability import (
-    Capability, Practice, Step, Teaching, all_close, close, fmt, holds, p_choice, p_float, p_int, p_vector,
+    Capability, Practice, Step, Teaching, all_close, close, fmt, holds, p_choice, p_float, p_vector,
 )
 from studio.advanced.visuals import (
-    BarsView, Beat, Curve, Field, HeatmapView, Marker, Mover, PlotView, Segment, TableView, padded_range,
+    Beat, Curve, Field, HeatmapView, Marker, Mover, PlotView, Segment, padded_range,
 )
 from studio.mathcore import ode
 from studio.mathcore.reference import ode_ref

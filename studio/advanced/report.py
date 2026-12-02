@@ -79,7 +79,7 @@ def _md_table(rows: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-def write_reports(out_dir: Path, *, coverage_md: Path = Path("V6_0_CURRICULUM_COVERAGE.md")) -> list[Path]:
+def write_reports(out_dir: Path, *, coverage_md: Path = Path("docs/curriculum-coverage.md")) -> list[Path]:
     caps = all_capabilities()
     topic_errors = validate_topic_names(caps)
     harness = run_harness()

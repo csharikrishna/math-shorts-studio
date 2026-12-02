@@ -1,4 +1,7 @@
-"""Generate a genuine 5-minute (300s+) widescreen_hd educational video via studio.longform."""
+"""Generate a genuine 5-minute (300s+) widescreen_hd educational video via studio.longform.
+
+Usage: uv run --frozen python scripts/build_longform_demo.py
+"""
 
 from __future__ import annotations
 
