@@ -257,7 +257,9 @@ def apply_visual_intelligence_and_fit(plan: VideoPlanV3, *, aspect_label: str = 
                         ax.y_label = v_nm if len(outs & {"time_series_x", "time_series_y"}) <= 1 else "State"
 
         if not ax.legend_items:
-            labeled_children = [ch for ch in children if ch.kind in ("data_series", "function_plot", "parametric_curve", "waveform") and ch.label]
+            # Curves labelled directly at their ends (point_label) need no legend box.
+            labeled_children = [ch for ch in children if ch.kind in ("data_series", "function_plot", "parametric_curve", "waveform")
+                                and ch.label and not ch.point_label]
             styled_pts = [ch for ch in children if ch.kind == "point" and ch.label and getattr(ch, "marker_style", "dot") != "dot"]
             seen_l: set[str] = set()
             items: list[list[str]] = []

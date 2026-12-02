@@ -182,7 +182,7 @@ def compile_plan_to_html(
         )
         if any(o.kind in ("axes", "table", "matrix", "bar_chart", "graph_network", "heatmap") for o in sc.objects):
             new_slots = {getattr(o, "panel_slot", "auto") for o in sc.objects if o.kind in ("axes", "table", "matrix", "bar_chart", "graph_network", "heatmap")}
-            is_split_keep = bool(new_slots <= {"right", "bottom"}) and comp in ("side_by_side_comparison", "stacked_comparison", "time_frequency_split", "multi_view_dashboard")
+            is_split_keep = bool(new_slots <= {"right", "bottom"}) and comp in ("side_by_side_comparison", "stacked_comparison", "plot_with_panel", "time_frequency_split", "multi_view_dashboard")
             retired_axes: set[str] = set()
             for el in elements_payload:
                 if el["hide_at"] > t_start and el["id"] not in referenced_ids and el.get("axes_id") not in referenced_ids:

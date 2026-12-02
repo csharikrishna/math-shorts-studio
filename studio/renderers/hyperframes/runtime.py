@@ -222,10 +222,54 @@ def build_runtime_js(payload_json: str) -> str:
     node.textContent=text;
   }}
 
+  // Type scale relative to a 1080-pixel short side (ticks 24, axis labels 28, panel body 34, titles 40).
+  const TS = Math.min(DATA.width, DATA.height) / 1080;
+  const px = (v, floor) => Math.round(Math.max(floor || 0, v * TS));
+  let labelSlots = [];
+  function placeLabel(x, y, w) {{
+    // Nudge a direct label upward until it clears earlier labels drawn this frame.
+    let yy = y;
+    for (let k = 0; k < 6; k++) {{
+      const hit = labelSlots.some(s => Math.abs(s.y - yy) < px(30, 22) && Math.abs(s.x - x) < (s.w + w) * 0.5 + 8);
+      if (!hit) break;
+      yy -= px(32, 24);
+    }}
+    labelSlots.push({{ x, y: yy, w }});
+    return yy;
+  }}
+  const MATH_LINE = /[=≈≤≥∑Σ∫√∂∇→←·×÷±]|[₀-₉ⁿ²³]|\\^|_/;
+  function renderMathText(node, text, mathFont) {{
+    // `$...$` segments are typeset by KaTeX; formula-like lines use the math font.
+    const parts = String(text).split(/(\\$[^$]+\\$)/g);
+    for (const part of parts) {{
+      if (!part) continue;
+      const span = document.createElement("span");
+      if (part.length > 2 && part.startsWith("$") && part.endsWith("$") && window.katex) {{
+        try {{ window.katex.render(part.slice(1, -1), span, {{ throwOnError: false, displayMode: false }}); }}
+        catch (_e) {{ span.textContent = part.slice(1, -1); }}
+      }} else {{
+        const SUB = /([A-Za-z0-9)\\]])_(\\{{[^}}]+\\}}|[A-Za-z0-9]+)/g;
+        let last = 0, m;
+        while ((m = SUB.exec(part)) !== null) {{
+          span.appendChild(document.createTextNode(part.slice(last, m.index) + m[1]));
+          const sub = document.createElement("sub");
+          sub.textContent = m[2].replace(/^\\{{|\\}}$/g, "");
+          sub.style.fontSize = "0.72em";
+          span.appendChild(sub);
+          last = m.index + m[0].length;
+        }}
+        span.appendChild(document.createTextNode(part.slice(last)));
+        if (mathFont) span.style.fontFamily = "KaTeX_Main, 'Times New Roman', serif";
+      }}
+      node.appendChild(span);
+    }}
+  }}
+
   function renderAtTime(t) {{
     __vtimeMs = t * 1000.0;
     layers.innerHTML = "";
     overlay.innerHTML = "";
+    labelSlots = [];
     if (svgStage) svgStage.setAttribute("viewBox", cameraViewBoxAt(t));
 
     const {{ activeBeat }} = activeBeatAt(t);
@@ -318,7 +362,7 @@ def build_runtime_js(payload_json: str) -> str:
 
       if (el.kind === "axes" && el.axes) {{
         const g = svgEl("g", {{ opacity: p, "data-hf-elem": el.id, "data-hf-role": "panel" }});
-        g.appendChild(svgEl("rect", {{ x: bx, y: by, width: bw, height: bh, fill: DATA.look.surface, "fill-opacity": 0.24, stroke: DATA.look.grid_line, "stroke-width": 1.2, rx: 10 }}));
+        g.appendChild(svgEl("rect", {{ x: bx, y: by, width: bw, height: bh, fill: DATA.look.surface, "fill-opacity": 0.10, stroke: "none", rx: 12 }}));
         const oxClamped = Math.max(bx, Math.min(bx + bw, el.axes.ox));
         const oyClamped = Math.max(by, Math.min(by + bh, el.axes.oy));
         const xr = el.axes.xr || [0, 1], yr = el.axes.yr || [0, 1];
@@ -343,7 +387,7 @@ def build_runtime_js(payload_json: str) -> str:
           const score = (c) => {{
             const pen = (c.mul === 0.25 || c.mul === 2.5) ? 0.35 : 0;
             const band = (c.ticks.length >= 3 && c.ticks.length <= 5) ? 0 : 10;
-            return band + Math.abs(c.ticks.length - 4) + pen;
+            return band + Math.abs(c.ticks.length - 3.5) + pen;
           }};
           cands.sort((a, b) => score(a) - score(b));
           return cands[0] || {{ ticks: [lo, hi], step: span }};
@@ -363,39 +407,39 @@ def build_runtime_js(payload_json: str) -> str:
         for (const xVal of xNice.ticks) {{
           const tx = bx + ((xVal - xr[0]) / xSpan) * bw;
           if (tx > bx + 2 && tx < bx + bw - 2) {{
-            g.appendChild(svgEl("line", {{ x1: tx, y1: by, x2: tx, y2: by + bh, stroke: DATA.look.grid_line, "stroke-width": 1, "stroke-opacity": 0.45, "stroke-dasharray": "3 4" }}));
+            g.appendChild(svgEl("line", {{ x1: tx, y1: by, x2: tx, y2: by + bh, stroke: DATA.look.grid_line, "stroke-width": 1, "stroke-opacity": 0.22 }}));
           }}
           g.appendChild(svgEl("line", {{ x1: tx, y1: oyClamped - 4, x2: tx, y2: oyClamped + 4, stroke: DATA.look.ink_muted, "stroke-width": 1.5 }}));
-          const xt = svgEl("text", {{ x: tx, y: by + bh + 20, fill: DATA.look.ink_muted, "font-size": 17, "text-anchor": "middle", "font-variant-numeric": "tabular-nums" }});
+          const xt = svgEl("text", {{ x: tx, y: by + bh + px(30, 22), fill: DATA.look.ink_muted, "font-size": px(24, 18), "text-anchor": "middle", "font-variant-numeric": "tabular-nums" }});
           xt.textContent = fmtTick(xVal, xNice.step);
           g.appendChild(xt);
         }}
         for (const yVal of yNice.ticks) {{
           const ty = by + bh - ((yVal - yr[0]) / ySpan) * bh;
           if (ty > by + 2 && ty < by + bh - 2) {{
-            g.appendChild(svgEl("line", {{ x1: bx, y1: ty, x2: bx + bw, y2: ty, stroke: DATA.look.grid_line, "stroke-width": 1, "stroke-opacity": 0.45, "stroke-dasharray": "3 4" }}));
+            g.appendChild(svgEl("line", {{ x1: bx, y1: ty, x2: bx + bw, y2: ty, stroke: DATA.look.grid_line, "stroke-width": 1, "stroke-opacity": 0.22 }}));
           }}
           g.appendChild(svgEl("line", {{ x1: oxClamped - 4, y1: ty, x2: oxClamped + 4, y2: ty, stroke: DATA.look.ink_muted, "stroke-width": 1.5 }}));
-          const yt = svgEl("text", {{ x: bx - 8, y: ty + 5, fill: DATA.look.ink_muted, "font-size": 17, "text-anchor": "end", "font-variant-numeric": "tabular-nums" }});
+          const yt = svgEl("text", {{ x: bx - px(10, 8), y: ty + px(8, 6), fill: DATA.look.ink_muted, "font-size": px(24, 18), "text-anchor": "end", "font-variant-numeric": "tabular-nums" }});
           yt.textContent = fmtTick(yVal, yNice.step);
           g.appendChild(yt);
         }}
         g.appendChild(svgEl("line", {{ x1: bx, y1: oyClamped, x2: bx + bw, y2: oyClamped, stroke: DATA.look.ink_muted, "stroke-width": 2.2, "marker-end":"url(#hf-axis-arrow)" }}));
         g.appendChild(svgEl("line", {{ x1: oxClamped, y1: by + bh, x2: oxClamped, y2: by, stroke: DATA.look.ink_muted, "stroke-width": 2.2, "marker-end":"url(#hf-axis-arrow)" }}));
         if (el.x_label) {{
-          const xl = svgEl("text", {{ x: bx + bw, y: by + bh + 42, fill: DATA.look.ink_primary, "font-size": Math.max(17, DATA.typo.body_px - 6), "text-anchor": "end", "font-weight": "600" }});
+          const xl = svgEl("text", {{ x: bx + bw, y: by + bh + px(64, 44), fill: DATA.look.ink_muted, "font-size": px(28, 20), "text-anchor": "end", "font-weight": "600", "font-style": "italic" }});
           xl.textContent = el.x_label;
           g.appendChild(xl);
         }}
         if (el.y_label) {{
-          const yl = svgEl("text", {{ x: bx, y: Math.max(18, by - 10), fill: DATA.look.ink_primary, "font-size": Math.max(17, DATA.typo.body_px - 6), "text-anchor": "start", "font-weight": "600" }});
+          const yl = svgEl("text", {{ x: bx, y: Math.max(px(28, 20), by - px(14, 10)), fill: DATA.look.ink_muted, "font-size": px(28, 20), "text-anchor": "start", "font-weight": "600", "font-style": "italic" }});
           yl.textContent = el.y_label;
           g.appendChild(yl);
         }}
         if (el.legend_items && el.legend_items.length) {{
           el.legend_items.forEach((li, lIdx) => {{
             const lx = bx + bw - 8;
-            const ly = Math.max(22, by + 20 + lIdx * 26);
+            const ly = Math.max(px(28, 22), by + px(30, 22) + lIdx * px(34, 26));
             const shp = li.shape || "dot";
             if (shp === "cross") {{
               const d = 5.2, cxL = lx - 8, cyL = ly - 5;
@@ -410,7 +454,7 @@ def build_runtime_js(payload_json: str) -> str:
             }} else {{
               g.appendChild(svgEl("circle", {{ cx: lx - 8, cy: ly - 5, r: 5.5, fill: li.color }}));
             }}
-            const lt = svgEl("text", {{ x: lx - 18, y: ly, fill: DATA.look.ink_primary, "font-size": Math.max(16, DATA.typo.body_px - 7), "text-anchor": "end", "font-weight": "600" }});
+            const lt = svgEl("text", {{ x: lx - px(22, 18), y: ly, fill: DATA.look.ink_primary, "font-size": px(24, 18), "text-anchor": "end", "font-weight": "600" }});
             lt.textContent = li.label;
             g.appendChild(lt);
           }});
@@ -434,6 +478,28 @@ def build_runtime_js(payload_json: str) -> str:
         svgTarget.appendChild(svgEl("polyline", {{
           points: ptsStr, fill: "none", stroke: el.color, "stroke-width": 4.0, "stroke-linecap": "round", "stroke-linejoin": "round",
           "data-hf-elem": el.id
+        }}));
+        if (el.direct_label && el.label && p > 0.9) {{
+          // Label the curve at its right-most visible point instead of using a legend box.
+          const vis = activeLine.slice(0, nVis);
+          const end = vis[vis.length - 1];
+          const fs = px(26, 19);
+          const w = el.label.length * fs * 0.56;
+          const rightLimit = DATA.width > DATA.height ? DATA.width * 0.655 : DATA.width - px(40, 24);
+          const gap = px(24, 16);
+          const toRight = end[0] + gap + w < rightLimit;
+          const lx0 = toRight ? end[0] + gap : end[0] - gap;
+          const ly = placeLabel(toRight ? lx0 + w * 0.5 : lx0 - w * 0.5, toRight ? end[1] + fs * 0.35 : end[1] - px(18, 12), w);
+          const lab = svgEl("text", {{ x: lx0, y: ly, fill: el.color, "font-size": fs, "font-weight": "700",
+            "text-anchor": toRight ? "start" : "end", "paint-order": "stroke", stroke: DATA.look.ground,
+            "stroke-width": px(6, 4), "data-hf-direct-label": el.id }});
+          lab.textContent = el.label;
+          svgTarget.appendChild(lab);
+        }}
+      }} else if (el.kind === "band" && el.band && el.band.length >= 4) {{
+        svgTarget.appendChild(svgEl("polygon", {{
+          points: el.band.map(q => q.join(",")).join(" "), fill: el.color, "fill-opacity": 0.46 * p, "fill-rule": "evenodd",
+          stroke: "none", "data-hf-elem": el.id
         }}));
       }} else if ((el.kind === "polygon" || el.kind === "probability_region") && el.polygon && el.polygon.length >= 3) {{
         const ptsStr = el.polygon.map(pt => `${{pt[0]}},${{pt[1]}}`).join(" ");
@@ -538,14 +604,16 @@ def build_runtime_js(payload_json: str) -> str:
           const colCx=baseCx+(swap?(i===swap.i?swap.progress*colW:i===swap.j?-swap.progress*colW:0):0);
           const x = colCx - 0.5 * barW;
           g.appendChild(svgEl("rect", {{ x: x, y: baseY - barH, width: barW, height: barH, fill: el.color, stroke: selectedB.includes(i) ? DATA.look.ink_primary : "none", "stroke-width": selectedB.includes(i) ? 4 : 0, rx: 5, opacity: 0.92, "data-hf-bar": i }}));
-          if (n <= 8 && Number.isFinite(rawVal)) {{
-            const vTxt = svgEl("text", {{ x: colCx, y: baseY - barH - 8, fill: DATA.look.ink_primary, "font-size": 17, "font-weight": "600", "text-anchor": "middle", "font-variant-numeric": "tabular-nums" }});
+          const nonZero = (liveVals || el.bars.map(bb => bb.val)).filter(v => Math.abs(v) > 1e-12).length;
+          if ((n <= 8 || nonZero <= 8) && Number.isFinite(rawVal) && (n <= 8 || Math.abs(rawVal) > 1e-12)) {{
+            const vTxt = svgEl("text", {{ x: colCx, y: baseY - barH - px(10, 8), fill: DATA.look.ink_primary, "font-size": px(22, 17), "font-weight": "600", "text-anchor": "middle", "font-variant-numeric": "tabular-nums" }});
             vTxt.setAttribute("data-hf-bar-value",i);
-            vTxt.textContent = el.semantic_sweep ? Number(rawVal.toPrecision(12)).toString() : (Math.abs(rawVal) >= 100 ? rawVal.toFixed(0) : rawVal.toFixed(2));
+            vTxt.textContent = el.value_sig ? Number(rawVal.toPrecision(el.value_sig)).toString()
+              : (el.semantic_sweep ? Number(rawVal.toPrecision(12)).toString() : (Math.abs(rawVal) >= 100 ? rawVal.toFixed(0) : rawVal.toFixed(2)));
             g.appendChild(vTxt);
           }}
           if (i % Math.max(1, Math.ceil(n / 8)) === 0) {{
-            const txt = svgEl("text", {{ x: baseCx, y: baseY + 24, fill: DATA.look.ink_muted, "font-size": 18, "text-anchor": "middle" }});
+            const txt = svgEl("text", {{ x: baseCx, y: baseY + px(32, 24), fill: DATA.look.ink_muted, "font-size": px(24, 18), "text-anchor": "middle" }});
             txt.textContent = b.label;
             g.appendChild(txt);
           }}
@@ -945,6 +1013,55 @@ def build_runtime_js(payload_json: str) -> str:
         addText("=",cx,beamY-panH/2+font*0.25-10,bw*0.075,font,"equals",DATA.look.ink_muted);
         if(frame && idx>0) addText("Same operation on both sides",cx,by+bh*0.88,bw*0.86,Math.min(28,bh*0.06),"invariant",DATA.look.ink_muted);
         svgTarget.appendChild(g);
+      }} else if (el.kind === "concept_card" && el.concept_card && el.concept_card.mode === "panel") {{
+        const steps = el.concept_card.steps || [];
+        const shown = el.step_times ? el.step_times.filter(at => t >= at).length : steps.length;
+        const panel = document.createElement("div");
+        panel.setAttribute("data-hf-elem", el.id);
+        panel.setAttribute("data-hf-role", "panel");
+        const padP = px(34, 22);
+        panel.style.cssText = `position:absolute;left:${{Math.round(bx)}}px;top:${{Math.round(by)}}px;width:${{Math.round(bw)}}px;` +
+          `box-sizing:border-box;padding:${{padP}}px ${{padP}}px ${{Math.round(padP * 0.8)}}px;border-radius:${{px(22, 14)}}px;` +
+          `background:${{DATA.look.surface}};background:color-mix(in srgb, ${{DATA.look.surface}} 62%, transparent);` +
+          `color:${{DATA.look.ink_primary}};opacity:${{p}};`;
+        const title = document.createElement("div");
+        renderMathText(title, el.concept_card.title || "", false);
+        title.style.cssText = `font-size:${{px(40, 26)}}px;font-weight:700;line-height:1.15;margin-bottom:${{px(22, 14)}}px;color:${{DATA.look.ink_primary}};`;
+        panel.appendChild(title);
+        const rows = [];
+        steps.forEach((txt, i) => {{
+          if (i >= shown) return;
+          const row = document.createElement("div");
+          const current = i === shown - 1;
+          row.style.cssText = `display:flex;align-items:baseline;gap:${{px(14, 10)}}px;margin:${{px(12, 8)}}px 0;` +
+            `opacity:${{current ? 1 : 0.5}};`;
+          const dot = document.createElement("span");
+          dot.style.cssText = `flex:0 0 auto;width:${{px(10, 7)}}px;height:${{px(10, 7)}}px;border-radius:50%;` +
+            `background:${{current ? el.color : DATA.look.ink_muted}};transform:translateY(-${{px(4, 3)}}px);`;
+          const body = document.createElement("span");
+          body.style.cssText = `flex:1 1 auto;min-width:0;white-space:nowrap;font-size:${{px(34, 22)}}px;line-height:1.3;`;
+          const formula = String(txt).includes("$") || (MATH_LINE.test(txt) && (String(txt).match(/[A-Za-z]{{4,}}/g) || []).length <= 3);
+          body.dataset.formula = formula ? "1" : "0";
+          if (!formula) body.style.whiteSpace = "normal";
+          renderMathText(body, txt, formula);
+          row.appendChild(dot); row.appendChild(body);
+          panel.appendChild(row); rows.push(body);
+        }});
+        overlay.appendChild(panel);
+        // Fit: shrink a line (never below 24 px at 1080p) rather than wrapping inside a formula;
+        // only plain sentences that still do not fit are allowed to wrap between words.
+        const minFs = px(24, 17);
+        for (const body of rows) {{
+          let fs = px(34, 22);
+          if (body.dataset.formula !== "1") continue;
+          while (body.scrollWidth > body.clientWidth + 1 && fs > minFs) {{ fs -= 1; body.style.fontSize = fs + "px"; }}
+          if (body.scrollWidth > body.clientWidth + 1) body.style.whiteSpace = "normal";
+        }}
+        let guard = 0;
+        while (panel.offsetHeight > bh && guard++ < 12) {{
+          for (const body of rows) body.style.fontSize = Math.max(minFs, parseFloat(body.style.fontSize || px(34, 22)) - 2) + "px";
+        }}
+        panel.style.top = Math.round(by + Math.max(0, (bh - panel.offsetHeight) * 0.5)) + "px";
       }} else if (el.kind === "concept_card" && el.concept_card) {{
         const g = svgEl("g", {{ opacity: p, "data-hf-elem": el.id, "data-hf-role": "panel" }});
         const cw = Math.min(bw * 0.96, 1580);
@@ -1095,7 +1212,26 @@ def build_runtime_js(payload_json: str) -> str:
           : (el.text || el.label);
         const isReadout = annLabel.includes("=") || annLabel.includes("|");
         const fsAnn = isReadout ? Math.max(20, DATA.typo.body_px - 3) : DATA.typo.body_px;
-        if (isReadout) {{
+        if (el.callout_target && el.callout_target.length === 2) {{
+          // Callout: label on the graph with an arrow to the computed point it describes.
+          const fsC = px(28, 20);
+          const tw = annLabel.length * fsC * 0.55, th = fsC * 1.2;
+          const tx = el.text_pos[0], ty = el.text_pos[1];
+          const [gx, gy] = el.callout_target;
+          const sx = Math.max(tx - tw / 2, Math.min(tx + tw / 2, gx));
+          const sy = gy > ty ? ty + th * 0.35 : ty - th * 0.85;
+          const gC = svgEl("g", {{ opacity: p, "data-hf-elem": el.id, "data-hf-role": "callout" }});
+          if (Math.hypot(gx - sx, gy - sy) > 14) {{
+            gC.appendChild(svgEl("line", {{ x1: sx, y1: sy, x2: gx + (sx - gx) * 0.08, y2: gy + (sy - gy) * 0.08,
+              stroke: el.color, "stroke-width": px(3, 2.2), "marker-end": "url(#hf-arrow)" }}));
+          }}
+          gC.appendChild(svgEl("circle", {{ cx: gx, cy: gy, r: px(7, 5), fill: "none", stroke: el.color, "stroke-width": px(3, 2.2) }}));
+          const txt = svgEl("text", {{ x: tx, y: ty, fill: el.color, "font-size": fsC, "font-weight": "700", "text-anchor": "middle",
+            "paint-order": "stroke", stroke: DATA.look.ground, "stroke-width": px(6, 4) }});
+          txt.textContent = annLabel;
+          gC.appendChild(txt);
+          svgTarget.appendChild(gC);
+        }} else if (isReadout) {{
           const rw = Math.min(DATA.width * 0.42, Math.max(220, annLabel.length * fsAnn * 0.56 + 28));
           const rh = fsAnn * 1.65;
           const gAnn = svgEl("g", {{ opacity: p, "data-hf-elem": el.id }});

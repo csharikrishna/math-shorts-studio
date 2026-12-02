@@ -41,6 +41,7 @@ ObjectKind = Literal[
     "concept_card",
     "rectangle_set",
     "heatmap",
+    "band",
 ]
 
 EventOp = Literal[
@@ -97,6 +98,7 @@ CompositionKind = Literal[
     "parameter_sweep_with_response",
     "vector_field_with_trajectory",
     "state_with_conserved_chart",
+    "plot_with_panel",
 ]
 
 
@@ -186,7 +188,7 @@ class SceneObject(BaseModel):
     count: Optional[int] = None
     group_size: Optional[int] = None
     steps_list: list[str] = Field(default_factory=list)
-    card_mode: Literal["steps", "practice"] = "steps"
+    card_mode: Literal["steps", "practice", "panel"] = "steps"
     lhs_text: Optional[str] = None
     rhs_text: Optional[str] = None
 

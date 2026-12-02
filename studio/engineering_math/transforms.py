@@ -21,6 +21,7 @@ from studio.advanced.capability import (
     p_int_vector, p_vector,
 )
 from studio.advanced.visuals import (
+    Band, Callout,
     Beat, BarsView, Curve, HeatmapView, Marker, Mover, PlotView, Region, Segment, TableView, padded_range,
 )
 from studio.ai.expr import compile_expr
@@ -87,7 +88,17 @@ def _fs_compute(p):
     return {"a": co.a, "b": co.b, "amplitudes": amps, "orders": orders, "x": _sub(ps["x"]), "f": _sub(ps["f"]),
             "sums": [_sub(ps["partial_sums"][n]) for n in orders],
             "rms_error": [ps["rms_error"][n] for n in orders], "mean_square": float(np.mean(ps["f"] ** 2)),
-            "nonzero_harmonics": [int(k + 1) for k in np.flatnonzero(amps > 1e-12)]}
+            "nonzero_harmonics": [int(k + 1) for k in np.flatnonzero(amps > 1e-12)],
+            "gibbs": _square_gibbs(kind, amp, period, n_max)}
+
+
+def _square_gibbs(kind: str, amp: float, period: float, n_max: int) -> dict:
+    """Overshoot of the last partial sum next to the jump at x = 0 (square wave only), from the engine."""
+    if kind != "square":
+        return {}
+    row = sg.gibbs_overshoot([n_max], amplitude=amp)["rows"][0]
+    return {"x_peak": row["x_peak"] * period / (2 * math.pi), "peak": row["peak"],
+            "percent_of_jump": 100 * row["overshoot_fraction"]}
 
 
 def _fs_oracle(p, e):
@@ -126,9 +137,23 @@ def _fs_teach(p, e):
     odd_only = kind in ("square", "triangle")
     beats.append(Beat("Only odd harmonics appear, because the wave has half-wave symmetry." if odd_only else
                       "Every harmonic appears, with amplitudes shrinking like one over n."))
+    callouts, bands = (), ()
+    g = e.get("gibbs") or {}
+    if g:
+        last = e["sums"][-1]
+        lo_hi = [(min(a, b), max(a, b)) for a, b in zip(e["f"], last)]
+        bands = (Band("err", upper=tuple((x, h) for x, (_, h) in zip(xs, lo_hi)),
+                      lower=tuple((x, l) for x, (l, _) in zip(xs, lo_hi)), role="danger", label="error"),)
+        span = yr[1] - yr[0]
+        callouts = (Callout("gibbs", target=(g["x_peak"], g["peak"]),
+                            text_at=(g["x_peak"] + 0.22 * (xs[-1] - xs[0]), min(yr[1] - 0.06 * span, g["peak"] + 0.10 * span)),
+                            text=f"≈ {fmt(g['percent_of_jump'], 3)}% overshoot (Gibbs)", role="highlight"),)
+        beats.append(Beat("The shaded gap is the error that remains, and it crowds next to the jump.", show=("err",)))
+        beats.append(Beat(f"There the sum overshoots by about {fmt(g['percent_of_jump'], 3)} percent of the jump, "
+                          "and more harmonics do not remove it.", show=("gibbs",)))
     plot = PlotView(title="Building a wave from sinusoids", x_range=padded_range(xs, 0.02), y_range=yr,
-                    x_label="x", y_label="value", curves=tuple(curves), beats=tuple(beats),
-                    panel_title="Partial sums S_N", evidence=("sums", "rms_error"))
+                    x_label="x", y_label="f(x)", curves=tuple(curves), beats=tuple(beats), bands=bands, callouts=callouts,
+                    panel_title="Partial sums", evidence=("sums", "rms_error", "gibbs"))
     amps = e["amplitudes"][:12]
     frames = [(float(k), tuple(amps[:k] + [0.0] * (len(amps) - k)), (k - 1,)) for k in range(1, len(amps) + 1)]
     bars = BarsView(title="Harmonic amplitudes", values=tuple(amps), labels=tuple(f"n={k}" for k in range(1, len(amps) + 1)),
@@ -142,10 +167,13 @@ def _fs_teach(p, e):
     return Teaching(
         hook="How can smooth sine waves add up to a wave with sharp corners or jumps?",
         intuition="Each harmonic fixes the shape at a finer scale; adding more of them refines the outline.",
-        steps=(Step("f(x) ≈ a₀/2 + Σ aₙ cos(nω₀x) + bₙ sin(nω₀x)", "A periodic function is a sum of harmonics."),
-               Step("aₙ = (2/P)∫ f cos(nω₀x) dx,  bₙ = (2/P)∫ f sin(nω₀x) dx",
-                    "Each coefficient measures how much of that harmonic the wave contains."),
-               Step("mean square error = power in the omitted harmonics (Parseval)",
+        steps=(Step(r"$f(x) \approx \tfrac{a_0}{2} + \sum_{n} \big(a_n \cos n\omega_0 x + b_n \sin n\omega_0 x\big)$",
+                    "A periodic function is a sum of harmonics."),
+               Step(r"$a_n = \tfrac{2}{P}\int_P f\,\cos(n\omega_0 x)\,dx$",
+                    "Each cosine coefficient measures how much of that harmonic the wave contains."),
+               Step(r"$b_n = \tfrac{2}{P}\int_P f\,\sin(n\omega_0 x)\,dx$",
+                    "The sine coefficients do the same for the sine harmonics."),
+               Step(r"$\overline{(f - S_N)^2} = \tfrac{1}{2}\sum_{n>N} (a_n^2 + b_n^2)$",
                     "Dropping harmonics loses exactly their share of the power.")),
         visuals=(plot, bars),
         takeaway="A Fourier series rebuilds a periodic wave harmonic by harmonic, and the error shrinks as more are kept.",

@@ -218,6 +218,9 @@ def verify_scene_plan_detailed(plan: VideoPlanV3, require_claims: bool = False) 
                     issues.append(f"{where} obj {obj.id}: points_list contains non-finite coordinates.")
                 elif len(obj.points_list) < 2 and len(obj.node_labels) < 2:
                     issues.append(f"{where} obj {obj.id}: graph_network requires >= 2 nodes in points_list or node_labels.")
+            elif obj.kind == "band":
+                if len(obj.points_list) < 4 or not all_coords_finite(obj.points_list):
+                    issues.append(f"{where} obj {obj.id}: band needs at least 4 finite outline points.")
             elif obj.kind == "heatmap":
                 cells = int(obj.rows or 0) * int(obj.cols or 0)
                 if cells < 1 or len(obj.values) != cells or any(not math.isfinite(v) for v in obj.values):

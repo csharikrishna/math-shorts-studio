@@ -238,6 +238,8 @@ def _narrated_texts(scenes: list[SceneV3]) -> list[str]:
             texts.extend(o.steps_list)
             texts.extend(c for r in o.matrix_rows for c in r)
             texts.extend(c for r in o.table_rows for c in r)
+            if o.kind == "annotation" and o.text:
+                texts.append(o.text)  # on-graph callouts must also be traceable to evidence
     return texts
 
 
@@ -282,7 +284,7 @@ def build_lesson(capability_id: str, inputs: dict[str, Any] | None = None, *,
     if FORMATS[format_name].is_vertical:
         adapted = []
         for sc in scenes:
-            if sc.composition == "side_by_side_comparison":
+            if sc.composition in ("side_by_side_comparison", "plot_with_panel"):
                 objs = [o.model_copy(update={"panel_slot": "bottom"}) if o.kind == "concept_card" and o.panel_slot == "right" else o
                         for o in sc.objects]
                 adapted.append(sc.model_copy(update={"composition": "stacked_comparison", "objects": objs}))

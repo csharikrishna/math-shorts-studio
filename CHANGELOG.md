@@ -4,6 +4,16 @@ All notable changes to Math Shorts Studio are documented in this file. Format fo
 
 ## [Unreleased]
 
+### Added
+- Professional lesson design system for advanced lessons:
+  - Borderless step panel (`card_mode="panel"`) rendered with KaTeX. `$...$` segments in `Step` lines are typeset, formula lines shrink to fit instead of wrapping mid-expression, prose wraps at full size, the current step is bright and earlier steps dim, and `x_k` / `x_{head}` become real subscripts.
+  - Resolution-scaled type scale (ticks 24 px, axis labels 28 px, panel body 34 px, titles 40 px at 1080p), 3-5 round ticks, faint solid grid, no axes frame outline.
+  - `plot_with_panel` composition (visual 60 % / panel 37 % in 16:9, stacked in 9:16).
+  - Direct labels at the end of each labelled curve path, replacing legend boxes for curves.
+  - `Callout` (text plus arrow to a computed point) and `Band` (shaded region between two computed curves, new `band` scene kind). Callout text is covered by the narrated-number traceability check.
+  - Advanced bar charts show values to 4 significant figures (display and semantic frame check agree). K-12 bar charts are unchanged.
+- Fourier series lesson: LaTeX-typeset coefficient formulas, shaded error band, and an engine-measured Gibbs overshoot callout.
+
 ### Fixed
 - Filtered hidden elements from recap scenes (`_final_plot_view` in `studio/advanced/planner.py`) so derivation and summary scenes render only elements visible at the end of `view.beats` with accurate legends (verified on Fourier partial sums).
 - Folded excess multi-target animations into the final recap row in `_panel_scene` so multi-centroid replays finish converging alongside single-curve animations.

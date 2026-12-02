@@ -38,6 +38,11 @@ def _slot_box(
 ) -> tuple[float, float, float, float]:
     """Compute responsive bounding box inside safe stage respecting aspect ratio."""
     pad = 16.0
+    if eff_comp == "plot_with_panel" and aspect_label != "9:16":
+        # Professional lesson layout: the visual gets 60% of the stage, the step panel the rest.
+        if slot == "right":
+            return (stage_x + stage_w * 0.63, stage_y, stage_w * 0.37, stage_h)
+        return (stage_x, stage_y, stage_w * 0.60, stage_h)
     if slot == "left" or (slot == "auto" and eff_comp == "side_by_side_comparison"):
         if aspect_label == "9:16" or eff_comp == "stacked_comparison":
             return (stage_x, stage_y + stage_h * 0.08, stage_w, stage_h * 0.48)
@@ -203,6 +208,7 @@ def compile_scene_object_element(
             cy_q = max(float(yr[0]), min(float(yr[1]), float(q[1])))
             return _to_px([cx_q, cy_q], ax_box, xr, yr)
         el["polyline"] = [_clamp_pt(pt) for pt in raw_pts]
+        el["direct_label"] = bool(obj.point_label and obj.label)
         if obj.kind == "function_plot" and obj.area_fill_interval:
             bounds = obj.area_fill_interval
             if len(bounds) != 2 or not xr[0] <= bounds[0] < bounds[1] <= xr[1] or not yr[0] <= 0 <= yr[1]:
@@ -216,6 +222,8 @@ def compile_scene_object_element(
         sw_max = max((abs(float(bv)) for kf in (getattr(obj, "sweep_keyframes", []) or []) for bv in (getattr(kf, "bar_values", []) or [])), default=0.0)
         mx = max(max((abs(v) for v in vals), default=1.0), sw_max) or 1.0
         el["bars_max_val"] = round(mx, 5)
+        if obj.count:  # advanced lessons: display values with this many significant figures
+            el["value_sig"] = int(obj.count)
         el["bars"] = [
             {"label": obj.bar_labels[i] if i < len(obj.bar_labels) else str(i), "val": v, "frac": round(abs(v) / mx, 4)}
             for i, v in enumerate(vals)
@@ -276,6 +284,8 @@ def compile_scene_object_element(
         el["text_pos"] = [round(resolved_b.cx, 1), round(resolved_b.cy + tp.body_px * 0.34, 1)]
         el["box"] = [round(resolved_b.x, 1), round(resolved_b.y, 1), round(resolved_b.w, 1), round(resolved_b.h, 1)]
         el["text"] = _pretty_math_label(lbl_s) if any(tok in lbl_s for tok in ("\\", "_", "^")) else lbl_s.replace("lambda", "λ")
+        if obj.coords and obj.end_coords and obj.line_arrow:
+            el["callout_target"] = list(_to_px(obj.end_coords, ax_box, xr, yr))
         ann_idx_local += 1
     elif obj.kind == "heatmap":
         vals = [float(v) for v in obj.values]
@@ -289,6 +299,9 @@ def compile_scene_object_element(
                          "row_labels": list(obj.node_labels), "col_labels": list(obj.bar_labels),
                          "lo": lo, "hi": hi if hi > lo else lo + 1.0, "diverging": diverging,
                          "digits": int(obj.count if obj.count is not None else 2), "title": obj.label}
+    elif obj.kind == "band":
+        xr, yr, ax_box = axes_specs.get(obj.axes_id or "", (default_geom_xr, default_geom_yr, box))
+        el["band"] = [_to_px(q[:2], ax_box, xr, yr) for q in obj.points_list]
     elif obj.kind == "matrix":
         el["matrix"] = obj.matrix_rows or [["a", "b"], ["c", "d"]]
     elif obj.kind == "table":

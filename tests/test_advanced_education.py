@@ -124,8 +124,10 @@ class TestLessonContracts(unittest.TestCase):
             sc = next(s for s in plan_fit.scenes if s.scene_id == sc_id)
             series = [o for o in sc.objects if o.kind == "data_series"]
             self.assertEqual([o.label for o in series], ["square wave", "S15"])
+            # Curves are labelled directly at their ends, so no legend box repeats them.
+            self.assertTrue(all(o.point_label for o in series))
             ax = next(o for o in sc.objects if o.kind == "axes")
-            self.assertEqual([item[0] for item in ax.legend_items], ["square wave", "S15"])
+            self.assertFalse({"square wave", "S15"} & {item[0] for item in ax.legend_items})
 
     def test_kmeans_centroid_markers_and_legend(self):
         from studio.ai.visual_intelligence import apply_visual_intelligence_and_fit

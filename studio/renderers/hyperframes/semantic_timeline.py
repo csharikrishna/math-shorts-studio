@@ -115,7 +115,8 @@ def checkpoint(*, scene_id: str, element: dict[str, Any], u: float,
         for i, v in enumerate(values):
             expected[f"bar_height_{i}"] = element["box"][3] * .62 * v / scale
             if len(values) <= 8:
-                expected[f"bar_value_{i}"] = format(v, ".12g")
+                sig = element.get("value_sig")
+                expected[f"bar_value_{i}"] = format(float(format(v, f".{sig}g")), ".12g") if sig else format(v, ".12g")
     elif kind == "equation_balance":
         expected = {name: k[name] for name in ("lhs", "rhs", "operation")}
         if not expected["lhs"] or not expected["rhs"]:

@@ -117,6 +117,30 @@ class Field:
 
 
 @dataclass(frozen=True)
+class Callout:
+    """Annotation on the graph: text placed at ``text_at`` with an arrow to ``target``.
+
+    The text must come from computed evidence (e.g. a measured overshoot)."""
+
+    id: str
+    target: tuple[float, float]
+    text_at: tuple[float, float]
+    text: str
+    role: str = "highlight"
+
+
+@dataclass(frozen=True)
+class Band:
+    """Shaded region between two computed curves sampled at the same x values (e.g. an error)."""
+
+    id: str
+    upper: tuple[tuple[float, float], ...]
+    lower: tuple[tuple[float, float], ...]
+    role: str = "danger"
+    label: str = ""
+
+
+@dataclass(frozen=True)
 class PlotView:
     title: str
     beats: tuple[Beat, ...]
@@ -131,6 +155,8 @@ class PlotView:
     movers: tuple[Mover, ...] = ()
     vectors: tuple[MovingVector, ...] = ()
     fields: tuple[Field, ...] = ()
+    bands: tuple[Band, ...] = ()
+    callouts: tuple[Callout, ...] = ()
     equal_aspect: bool = False
     panel_title: str = ""                 # side panel heading when beats carry steps
     evidence: tuple[str, ...] = ()        # evidence keys this view displays (claim binding)
@@ -263,6 +289,13 @@ def view_elements(view: View, prefix: str) -> tuple[list[SceneObject], dict[str,
             objs.append(SceneObject(id=pid(_check_id(f.id)), kind="vector_field", persist=False, axes_id=ax,
                                     dx_expr=f.dx, dy_expr=f.dy, var_names=list(f.var_names),
                                     x_range=xr, y_range=yr, color_role=f.role))
+        for b in view.bands:
+            if len(b.upper) < 2 or len(b.upper) != len(b.lower):
+                raise VisualSpecError(f"band {b.id} needs matching upper and lower samples")
+            pts = [list(map(float, q)) for q in (*b.upper, *reversed(b.lower))]
+            _finite(*(c for q in pts for c in q))
+            objs.append(SceneObject(id=pid(_check_id(b.id)), kind="band", persist=False, axes_id=ax,
+                                    points_list=pts, color_role=b.role, label=b.label))
         for r in view.regions:
             _finite(*(c for v in r.vertices for c in v))
             objs.append(SceneObject(id=pid(_check_id(r.id)), kind="polygon", persist=False, axes_id=ax,
@@ -271,17 +304,24 @@ def view_elements(view: View, prefix: str) -> tuple[list[SceneObject], dict[str,
             if c.parametric:
                 objs.append(SceneObject(id=pid(_check_id(c.id)), kind="parametric_curve", persist=False, axes_id=ax,
                                         expr=c.parametric, t_range=list(c.t_range or (0.0, 2 * math.pi)),
-                                        color_role=c.role, label=c.label))
+                                        color_role=c.role, label=c.label, point_label=bool(c.label)))
             elif c.expr:
                 objs.append(SceneObject(id=pid(_check_id(c.id)), kind="function_plot", persist=False, axes_id=ax,
-                                        expr=c.expr, color_role=c.role, label=c.label))
+                                        expr=c.expr, color_role=c.role, label=c.label, point_label=bool(c.label)))
             else:
                 if len(c.points) < 2:
                     raise VisualSpecError(f"curve {c.id} needs an expression or at least two points")
                 _finite(*(v for p in c.points for v in p))
                 objs.append(SceneObject(id=pid(_check_id(c.id)), kind="data_series", persist=False, axes_id=ax,
                                         points_list=[[float(p[0]), float(p[1])] for p in c.points],
-                                        color_role=c.role, label=c.label))
+                                        color_role=c.role, label=c.label, point_label=bool(c.label)))
+        for co in view.callouts:
+            _finite(*co.target, *co.text_at)
+            if not co.text.strip() or len(co.text) > 48:
+                raise VisualSpecError(f"callout {co.id} needs 1-48 characters of text")
+            objs.append(SceneObject(id=pid(_check_id(co.id)), kind="annotation", persist=False, axes_id=ax,
+                                    coords=list(map(float, co.text_at)), end_coords=list(map(float, co.target)),
+                                    text=co.text, color_role=co.role, line_arrow=True))
         for s in view.segments:
             _finite(*s.start, *s.end)
             objs.append(SceneObject(id=pid(_check_id(s.id)), kind="vector" if s.arrow else "line", persist=False,
@@ -366,7 +406,7 @@ def view_elements(view: View, prefix: str) -> tuple[list[SceneObject], dict[str,
             _finite(par, *vals)
             kfs.append(SweepKeyframe(param=float(par), u=u, bar_values=list(map(float, vals)),
                                      bar_highlight_indices=list(hi)))
-        objs.append(SceneObject(id=pid(_check_id(view.id)), kind="bar_chart", persist=False,
+        objs.append(SceneObject(id=pid(_check_id(view.id)), kind="bar_chart", persist=False, count=4,
                                 values=list(map(float, view.values)), bar_labels=list(view.labels),
                                 label=view.title, sweep_keyframes=kfs, param_name="u" if kfs else None,
                                 panel_slot="left" if _has_steps(view) else "auto"))
@@ -475,12 +515,12 @@ def compile_view(view: View, *, scene_id: str, lead: tuple[str, ...] = (),
         card_id = f"{prefix}_steps"
         objs.append(SceneObject(id=card_id, kind="concept_card", persist=False, panel_slot="right",
                                 label=view.panel_title or "Computed steps", steps_list=steps,
-                                step_anchor_marks=step_marks, color_role="highlight"))
+                                step_anchor_marks=step_marks, color_role="highlight", card_mode="panel"))
         events.append(AnimationEvent(op="reveal", target_id=card_id, anchor_mark=step_marks[0]))
     # Events must follow narration order: unanchored setup first, then by bookmark position.
     order = {f"{prefix}_b{i}": i for i in range(len(beats))}
     events.sort(key=lambda ev: -1 if ev.anchor_mark is None else order[ev.anchor_mark])
-    composition = "side_by_side_comparison" if steps else _composition(view)
+    composition = "plot_with_panel" if steps else _composition(view)
     return SceneV3(scene_id=scene_id, purpose=view.title, narration=" ".join(parts),
                    composition=composition, objects=objs, events=events, claims=list(claims or []),
                    sfx_cue="whoosh_soft" if any(b.animate for b in beats) else "pop_marimba")
@@ -548,7 +588,7 @@ def padded_range(values: list[float], frac: float = 0.12, min_span: float = 1.0)
 
 
 __all__ = [
-    "Beat", "Curve", "Marker", "Segment", "Region", "Mover", "MovingVector", "Field", "PlotView",
+    "Beat", "Band", "Callout", "Curve", "Marker", "Segment", "Region", "Mover", "MovingVector", "Field", "PlotView",
     "HeatmapView", "MatrixView", "TableView", "BarsView", "NetworkView", "View", "VisualSpecError",
     "compile_view", "view_object_ids", "plot_marker_claims", "bars_claims", "frames_from_states",
     "padded_range", "field",
