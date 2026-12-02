@@ -356,7 +356,7 @@ def build_runtime_js(payload_json: str) -> str:
           if (Math.abs(scaled - Math.round(scaled)) > 0.05) dec = Math.min(6, dec + 1);
           dec = Math.min(6, dec);
           const s = v.toFixed(dec);
-          return dec > 0 ? s.replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "") : s;
+          return dec > 0 ? s.replace(/(\\.\\d*?[1-9])0+$/, "$1").replace(/\\.0+$/, "") : s;
         }};
         const xNice = niceTicks(xr[0], xr[1]);
         const yNice = niceTicks(yr[0], yr[1]);
@@ -396,7 +396,20 @@ def build_runtime_js(payload_json: str) -> str:
           el.legend_items.forEach((li, lIdx) => {{
             const lx = bx + bw - 8;
             const ly = Math.max(22, by + 20 + lIdx * 26);
-            g.appendChild(svgEl("circle", {{ cx: lx - 8, cy: ly - 5, r: 5.5, fill: li.color }}));
+            const shp = li.shape || "dot";
+            if (shp === "cross") {{
+              const d = 5.2, cxL = lx - 8, cyL = ly - 5;
+              g.appendChild(svgEl("line", {{ x1: cxL - d, y1: cyL - d, x2: cxL + d, y2: cyL + d, stroke: li.color, "stroke-width": 2.6, "stroke-linecap": "round" }}));
+              g.appendChild(svgEl("line", {{ x1: cxL - d, y1: cyL + d, x2: cxL + d, y2: cyL - d, stroke: li.color, "stroke-width": 2.6, "stroke-linecap": "round" }}));
+            }} else if (shp === "ring") {{
+              g.appendChild(svgEl("circle", {{ cx: lx - 8, cy: ly - 5, r: 6.0, fill: DATA.look.ground, stroke: li.color, "stroke-width": 2.4 }}));
+              g.appendChild(svgEl("circle", {{ cx: lx - 8, cy: ly - 5, r: 2.2, fill: li.color }}));
+            }} else if (shp === "diamond") {{
+              const cxL = lx - 8, cyL = ly - 5, d = 6.2;
+              g.appendChild(svgEl("polygon", {{ points: `${{cxL}},${{cyL-d}} ${{cxL+d}},${{cyL}} ${{cxL}},${{cyL+d}} ${{cxL-d}},${{cyL}}`, fill: li.color }}));
+            }} else {{
+              g.appendChild(svgEl("circle", {{ cx: lx - 8, cy: ly - 5, r: 5.5, fill: li.color }}));
+            }}
             const lt = svgEl("text", {{ x: lx - 18, y: ly, fill: DATA.look.ink_primary, "font-size": Math.max(16, DATA.typo.body_px - 7), "text-anchor": "end", "font-weight": "600" }});
             lt.textContent = li.label;
             g.appendChild(lt);
@@ -438,7 +451,29 @@ def build_runtime_js(payload_json: str) -> str:
           : (el.orbit && el.orbit.length > 1
             ? el.orbit[Math.min(el.orbit.length - 1, Math.floor((el.orbit.length - 1) * easeInOutCubic((t - el.show_at) / Math.max(0.5, el.hide_at - el.show_at))))]
             : el.point);
-        svgTarget.appendChild(svgEl("circle", {{ cx: pt[0], cy: pt[1], r: 9 * springEval(t - el.show_at, enterDur, 0.72, 180), fill: el.color, stroke: DATA.look.ground, "stroke-width": 2, "data-hf-elem": el.id }}));
+        const spScale = springEval(t - el.show_at, enterDur, 0.72, 180);
+        const mStyle = el.marker_style || "dot";
+        if (mStyle === "cross") {{
+          const gPt = svgEl("g", {{ "data-hf-elem": el.id, "data-hf-style": "cross", cx: pt[0], cy: pt[1] }});
+          const arm = 9 * spScale;
+          gPt.appendChild(svgEl("circle", {{ cx: pt[0], cy: pt[1], r: 13.5 * spScale, fill: DATA.look.ground, "fill-opacity": 0.86, stroke: el.color, "stroke-width": 2.0, "stroke-opacity": 0.55 }}));
+          gPt.appendChild(svgEl("line", {{ x1: pt[0] - arm, y1: pt[1] - arm, x2: pt[0] + arm, y2: pt[1] + arm, stroke: el.color, "stroke-width": 4.2, "stroke-linecap": "round" }}));
+          gPt.appendChild(svgEl("line", {{ x1: pt[0] - arm, y1: pt[1] + arm, x2: pt[0] + arm, y2: pt[1] - arm, stroke: el.color, "stroke-width": 4.2, "stroke-linecap": "round" }}));
+          svgTarget.appendChild(gPt);
+        }} else if (mStyle === "ring") {{
+          const gPt = svgEl("g", {{ "data-hf-elem": el.id, "data-hf-style": "ring", cx: pt[0], cy: pt[1] }});
+          gPt.appendChild(svgEl("circle", {{ cx: pt[0], cy: pt[1], r: 13.5 * spScale, fill: DATA.look.ground, "fill-opacity": 0.90, stroke: el.color, "stroke-width": 3.5 }}));
+          gPt.appendChild(svgEl("circle", {{ cx: pt[0], cy: pt[1], r: 4.8 * spScale, fill: el.color }}));
+          svgTarget.appendChild(gPt);
+        }} else if (mStyle === "diamond") {{
+          const d = 11.5 * spScale;
+          svgTarget.appendChild(svgEl("polygon", {{
+            points: `${{pt[0]}},${{pt[1]-d}} ${{pt[0]+d}},${{pt[1]}} ${{pt[0]}},${{pt[1]+d}} ${{pt[0]-d}},${{pt[1]}}`,
+            fill: el.color, stroke: DATA.look.ground, "stroke-width": 2.2, "data-hf-elem": el.id, cx: pt[0], cy: pt[1]
+          }}));
+        }} else {{
+          svgTarget.appendChild(svgEl("circle", {{ cx: pt[0], cy: pt[1], r: 9 * spScale, fill: el.color, stroke: DATA.look.ground, "stroke-width": 2, "data-hf-elem": el.id }}));
+        }}
         if (el.point_label && el.label) {{
           const tag = svgEl("text", {{fill:DATA.look.ink_primary,"font-weight":"700","text-anchor":"middle"}});
           fitTeachingLabel(tag,el.label,Math.max(60,Math.min(200,bw*.7)),22);
@@ -955,7 +990,7 @@ def build_runtime_js(payload_json: str) -> str:
         const cx0 = bx + (bw - cw) * 0.5;
         const isBottomStack = (el.panel_slot === "bottom") || (DATA.height > DATA.width && by > DATA.height * 0.42);
         const cy0 = isBottomStack
-          ? by + Math.min(28, Math.max(8, (bh - fit.cardH) * 0.14))
+          ? by + (bh - fit.cardH) * 0.30
           : by + (bh - fit.cardH) * 0.5;
         g.appendChild(svgEl("rect", {{x: cx0, y: cy0, width: cw, height: fit.cardH, rx: 18, fill: DATA.look.surface, stroke: el.color, "stroke-width": 2.0}}));
         let y = cy0 + pad;

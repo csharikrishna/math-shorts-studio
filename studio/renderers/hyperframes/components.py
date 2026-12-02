@@ -23,6 +23,7 @@ def _role_color(design: DesignSpec, role: str) -> str:
         "success": lk.success,
         "highlight": lk.accent_highlight,
         "danger": lk.danger,
+        "ink_primary": lk.ink_primary,
     }.get(role, lk.accent_primary)
 
 
@@ -39,16 +40,20 @@ def _slot_box(
     pad = 16.0
     if slot == "left" or (slot == "auto" and eff_comp == "side_by_side_comparison"):
         if aspect_label == "9:16" or eff_comp == "stacked_comparison":
-            return (stage_x, stage_y, stage_w, stage_h * 0.52)
+            return (stage_x, stage_y + stage_h * 0.08, stage_w, stage_h * 0.48)
         if slot == "left":
             return (stage_x, stage_y, stage_w * 0.48, stage_h)
     if slot == "right":
         if aspect_label == "9:16" or eff_comp == "stacked_comparison":
-            return (stage_x, stage_y + stage_h * 0.56, stage_w, stage_h * 0.44)
+            return (stage_x, stage_y + stage_h * 0.60, stage_w, stage_h * 0.36)
         return (stage_x + stage_w * 0.52, stage_y, stage_w * 0.48, stage_h)
     if slot == "top":
+        if aspect_label == "9:16" or eff_comp == "stacked_comparison":
+            return (stage_x, stage_y + stage_h * 0.08, stage_w, stage_h * 0.48)
         return (stage_x, stage_y, stage_w, stage_h * 0.52)
     if slot == "bottom":
+        if aspect_label == "9:16" or eff_comp == "stacked_comparison":
+            return (stage_x, stage_y + stage_h * 0.60, stage_w, stage_h * 0.36)
         return (stage_x, stage_y + stage_h * 0.56, stage_w, stage_h * 0.44)
     if eff_comp == "main_with_equation_panel":
         return (stage_x + pad, stage_y + 18.0, stage_w - 2 * pad, stage_h - 32.0)
@@ -125,10 +130,15 @@ def compile_scene_object_element(
         "box": [round(v, 1) for v in box],
         "label": obj.label,
         "point_label": obj.point_label,
+        "marker_style": getattr(obj, "marker_style", "dot") or "dot",
         "x_label": getattr(obj, "x_label", "") or "",
         "y_label": getattr(obj, "y_label", "") or "",
         "legend_items": [
-            {"label": item[0], "color": _role_color(design, item[1] if len(item) > 1 else "primary")}
+            {
+                "label": item[0],
+                "color": _role_color(design, item[1] if len(item) > 1 else "primary"),
+                "shape": item[2] if len(item) > 2 else "dot",
+            }
             for item in (getattr(obj, "legend_items", []) or [])
             if item
         ],
