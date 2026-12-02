@@ -1,6 +1,6 @@
 # V6.0 Final Acceptance Report
 
-**Branch:** `feature/v6-advanced-education` (PR #9 targeting `main`)
+**Branch:** `fix/v6-visual-and-audit-fixes` (branched off `main` after PR #9 merge)
 
 ---
 
@@ -11,10 +11,11 @@ Generated strictly by `uv run --frozen python -m studio.advanced coverage` (`V6_
 | Domain | Capabilities | Plan Verified | Renderer Compiled | Media Verified | Topics Covered / Total |
 |---|---:|---:|---:|---:|---|
 | `engineering_math` | 88 | 88 | 88 | 5 | **143 / 144** (`11` Media verified, `132` Renderer integrated, `1` Not started) |
-| `ai_ml` | 88 | 88 | 88 | 5 | **160 / 161** (`16` Media verified, `144` Renderer integrated, `1` Not started) |
-| **Total** | **176** | **176** | **176** | **10** | **303 / 305** |
+| `ai_ml` | 88 | 88 | 88 | 6 | **160 / 161** (`18` Media verified, `142` Renderer integrated, `1` Not started) |
+| **Total** | **176** | **176** | **176** | **11** | **303 / 305** |
 
 - **Total Independent Oracle Checks:** `2,179` checks passing deterministically across all capability examples.
+- **Verification Scope (Honest Disclosure):** Only **11 / 176** capabilities were rendered to MP4 via HyperFrames and visually inspected via decoded frames (`acceptance/v6/media_reviews.json`). The remaining **165 / 176** capabilities are verified up to math oracle, scene-claim checks, and HyperFrames compilation only (their visual output on screen has not been rendered).
 - **Uncovered Topics (Honest Scope):**
   1. `engineering_math / numerical_methods / Numerical linear systems`: direct linear solvers, LU, QR, and condition numbers are covered in `linear_algebra`, whereas iterative solvers (Jacobi / Gauss–Seidel / conjugate gradient) do not have dedicated functions in `studio/mathcore/`.
   2. `ai_ml / unsupervised / UMAP fundamentals`: deliberately unimplemented (`studio/mathcore/ml/cluster.py::NOT_IMPLEMENTED = ("umap",)`).
@@ -33,7 +34,7 @@ Generated strictly by `uv run --frozen python -m studio.advanced coverage` (`V6_
 | `engineering_math` | `probability_statistics` | 10 | 10 | 10 | 21 | 2 | 19 | 0 |
 | `ai_ml` | `classical_ml` | 19 | 19 | 19 | 27 | 2 | 25 | 0 |
 | `ai_ml` | `unsupervised` | 7 | 7 | 7 | 11 | 1 | 9 | 1 |
-| `ai_ml` | `deep_learning` | 14 | 14 | 14 | 26 | 0 | 26 | 0 |
+| `ai_ml` | `deep_learning` | 14 | 14 | 14 | 26 | 2 | 24 | 0 |
 | `ai_ml` | `computer_vision` | 7 | 7 | 7 | 16 | 4 | 12 | 0 |
 | `ai_ml` | `nlp` | 6 | 6 | 6 | 16 | 0 | 16 | 0 |
 | `ai_ml` | `transformers` | 10 | 10 | 10 | 26 | 7 | 19 | 0 |
@@ -46,17 +47,17 @@ Generated strictly by `uv run --frozen python -m studio.advanced coverage` (`V6_
 
 | Capability ID | Format | Duration (s) | QA Score | Verdict | Inspection Notes |
 |---|---|---:|---:|---|---|
-| `em.linear_algebra.transformations_determinant` | `widescreen_hd` | 73.16 | 100.0 | `pass` | `publication_approved`; 5/5 semantic endpoints verified; sharp basis vectors & shear polygon |
-| `em.multivariable_calculus.gradient_directional` | `widescreen_hd` | 120.68 | 100.0 | `pass` | `publication_approved`; 5/5 semantic endpoints; directional derivative cosine sweep crisp |
-| `em.differential_equations.linear_phase_portraits` | `widescreen_hd` | 79.48 | 94.0 | `pass` | `publication_approved`; 3/3 semantic endpoints; inward spiral trajectory over vector field clear |
-| `em.transforms_signals.fourier_series` | `widescreen_hd` | 104.83 | 100.0 | `pass` | `publication_approved` after fixing `>8` bar DOM expectation in `semantic_timeline.py` |
-| `em.probability_statistics.bayes_theorem` | `shorts_hd` | 40.13 | 100.0 | `pass` | `publication_approved` on 9:16 `stacked_comparison`; sequential bars + clear takeaway |
-| `ml.classical_ml.logistic_regression` | `widescreen_hd` | 123.45 | 100.0 | `pass` | `publication_approved`; 3/3 semantic endpoints; linear decision region & loss descent crisp |
-| `ml.unsupervised.kmeans_clustering` | `shorts_hd` | 37.56 | 100.0 | `pass` | `publication_approved` (from 78.0 after portrait `stacked_comparison` & takeaway truncation) |
-| `ml.deep_learning.backpropagation_weight_updates` | `widescreen_hd` | 134.76 | 84.0 | `fail` | `review_required`: `animation_meaningfulness` failed (`3/7` animated scenes; static `NetworkView` lacks edge-flow keyframes; narrow y-ticks round to `0.6`/`0.7`) |
-| `ml.computer_vision.conv2d_kernels` | `shorts_hd` | 38.48 | 100.0 | `pass` | `publication_approved` (from 72.0 after adding progressive Sobel-x sweep frames & portrait fix) |
-| `ml.transformers.scaled_dot_product_attention` | `widescreen_hd` | 141.88 | 100.0 | `pass` | `publication_approved`; 5/5 semantic endpoints; 4x4 score/attention heatmap & query-4 bar weights |
-| `ml.applied_ai.rag_context_construction` | `widescreen_hd` | 91.03 | 100.0 | `pass` | `publication_approved`; 3/3 semantic endpoints; token-budget bars & conceptual pipeline legible |
+| `em.linear_algebra.transformations_determinant` | `widescreen_hd` | 73.16 | 100.0 | `pass` | `publication_approved`; 7/7 semantic endpoints verified; round `-4..4` ticks & sharp basis/shear geometry (`transform_20s.png`) |
+| `em.multivariable_calculus.gradient_directional` | `widescreen_hd` | 120.68 | 100.0 | `pass` | `publication_approved`; 5/5 semantic endpoints; clean `0, 1, 2` / `0, 0.2, 0.4, 0.6` ticks & directional gradient sweep (`gradient_40s.png`) |
+| `em.differential_equations.linear_phase_portraits` | `widescreen_hd` | 79.48 | 94.0 | `pass` | `publication_approved` (advisory 1 dynamic wording note on static `practice_0`); 3/3 semantic endpoints; `-2..2` ticks (`phase_35s.png`) |
+| `em.transforms_signals.fourier_series` | `widescreen_hd` | 104.83 | 100.0 | `pass` | `publication_approved`; `-1, -0.5, 0, 0.5, 1` ticks & multi-harmonic convergence crisp (`fourier_45s.png`) |
+| `em.probability_statistics.bayes_theorem` | `shorts_hd` | 40.23 | 100.0 | `pass` | `publication_approved` on 9:16 `stacked_comparison`; compact bottom card + complete takeaway (`bayes_18s.png`, `bayes_32s.png`) |
+| `ml.classical_ml.logistic_regression` | `widescreen_hd` | 123.45 | 100.0 | `pass` | `publication_approved`; 3/3 semantic endpoints; round ticks (`-4..2`, `-1..2`) & decision region crisp (`logreg_35s.png`) |
+| `ml.unsupervised.kmeans_clustering` | `shorts_hd` | 37.56 | 100.0 | `pass` | `publication_approved` on 9:16 portrait; cluster-matched centroid paths & dots, `cluster 1..3` legend, round ticks, compact bottom card, full takeaway (`kmeans_v2_23s.png`, `kmeans_v2_33s.png`) |
+| `ml.deep_learning.backpropagation_weight_updates` | `widescreen_hd` | 139.38 | 100.0 | `pass` | Promoted from `84.0 fail` to `100.0`: 5/5 semantic endpoints, 4/7 animated scenes, animated forward/backward pulse orbs on `NetworkView`, distinct `0.6, 0.65, 0.7` y-ticks, clean step wrapping (`backprop_25s.png`, `backprop_45s.png`, `backprop_65s.png`) |
+| `ml.computer_vision.conv2d_kernels` | `shorts_hd` | 38.48 | 100.0 | `pass` | `publication_approved` on 9:16 portrait; anchored heatmap title, enlarged grid, full takeaway (`conv2d_15s.png`, `conv2d_30s.png`) |
+| `ml.transformers.scaled_dot_product_attention` | `widescreen_hd` | 141.88 | 100.0 | `pass` | `publication_approved`; 5/5 semantic endpoints; enlarged 4x4 heatmap + title anchored directly above column headers (`attention_30s.png`) |
+| `ml.applied_ai.rag_context_construction` | `widescreen_hd` | 91.03 | 100.0 | `pass` | `publication_approved`; 3/3 semantic endpoints; token-budget bars & pipeline graph (`rag_30s.png`, `rag_60s.png`; minor cosmetic note: long node labels slightly extend past small circle rims) |
 
 ---
 
@@ -64,7 +65,7 @@ Generated strictly by `uv run --frozen python -m studio.advanced coverage` (`V6_
 
 Command executed:
 ```powershell
-$env:STUDIO_RUN_BROWSER_TESTS="1"; uv lock --check; uv build --wheel; uv run --frozen python -m compileall -q studio scenes scripts tests; uv run --frozen python -W error::ResourceWarning -m unittest discover -s tests -v; git diff --check
+uv lock --check; uv build --wheel; uv run --frozen python -m compileall -q studio scenes scripts tests; $env:STUDIO_RUN_BROWSER_TESTS="1"; uv run --frozen python -W error::ResourceWarning -m unittest discover -s tests -v; git diff --check
 ```
 
 Observed output (excerpts from start and full test summary; exit code `0`):
@@ -72,7 +73,7 @@ Observed output (excerpts from start and full test summary; exit code `0`):
 Command exited with code 0.
 
 Command output:
-Resolved 143 packages in 289ms
+Resolved 143 packages in 242ms
 Building wheel...
 Successfully built dist\math_shorts_studio-0.1.0-py3-none-any.whl
 test_llm_cannot_inject_numbers_and_falls_back (test_advanced_education.TestDirector.test_llm_cannot_inject_numbers_and_falls_back) ... ok
@@ -93,7 +94,7 @@ test_restart_recovers_interrupted_jobs (test_workspace_recovery_and_security.Tes
 test_workspace_assets_and_content_policy (test_workspace_recovery_and_security.TestWorkspaceRecovery.test_workspace_assets_and_content_policy) ... ok
 
 ----------------------------------------------------------------------
-Ran 522 tests in 335.436s
+Ran 522 tests in 330.452s
 
 OK
 ```

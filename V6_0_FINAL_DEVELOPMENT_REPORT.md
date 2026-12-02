@@ -1,6 +1,6 @@
 # V6.0 Final Development Report
 
-**Branch:** `feature/v6-advanced-education` (PR #9 targeting `main`)
+**Branch:** `fix/v6-visual-and-audit-fixes` (branched off `main` after PR #9 merge)
 
 ---
 
@@ -34,8 +34,16 @@ All objectives from the retired prototype track (`Newton square root`, `forward 
 1. **9:16 Portrait Adaptation (`studio/advanced/planner.py`):** Renders on `shorts_hd` originally emitted `side_by_side_comparison`, lowering `kmeans_shorts_hd` to `78.0/100` (`safe_zone` warning). Updating `build_lesson()` to map `side_by_side_comparison -> stacked_comparison` (`panel_slot="bottom"`) when `FORMATS[format_name].is_vertical` resolved the layout warning and lifted `kmeans`, `bayes`, and `conv2d` portraits to `100.0/100`.
 2. **Dense Bar Semantic Check (`studio/renderers/hyperframes/semantic_timeline.py`):** `fourier_widescreen_hd` (12 harmonic bars) failed semantic alignment (`bar_value_0 == ""`) because `runtime.py` suppresses bar text labels for `n > 8` to prevent overlap. Scoping `bar_value_{i}` expectation in `semantic_timeline.py` to `len(values) <= 8` while retaining exact pixel `bar_height_{i}` verification resolved the mismatch (`fourier`: `0.0 -> 100.0/100`).
 3. **Window-Sweep Animation for 2D Convolution (`studio/ai_ml/vision.py`):** `conv2d_shorts_hd` originally scored `72.0/100` (`static scene` warning) because `visuals[0]` had no animated keyframes. Adding progressive feature-map sweep frames (`snaps` across window progress) and promoting the output map to `visuals[0]` raised `conv2d_shorts_hd` to `100.0/100`.
-4. **Word-Boundary Takeaway Truncation (`studio/advanced/planner.py`):** Replaced single-word `"Takeaway"` card fallbacks (`> 96` chars) with word-boundary ellipsis truncation (`_label`).
-5. **Backprop Static Network Finding (`studio/ai_ml/deep_learning.py`):** Reordering `backprop` visuals (`(plot, net, table)`) raised animated scenes from `2/7` to `3/7`, but `NetworkView` remains static without edge-gradient animation keyframes (`84.0/100`, `review_required`, recorded honestly as `"fail"`).
+4. **Full Takeaway & Card Wrapping (`studio/advanced/planner.py`):** Raised `MAX_CARD_LINE` from `96` to `180` so `concept_card` displays complete summary/application sentences (instead of truncating 128 of 176 capability takeaways mid-sentence with `"..."`), relying on `runtime.py`'s canvas-measured word wrapper.
+5. **Backprop Edge-Flow Animation & Shared Renderer Fixes (`studio/advanced/visuals.py`, `studio/renderers/hyperframes/`, `studio/layout/solver.py`, `studio/ai_ml/deep_learning.py`, `studio/ai_ml/unsupervised.py`):**
+   - Replaced uniform 4-slice `.toFixed(1)` axis ticks in `runtime.py` with a Heckbert-style nice-tick selector (`niceTicks` + `fmtTick`), fixing odd tick values (`-3.7, -0.3, 1.4, 3.1`) and duplicate narrow-range labels (`0.6, 0.6, 0.7, 0.7` -> `0.6, 0.65, 0.7`).
+   - Enlarged `heatmap` cell sizing (`max 104 -> 175 px`) and anchored titles directly above column labels (`gy - labH - 14`) so grids fill their left stage and titles never float.
+   - Tightened 9:16 `stacked_comparison` slot proportions (`0.52 / 0.44` with top-aligned bottom cards in `runtime.py` / `solver.py` / `components.py`) to eliminate blank portrait gaps.
+   - Added `NetworkView` keyframes (`frames`), traveling forward/backward pulse orbs and semantic timeline checkpoints (`semantic_timeline.py`), multi-target `Beat.extra_animations`, and split `backprop` dense chain-rule step text, promoting `ml.deep_learning.backpropagation_weight_updates` from `84.0/100 (fail)` to `100.0/100 (pass)`.
+   - Aligned K-means cluster scatter colors, trajectories, simultaneous centroid `Mover`s, and legend labels (`cluster 1..3`).
+6. **Code Hygiene & Independent Oracle Cleanup (`studio/mathcore/ml/`, `studio/mathcore/reference/ml_seq_ref.py`, `studio/ai_ml/vision.py`):**
+   - Moved canonical `sigmoid` and `softmax` to `studio/mathcore/ml/neural.py` and imported them in `models.py` (eliminating the leftover duplicate definition while preserving exports).
+   - Added independent scalar `box_iou` in `studio/mathcore/reference/ml_seq_ref.py` and switched `ml.computer_vision.detection_iou_nms` oracle checks away from `vis.iou`.
 
 ---
 
@@ -44,5 +52,5 @@ All objectives from the retired prototype track (`Newton square root`, `forward 
 - **Capabilities:** `176 / 176` (`88` `engineering_math`, `88` `ai_ml`) — **100% `plan_verified` & `renderer_compiled`**, spanning **2,179** oracle checks.
 - **Curriculum Topics Covered:**
   - `engineering_math`: **143 / 144** (`11` Media verified, `132` Renderer integrated, `1` Not started: `Numerical linear systems`).
-  - `ai_ml`: **160 / 161** (`16` Media verified, `144` Renderer integrated, `1` Not started: `UMAP fundamentals`).
-- **Media Reviews (`acceptance/v6/media_reviews.json`):** **11** videos reviewed (`8` `widescreen_hd`, `3` `shorts_hd`) — **10 `pass` (`94.0`–`100.0`), 1 `fail` (`84.0`)**.
+  - `ai_ml`: **160 / 161** (`18` Media verified, `142` Renderer integrated, `1` Not started: `UMAP fundamentals`).
+- **Media Reviews (`acceptance/v6/media_reviews.json`):** **11 / 176** capabilities rendered and visually inspected via decoded frames (`8` `widescreen_hd`, `3` `shorts_hd`) — **11 / 11 `pass` (`94.0`–`100.0/100`)**. The remaining **165** capabilities are verified up to math oracle, scene-claim checks, and renderer compilation only (not yet rendered to MP4).
