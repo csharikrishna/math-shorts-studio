@@ -192,18 +192,21 @@ def _trim_beats_and_panel(
 
 
 def build_reveal_shot(ctx: _ShotContext) -> list[SceneV3]:
-    """Build a 2-scene reveal Short: live computed visual + takeaway/application panel."""
+    """Build a 2-scene reveal Short: hook -> why/where we need it -> visual intuition -> formula & takeaway."""
     spec, cap, teach_main = ctx.spec, ctx.cap, ctx.teach_main
     v0 = teach_main.visuals[0]
     recap = _clean_text(spec.opening_recap)
     hook = _clean_text(spec.hook or teach_main.hook)
     closing_src = spec.payoff if spec.payoff_overridden else (spec.closing_line or teach_main.application or teach_main.takeaway)
     payoff_final = _concise_payoff(closing_src, fallback=teach_main.takeaway)
+    formula = _clean_text(teach_main.formal_note)
     headline = _clean_text(teach_main.result_lines[0]) if teach_main.result_lines else ""
 
     panel_rows: list[tuple[str, str]] = []
-    if headline and len(headline) <= MAX_CARD_LINE:
-        panel_rows.append((headline, f"Result: {headline.rstrip('.')}."))
+    if formula and len(formula) <= MAX_CARD_LINE:
+        panel_rows.append((formula, f"Here is the formula in action: {formula.rstrip('.')}."))
+    elif headline and len(headline) <= MAX_CARD_LINE:
+        panel_rows.append((headline, f"The visual shows: {headline.rstrip('.')}."))
     panel_rows.append((_label(teach_main.takeaway, "Key idea"), _clean_text(teach_main.takeaway)))
     panel_rows.append((_label(payoff_final, "Where it applies"), payoff_final))
 
@@ -217,10 +220,11 @@ def build_reveal_shot(ctx: _ShotContext) -> list[SceneV3]:
         else ""
     )
     v_s1 = _prepare_beats_for_shot(v0, hook_say=hook, prefix_say=use_recap)
+    why_line = f"Where do we use {cap.title.lower()}? {teach_main.application}" if teach_main.application else ""
     extras = [
+        (why_line, None),
         (teach_main.intuition, None),
         *((st.say, st.line) for st in teach_main.steps),
-        *((rl.rstrip(".") + ".", rl) for rl in teach_main.result_lines[1:2]),
     ]
     new_beats, panel_rows = _pad_beats_to_budget(list(v_s1.beats), extras, existing_panel_rows=panel_rows)
     new_beats, panel_rows = _trim_beats_and_panel(new_beats, panel_rows)
@@ -228,13 +232,13 @@ def build_reveal_shot(ctx: _ShotContext) -> list[SceneV3]:
 
     sc1 = _ensure_frame0_and_motion(_view_scene(v_s1, "reveal_visual", 0))
     sc1 = _attach_view_claims(sc1, v_s1, example=0, capability_id=cap.id)
-    sc2 = _safe_panel_scene(v0, "reveal_payoff", "Takeaway", panel_rows, example=0)
+    sc2 = _safe_panel_scene(v0, "reveal_payoff", "Concept & Formula", panel_rows, example=0)
     sc2 = _attach_view_claims(sc2, v0, example=0, capability_id=cap.id, final_plot=True)
     return [sc1, sc2]
 
 
 def build_myth_shot(ctx: _ShotContext) -> list[SceneV3]:
-    """Build a 2-scene myth Short: belief hook over live visual + Myth -> Actually panel."""
+    """Build a 2-scene myth Short: belief hook -> why it matters & visual intuition -> formula & Actually."""
     spec, cap, teach_main = ctx.spec, ctx.cap, ctx.teach_main
     wrong, right = teach_main.misconception
     raw_hook = _clean_text(spec.hook) or f"Most people think {wrong}."
@@ -248,17 +252,22 @@ def build_myth_shot(ctx: _ShotContext) -> list[SceneV3]:
         payoff_text = f"Actually, {payoff_text}"
     payoff_final = _concise_payoff(payoff_text, fallback=f"Actually, {right}")
 
-    panel_rows: list[tuple[str, str]] = [(f"Myth: {_label(wrong, wrong[:80])}", f"The myth says {wrong}.")]
-    if teach_main.result_lines:
+    panel_rows: list[tuple[str, str]] = [(f"Myth: {_label(wrong, wrong[:80])}", f"The common myth says {wrong}.")]
+    formula = _clean_text(teach_main.formal_note)
+    if formula and len(formula) <= MAX_CARD_LINE:
+        panel_rows.append((_label(formula, formula[:80]), f"How the formula actually works: {formula.rstrip('.')}."))
+    elif teach_main.result_lines:
         hl = _clean_text(teach_main.result_lines[0])
-        panel_rows.append((_label(hl, hl[:80]), f"Instead, the math computes {hl.rstrip('.')}."))
+        panel_rows.append((_label(hl, hl[:80]), f"Looking at the visual, {hl.rstrip('.')}."))
     panel_rows.append((f"Actually: {_label(payoff_final.removeprefix('Actually, ').removeprefix('Actually '), payoff_final)}", payoff_final))
 
     v_s1 = _prepare_beats_for_shot(v0, hook_say=raw_hook)
+    why_line = f"Why does {cap.title.lower()} matter? {teach_main.application}" if teach_main.application else ""
     extras = [
+        (why_line, None),
         (teach_main.intuition, None),
-        *((st.say, st.line) for st in teach_main.steps),
         (teach_main.takeaway, None),
+        *((st.say, st.line) for st in teach_main.steps),
     ]
     new_beats, panel_rows = _pad_beats_to_budget(list(v_s1.beats), extras, existing_panel_rows=panel_rows)
     panel_rows.sort(key=lambda row: 1 if row[0].startswith("Actually:") else 0)

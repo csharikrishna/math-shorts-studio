@@ -44,9 +44,23 @@ def _clean_text(text: str) -> str:
     return re.sub(r"\s+", " ", str(text or "")).strip()
 
 
+def _conversational_math(text: str) -> str:
+    """Turn terse symbolic notation into natural spoken English while preserving numbers."""
+    t = _clean_text(text)
+    # P(A | B) -> "probability of A given B"
+    t = re.sub(r"\bP\(\s*([^|()]+?)\s*\|\s*([^()]+?)\s*\)", r"the probability of \1 given \2", t)
+    t = re.sub(r"\bP\(\s*not\s+([^()]+?)\s*\)", r"the probability of not \1", t)
+    t = re.sub(r"\bP\(\s*\+\s*\)", "the probability of a positive result", t)
+    t = re.sub(r"\bP\(\s*([A-Za-z_]+)\s*\)", r"the probability of \1", t)
+    t = t.replace("| +)", " given a positive test)").replace(" | +", " given a positive test")
+    t = t.replace("given +", "given a positive test").replace("of + ", "of a positive test ")
+    t = re.sub(r"\s*\(sensitivity\)", "", t, flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", t).strip()
+
+
 def _speech_safe(text: str) -> str:
     """Make spoken narration safe for beat compilers (no literal '<' or '>')."""
-    t = _clean_text(text)
+    t = _conversational_math(text)
     t = t.replace("<=", " less than or equal to ").replace(">=", " greater than or equal to ")
     t = t.replace("<", " less than ").replace(">", " greater than ")
     return re.sub(r"\s+", " ", t).strip()
