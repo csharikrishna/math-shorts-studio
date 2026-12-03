@@ -122,6 +122,24 @@ class TestTypographyCaptionsAndLayout(unittest.TestCase):
             self.assertIn("[V4+ Styles]", txt)
             self.assertIn("Dialogue: 0,", txt)
 
+        # Ordered pairs / vectors must never split across cues at the internal comma.
+        tuple_beat = SyncedBeat(
+            id="b_tuple",
+            narration="At p the gradient is (-0.535, -0.268), with length 0.5984.",
+            caption="Gradient",
+            audio_path="",
+            start_time=0.0,
+            end_time=5.0,
+            speech_duration=4.5,
+            total_duration=5.0,
+            words=[
+                [w, round(i * 0.4, 3), round((i + 1) * 0.4, 3)]
+                for i, w in enumerate("At p the gradient is (-0.535, -0.268), with length 0.5984.".split())
+            ],
+        )
+        tuple_ir = build_caption_ir([tuple_beat], style="editorial", width_px=1920, height_px=1080)
+        self.assertTrue(any("(-0.535, -0.268)" in " ".join(c.lines) for c in tuple_ir.cues), tuple_ir.cues)
+
     def test_adaptive_layout_solver_and_equal_aspect_sizing(self) -> None:
         z_plain = compute_adaptive_zones("widescreen_hd", has_header_banner=False, has_equation_strip=False, caption_style="editorial")
         z_off = compute_adaptive_zones("widescreen_hd", has_header_banner=False, has_equation_strip=False, caption_style="off")

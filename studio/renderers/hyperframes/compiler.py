@@ -412,7 +412,7 @@ def compile_plan_to_html(
     )
 
     cap_bg = lk.surface if (cap_ir.preset and cap_ir.preset.use_box) else "transparent"
-    cap_pad = "10px 22px" if (cap_ir.preset and cap_ir.preset.use_box) else "2px 8px"
+    cap_pad = "10px 22px" if (cap_ir.preset and cap_ir.preset.use_box) else "4px 12px 8px"
     cap_border = f"1px solid {lk.surface_border}" if (cap_ir.preset and cap_ir.preset.use_box) else "none"
     cap_shadow = "none" if lk.is_light else "0 2px 10px rgba(0, 0, 0, 0.48)"
     has_katex = (KATEX_DIR / "katex.min.js").exists() and (KATEX_DIR / "katex.min.css").exists()
@@ -580,7 +580,7 @@ html, body {{
 #caption-text {{
   font-family: {tp.body_font};
   font-size: {max(28, int(round(tp.caption_px * min(1.0, min(sz.width, sz.height) / 1080.0))))}px;
-  line-height: 1.22;
+  line-height: 1.25;
   font-weight: {600 if cap_style in ("editorial", "minimal") else 700};
   color: {lk.ink_primary};
   background: {cap_bg};
@@ -594,7 +594,7 @@ html, body {{
 }}
 .cap-line {{ display: block; }}
 .word-active {{ color: {lk.accent_primary if cap_style in ("editorial", "dialogue") else (lk.ink_primary if cap_style in ("minimal", "accessible") else lk.ink_primary)}; font-weight: 700; }}
-.word-active-emph {{ color: {lk.accent_primary}; font-weight: 800; border-bottom: 2.5px solid {lk.accent_primary}; padding-bottom: 1px; }}
+.word-active-emph {{ color: {lk.accent_primary}; font-weight: 800; text-decoration: underline; text-decoration-thickness: 2.5px; text-underline-offset: 4px; }}
 .word-past {{ color: {lk.ink_primary}; }}
 .word-past-emph {{ color: {lk.accent_primary}; font-weight: 700; }}
 .word-future {{ color: {lk.ink_primary if cap_style in ("editorial", "minimal", "accessible") else lk.ink_muted}; opacity: {0.92 if cap_style in ("editorial", "minimal", "accessible") else 0.85}; }}

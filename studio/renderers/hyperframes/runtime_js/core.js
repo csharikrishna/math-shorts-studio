@@ -297,8 +297,11 @@
       if (capText.childNodes.length > 0) {
         capText.style.display = "";
         capText.style.fontSize = "";
-        let capFs = parseFloat(getComputedStyle(capText).fontSize) || 40;
-        while (capText.scrollHeight > capText.clientHeight + 1 && capFs > 26) {
+        const capStyle = getComputedStyle(capText);
+        let capFs = parseFloat(capStyle.fontSize) || 40;
+        const maxCapH = parseFloat(capStyle.maxHeight) || 9999;
+        const minCapFs = Math.max(26, Math.round(capFs * 0.72));
+        while ((capText.scrollHeight > maxCapH + 1 || capText.scrollWidth > capText.clientWidth + 1) && capFs > minCapFs) {
           capFs -= 2;
           capText.style.fontSize = capFs + "px";
         }
