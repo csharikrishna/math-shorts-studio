@@ -35,9 +35,12 @@ class LessonBuildError(ValueError):
     """The lesson could not be built without violating a verification contract."""
 
 
-def _evidence_claim(example: int, object_ids: list[str]) -> StructuredClaim:
+def _evidence_claim(example: int, object_ids: list[str], *, capability_id: str | None = None) -> StructuredClaim:
+    payload: dict[str, Any] = {"example": example}
+    if capability_id is not None:
+        payload["capability_id"] = capability_id
     return StructuredClaim(kind="capability_evidence", object_ids=object_ids,
-                           statement=json.dumps({"example": example}), verification_level="deterministically_verified")
+                           statement=json.dumps(payload), verification_level="deterministically_verified")
 
 
 def _card_scene(scene_id: str, title: str, rows: list[tuple[str, str]], *, mode: str = "steps",
@@ -321,22 +324,46 @@ def build_lesson(capability_id: str, inputs: dict[str, Any] | None = None, *,
     return plan
 
 
+def build_shot(shot: Any, *, format_name: str = "shorts_hd", theme: str = "dark") -> VideoPlanV3:
+    """Compile a planned shot or ShotSpec into a verified VideoPlanV3 Short."""
+    from studio.advanced.shot_planner import build_shot as _build_shot
+
+    return _build_shot(shot, format_name=format_name, theme=theme)
+
+
 def verify_plan(plan: VideoPlanV3) -> dict[str, Any]:
-    """Rebuild a saved lesson from its provenance and require byte-identical content."""
-    if plan.strategy != STRATEGY_NAME:
-        raise LessonBuildError("not an advanced capability lesson")
+    """Rebuild a saved lesson or shot from its provenance and require byte-identical content."""
+    from studio.advanced.shot_planner import SHOT_STRATEGY_NAME, build_shot as _build_shot
+    from studio.advanced.shots import ShotSpec
+    from studio.ai.validate_scene import verify_scene_plan_detailed
+
+    if plan.strategy not in (STRATEGY_NAME, SHOT_STRATEGY_NAME):
+        raise LessonBuildError("not an advanced capability lesson or shot")
     prov = [p for p in plan.instructional_provenance if isinstance(p, dict) and p.get("kind") == "advanced_capability"]
     if len(prov) != 1:
         raise LessonBuildError("missing advanced capability provenance")
     entry = prov[0]
     try:
-        tp = TeachingPlan(**{k: (tuple(tuple(x) if isinstance(x, list) else x for x in v) if isinstance(v, list) else v)
-                             for k, v in entry["teaching_plan"].items()})
-        rebuilt = build_lesson(entry["capability_id"], entry["runs"][0]["inputs"], format_name=plan.format,
-                               theme=plan.theme, audience=plan.audience, duration_s=plan.target_duration_s,
-                               teaching_plan=tp)
-    except (KeyError, TypeError) as exc:
+        if entry.get("mode") == "shot" or plan.strategy == SHOT_STRATEGY_NAME:
+            spec = ShotSpec.from_dict(entry["shot"])
+            runs_meta = entry.get("runs") or []
+            rebuilt = _build_shot(spec, format_name=plan.format, theme=plan.theme, override_runs=runs_meta or None)
+        else:
+            tp = TeachingPlan(**{k: (tuple(tuple(x) if isinstance(x, list) else x for x in v) if isinstance(v, list) else v)
+                                 for k, v in entry["teaching_plan"].items()})
+            rebuilt = build_lesson(entry["capability_id"], entry["runs"][0]["inputs"], format_name=plan.format,
+                                   theme=plan.theme, audience=plan.audience, duration_s=plan.target_duration_s,
+                                   teaching_plan=tp)
+    except (KeyError, TypeError, ValueError) as exc:
+        if isinstance(exc, LessonBuildError):
+            raise
         raise LessonBuildError(f"invalid provenance: {exc}") from exc
     if canonical_json(rebuilt.model_dump(mode="json")) != canonical_json(plan.model_dump(mode="json")):
         raise LessonBuildError("plan differs from its deterministic recomputation (edited or stale)")
-    return {"capability_id": entry["capability_id"], "runs": len(entry["runs"]), "status": "reproduced"}
+    rep = verify_scene_plan_detailed(plan, require_claims=True)
+    if rep["issues"] or rep["failed"] or rep["unsupported"]:
+        raise LessonBuildError(f"scene claim verification failed: {rep['issues'] or rep['failed'] or rep['unsupported']}")
+    out: dict[str, Any] = {"capability_id": entry["capability_id"], "runs": len(entry["runs"]), "status": "reproduced"}
+    if entry.get("shot"):
+        out["shot_id"] = entry["shot"].get("shot_id")
+    return out
