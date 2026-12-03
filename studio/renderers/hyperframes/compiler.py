@@ -411,10 +411,24 @@ def compile_plan_to_html(
         ensure_ascii=False,
     )
 
-    cap_bg = lk.surface if (cap_ir.preset and cap_ir.preset.use_box) else "transparent"
-    cap_pad = "10px 22px" if (cap_ir.preset and cap_ir.preset.use_box) else "4px 12px 8px"
-    cap_border = f"1px solid {lk.surface_border}" if (cap_ir.preset and cap_ir.preset.use_box) else "none"
-    cap_shadow = "none" if lk.is_light else "0 2px 10px rgba(0, 0, 0, 0.48)"
+    use_box = bool(cap_ir.preset and cap_ir.preset.use_box)
+    editorial_capsule = (cap_style == "editorial" and not use_box)
+    if use_box:
+        cap_bg = lk.surface
+        cap_pad = "10px 24px"
+        cap_border = f"1px solid {lk.surface_border}"
+        cap_blur = ""
+    elif editorial_capsule:
+        cap_bg = f"color-mix(in srgb, {lk.surface} 74%, transparent)"
+        cap_pad = "7px 22px"
+        cap_border = f"1px solid color-mix(in srgb, {lk.ink_muted} 16%, transparent)"
+        cap_blur = "backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);"
+    else:
+        cap_bg = "transparent"
+        cap_pad = "4px 12px 8px"
+        cap_border = "none"
+        cap_blur = ""
+    cap_shadow = "none" if lk.is_light else ("0 8px 24px rgba(0, 0, 0, 0.32)" if (use_box or editorial_capsule) else "0 2px 10px rgba(0, 0, 0, 0.48)")
     has_katex = (KATEX_DIR / "katex.min.js").exists() and (KATEX_DIR / "katex.min.css").exists()
     katex_head = (
         '<link rel="stylesheet" href="/vendor/katex/katex.min.css" />\n'
@@ -580,24 +594,28 @@ html, body {{
 #caption-text {{
   font-family: {tp.body_font};
   font-size: {max(28, int(round(tp.caption_px * min(1.0, min(sz.width, sz.height) / 1080.0))))}px;
-  line-height: 1.25;
-  font-weight: {600 if cap_style in ("editorial", "minimal") else 700};
+  line-height: 1.24;
+  font-weight: {500 if cap_style in ("editorial", "minimal") else 600};
+  letter-spacing: 0.005em;
+  font-variant-numeric: tabular-nums;
   color: {lk.ink_primary};
   background: {cap_bg};
   border: {cap_border};
-  border-radius: 12px;
+  border-radius: 14px;
   padding: {cap_pad};
-  text-shadow: {cap_shadow};
+  {cap_blur}
+  box-shadow: {cap_shadow};
   max-width: {int(stage_w * 0.92)}px;
   max-height: {max(96, int(zones.caption_band_px) - 4)}px;
   overflow: hidden;
 }}
+#caption-text sub {{ font-size: 0.72em; line-height: 0; vertical-align: sub; }}
 .cap-line {{ display: block; }}
-.word-active {{ color: {lk.accent_primary if cap_style in ("editorial", "dialogue") else (lk.ink_primary if cap_style in ("minimal", "accessible") else lk.ink_primary)}; font-weight: 700; }}
-.word-active-emph {{ color: {lk.accent_primary}; font-weight: 800; text-decoration: underline; text-decoration-thickness: 2.5px; text-underline-offset: 4px; }}
+.word-active {{ color: {lk.accent_primary if cap_style in ("editorial", "dialogue") else lk.ink_primary}; }}
+.word-active-emph {{ color: {lk.accent_primary if cap_style in ("editorial", "dialogue") else lk.ink_primary}; }}
 .word-past {{ color: {lk.ink_primary}; }}
-.word-past-emph {{ color: {lk.accent_primary}; font-weight: 700; }}
-.word-future {{ color: {lk.ink_primary if cap_style in ("editorial", "minimal", "accessible") else lk.ink_muted}; opacity: {0.92 if cap_style in ("editorial", "minimal", "accessible") else 0.85}; }}
+.word-past-emph {{ color: {lk.ink_primary}; }}
+.word-future {{ color: {lk.ink_primary if cap_style in ("editorial", "minimal", "accessible") else lk.ink_muted}; opacity: {0.62 if cap_style == "editorial" else (0.90 if cap_style in ("minimal", "accessible") else 0.78)}; }}
 </style>
 </head>
 <body>

@@ -269,7 +269,16 @@
             const wObj = cueWords[wPtr] || null;
             if (wObj) wPtr += 1;
             const span = document.createElement("span");
-            span.textContent = tok + (k + 1 < lineToks.length ? " " : "");
+            const SUB = /([A-Za-z0-9)\]])_(\{[^}]+\}|[A-Za-z0-9]+)/g;
+            let lastSub = 0, mSub;
+            while ((mSub = SUB.exec(tok)) !== null) {
+              span.appendChild(document.createTextNode(tok.slice(lastSub, mSub.index) + mSub[1]));
+              const subEl = document.createElement("sub");
+              subEl.textContent = mSub[2].replace(/^\{|\}$/g, "");
+              span.appendChild(subEl);
+              lastSub = mSub.index + mSub[0].length;
+            }
+            span.appendChild(document.createTextNode(tok.slice(lastSub) + (k + 1 < lineToks.length ? " " : "")));
             if (wObj) {
               if (t >= wObj.s && t <= wObj.e) span.className = wObj.emph ? "word-active-emph" : "word-active";
               else if (t > wObj.e) span.className = wObj.emph ? "word-past-emph" : "word-past";

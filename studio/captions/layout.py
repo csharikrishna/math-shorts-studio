@@ -292,7 +292,16 @@ def chunk_caption_cues(
 
             # Never split inside an unclosed mathematical tuple/expression like (-0.535, -0.268).
             in_parens = paren_depth > 0
-            hard_break = cw.text.endswith(_CLAUSE_BREAKS) and len(cur) >= 2 and not avoid_orphan_cue and not in_parens
+            is_strong_punct = cw.text.endswith((".", "!", "?", ";", ":", "—"))
+            is_comma_punct = cw.text.endswith((",", ")"))
+            hard_break = (
+                not in_parens
+                and not avoid_orphan_cue
+                and (
+                    (is_strong_punct and len(cur) >= 2)
+                    or (is_comma_punct and len(cur) >= 4 and len(cur_joined) >= 22 and remaining >= 4)
+                )
+            )
             soft_break = (
                 not in_parens
                 and next_tok in _SOFT_BREAK_BEFORE
