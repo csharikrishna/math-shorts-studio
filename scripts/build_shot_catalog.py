@@ -1,6 +1,7 @@
 """Shot-first content engine: derive the shot backlog and 36-month roadmap from the live registry.
 
-    uv run --frozen python scripts/build_shot_catalog.py
+    uv run --frozen python scripts/build_shot_catalog.py               (adults-first plan, default)
+    uv run --frozen python scripts/build_shot_catalog.py --include-k12 (also plan the parked K-12 lane)
 
 Every shot is grounded in a registered, verified capability (or a K-12 capability). Angles are
 derived only from data the code already holds, so a shot is never a reworded duplicate:
@@ -107,7 +108,7 @@ CROSSOVER = [
 
 # Order in which subject lanes are introduced to an audience (foundations before applications).
 LANE_ORDER = [
-    ("foundations", "k12"), ("engineering_math", "linear_algebra"), ("ai_ml", "classical_ml"),
+    ("engineering_math", "linear_algebra"), ("ai_ml", "classical_ml"),
     ("engineering_math", "multivariable_calculus"), ("ai_ml", "deep_learning"),
     ("engineering_math", "probability_statistics"), ("ai_ml", "unsupervised"),
     ("engineering_math", "numerical_methods"), ("ai_ml", "transformers"),
@@ -343,9 +344,17 @@ def schedule(arcs: list[dict]) -> list[dict]:
     return months
 
 
+# The audience is adults watching on phones (18+), so K-12 is parked: its capabilities stay in the
+# code and the K-12 studio, but its shots are only planned with --include-k12.
+K12_LANE = ("foundations", "k12")
+
+
 def main() -> None:
+    include_k12 = "--include-k12" in sys.argv[1:]
+    if include_k12:
+        LANE_ORDER.insert(0, K12_LANE)
     adv, _ = advanced_shots()
-    shots = adv + k12_shots()
+    shots = adv + (k12_shots() if include_k12 else [])
     assign_ids(shots)
     ids = [s["shot_id"] for s in shots]
     assert len(ids) == len(set(ids)), "duplicate shot ids"

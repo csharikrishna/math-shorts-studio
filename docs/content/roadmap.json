@@ -1,118 +1,28 @@
 {
  "summary": {
   "target_shots": 2160,
-  "supply_shots": 662,
-  "gap_shots": 1498,
+  "supply_shots": 622,
+  "gap_shots": 1538,
   "by_angle": {
-   "reveal": 196,
+   "reveal": 176,
    "myth": 176,
    "predict": 191,
    "regime": 26,
    "versus": 26,
-   "crossover": 27,
-   "objective": 20
+   "crossover": 27
   },
   "by_domain": {
    "engineering_math": 302,
    "ai_ml": 293,
-   "crossover": 27,
-   "foundations": 40
+   "crossover": 27
   },
-  "needs_writer": 119,
-  "full_arcs": 47,
-  "shots_in_partial_arcs": 74,
-  "months_scheduled_from_current_supply": 9,
-  "new_capabilities_needed_at_5_shots_each": 300
+  "needs_writer": 79,
+  "full_arcs": 44,
+  "shots_in_partial_arcs": 71,
+  "months_scheduled_from_current_supply": 8,
+  "new_capabilities_needed_at_5_shots_each": 308
  },
  "arcs": [
-  {
-   "arc_id": "k12.1",
-   "domain": "foundations",
-   "lane": "k12",
-   "part": 1,
-   "title": "K12 1: from Concrete Whole-Number Addition to Decimals on Tenths & Hundredths Grids",
-   "opening_shot": "addition_concrete.reveal.1",
-   "closing_shot": "decimal_arithmetic.objective.1",
-   "shot_ids": [
-    "addition_concrete.reveal.1",
-    "addition_concrete.objective.1",
-    "multiplication_array.reveal.1",
-    "multiplication_array.objective.1",
-    "place_value.reveal.1",
-    "place_value.objective.1",
-    "subtraction_concrete.reveal.1",
-    "area_perimeter.reveal.1",
-    "area_perimeter.objective.1",
-    "area_perimeter.objective.2",
-    "decimal_arithmetic.reveal.1",
-    "decimal_arithmetic.objective.1"
-   ],
-   "full": true
-  },
-  {
-   "arc_id": "k12.2",
-   "domain": "foundations",
-   "lane": "k12",
-   "part": 2,
-   "title": "K12 2: from Fair Sharing & Equal-Groups Division to Integers & Directed Motion on a Number Line",
-   "opening_shot": "division_sharing.reveal.1",
-   "closing_shot": "integer_number_line.objective.1",
-   "shot_ids": [
-    "division_sharing.reveal.1",
-    "equivalent_fractions.reveal.1",
-    "equivalent_fractions.objective.1",
-    "factors_multiples.reveal.1",
-    "fraction_addition.reveal.1",
-    "fraction_addition.objective.1",
-    "ratios_percentages.reveal.1",
-    "ratios_percentages.objective.1",
-    "coordinate_points.reveal.1",
-    "exponents_powers.reveal.1",
-    "exponents_powers.objective.1",
-    "integer_number_line.reveal.1",
-    "integer_number_line.objective.1"
-   ],
-   "full": true
-  },
-  {
-   "arc_id": "k12.3",
-   "domain": "foundations",
-   "lane": "k12",
-   "part": 3,
-   "title": "K12 3: from Solving One-Variable Linear Equations by Balance to Right-Triangle Trigonometric Ratios & Similarity",
-   "opening_shot": "linear_equation.reveal.1",
-   "closing_shot": "right_triangle_trig.objective.4",
-   "shot_ids": [
-    "linear_equation.reveal.1",
-    "linear_equation.objective.1",
-    "statistics_mean_median.reveal.1",
-    "statistics_mean_median.objective.1",
-    "statistics_mean_median.objective.2",
-    "statistics_mean_median.objective.3",
-    "quadratic_equation.reveal.1",
-    "right_triangle_trig.reveal.1",
-    "right_triangle_trig.objective.1",
-    "right_triangle_trig.objective.2",
-    "right_triangle_trig.objective.3",
-    "right_triangle_trig.objective.4"
-   ],
-   "full": true
-  },
-  {
-   "arc_id": "k12.4",
-   "domain": "foundations",
-   "lane": "k12",
-   "part": 4,
-   "title": "K12 4: from Definite Integrals & Riemann Rectangle Sums to Derivatives as Secant-to-Tangent Convergence",
-   "opening_shot": "definite_integral_area.reveal.1",
-   "closing_shot": "secant_to_tangent.objective.1",
-   "shot_ids": [
-    "definite_integral_area.reveal.1",
-    "secant_to_tangent.reveal.1",
-    "secant_to_tangent.objective.1"
-   ],
-   "full": false
-  },
   {
    "arc_id": "linear_algebra.1",
    "domain": "engineering_math",
@@ -1436,101 +1346,90 @@
   {
    "month": 1,
    "videos": [
-    "k12.1",
     "linear_algebra.1",
     "classical_ml.1",
     "multivariable_calculus.1",
-    "deep_learning.1"
+    "deep_learning.1",
+    "probability_statistics.1"
    ],
    "shots": 62
   },
   {
    "month": 2,
    "videos": [
-    "probability_statistics.1",
     "unsupervised.1",
     "numerical_methods.1",
     "transformers.1",
-    "transforms_signals.1"
+    "transforms_signals.1",
+    "computer_vision.1"
    ],
    "shots": 63
   },
   {
    "month": 3,
    "videos": [
-    "computer_vision.1",
     "differential_equations.1",
     "nlp.1",
     "vector_calculus.1",
-    "generative_ai.1"
-   ],
-   "shots": 60
-  },
-  {
-   "month": 4,
-   "videos": [
-    "complex_analysis.1",
-    "applied_ai.1",
-    "math_inside_ai.1",
-    "k12.2",
-    "linear_algebra.2"
-   ],
-   "shots": 65
-  },
-  {
-   "month": 5,
-   "videos": [
-    "classical_ml.2",
-    "multivariable_calculus.2",
-    "deep_learning.2",
-    "probability_statistics.2",
-    "unsupervised.2"
-   ],
-   "shots": 59
-  },
-  {
-   "month": 6,
-   "videos": [
-    "numerical_methods.2",
-    "transformers.2",
-    "transforms_signals.2",
-    "computer_vision.2",
-    "differential_equations.2"
+    "generative_ai.1",
+    "complex_analysis.1"
    ],
    "shots": 62
   },
   {
+   "month": 4,
+   "videos": [
+    "applied_ai.1",
+    "math_inside_ai.1",
+    "linear_algebra.2",
+    "classical_ml.2",
+    "multivariable_calculus.2"
+   ],
+   "shots": 62
+  },
+  {
+   "month": 5,
+   "videos": [
+    "deep_learning.2",
+    "probability_statistics.2",
+    "unsupervised.2",
+    "numerical_methods.2",
+    "transformers.2"
+   ],
+   "shots": 61
+  },
+  {
+   "month": 6,
+   "videos": [
+    "transforms_signals.2",
+    "computer_vision.2",
+    "differential_equations.2",
+    "vector_calculus.2",
+    "generative_ai.2"
+   ],
+   "shots": 63
+  },
+  {
    "month": 7,
    "videos": [
-    "vector_calculus.2",
-    "generative_ai.2",
     "applied_ai.2",
     "math_inside_ai.2",
-    "k12.3"
+    "linear_algebra.3",
+    "classical_ml.3",
+    "deep_learning.3"
    ],
    "shots": 65
   },
   {
    "month": 8,
    "videos": [
-    "linear_algebra.3",
-    "classical_ml.3",
-    "deep_learning.3",
     "probability_statistics.3",
-    "numerical_methods.3"
-   ],
-   "shots": 61
-  },
-  {
-   "month": 9,
-   "videos": [
+    "numerical_methods.3",
     "transformers.3",
     "transforms_signals.3",
-    "applied_ai.3",
-    "linear_algebra.4",
-    "classical_ml.4"
+    "applied_ai.3"
    ],
-   "shots": 65
+   "shots": 59
   }
  ]
 }
