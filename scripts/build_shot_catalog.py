@@ -349,6 +349,25 @@ def schedule(arcs: list[dict]) -> list[dict]:
 K12_LANE = ("foundations", "k12")
 
 
+def _check_renderability(shots: list[dict]) -> tuple[dict[str, int], dict[str, int]]:
+    from studio.advanced.planner import build_shot
+    from studio.advanced.shots import ShotSpec
+
+    by_angle_ok: Counter = Counter()
+    by_angle_fail: Counter = Counter()
+    for s in shots:
+        try:
+            build_shot(ShotSpec.from_dict(s), format_name="shorts_hd", theme="dark")
+            s["renderable"] = True
+            s["renderable_reason"] = ""
+            by_angle_ok[s["angle"]] += 1
+        except Exception as exc:  # noqa: BLE001
+            s["renderable"] = False
+            s["renderable_reason"] = str(exc)
+            by_angle_fail[s["angle"]] += 1
+    return dict(by_angle_ok), dict(by_angle_fail)
+
+
 def main() -> None:
     include_k12 = "--include-k12" in sys.argv[1:]
     if include_k12:
@@ -361,6 +380,7 @@ def main() -> None:
     bodies = Counter((s["capability_id"], s["middle"], s["payoff"]) for s in shots)
     repeats = [k for k, n in bodies.items() if n > 1]
     assert not repeats, f"{len(repeats)} shots repeat another shot's body (a reskin): {repeats[:3]}"
+    renderable_by_angle, non_renderable_by_angle = _check_renderability(shots)
     arcs = build_arcs(shots)
     months = schedule(arcs)
     leftover = sum(len(a["shot_ids"]) for a in arcs if not a["full"])
@@ -369,6 +389,9 @@ def main() -> None:
     summary = {
         "target_shots": TARGET_SHOTS, "supply_shots": supply, "gap_shots": max(0, TARGET_SHOTS - supply),
         "by_angle": Counter(s["angle"] for s in shots), "by_domain": Counter(s["domain"] for s in shots),
+        "renderable_total": sum(renderable_by_angle.values()),
+        "renderable_by_angle": renderable_by_angle,
+        "non_renderable_by_angle": non_renderable_by_angle,
         "needs_writer": sum(s["authoring"] == "needs_writer" for s in shots),
         "full_arcs": sum(a["full"] for a in arcs), "shots_in_partial_arcs": leftover,
         "months_scheduled_from_current_supply": covered_months,

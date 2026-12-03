@@ -16,6 +16,16 @@
    "ai_ml": 293,
    "crossover": 27
   },
+  "renderable_total": 622,
+  "renderable_by_angle": {
+   "reveal": 176,
+   "myth": 176,
+   "predict": 191,
+   "regime": 26,
+   "versus": 26,
+   "crossover": 27
+  },
+  "non_renderable_by_angle": {},
   "needs_writer": 79,
   "full_arcs": 44,
   "shots_in_partial_arcs": 71,
