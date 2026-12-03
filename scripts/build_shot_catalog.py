@@ -8,15 +8,17 @@ derived only from data the code already holds, so a shot is never a reworded dup
     reveal     the capability's hook -> intuition -> takeaway on its main computed visual
     myth       its misconception, busted by the computed visual
     predict    a practice item: ask, pause, reveal the computed answer
-    use        its real-world application
     regime     a verified example whose categorical outcome differs from the default
                (e.g. "unique" vs "inconsistent", "stable" vs "saddle")
-    bridge     prerequisite edge A -> B: "you know A; here is what it unlocks"
     versus     curated head-to-head of two methods with the same goal
     crossover  curated math -> AI link ("the math inside the model")
     objective  K-12: one shot per distinct learning objective / objective variant
 
-Hooks for versus/crossover/bridge are drafts flagged ``needs_writer``; all others are derived
+The application and the prerequisite recap are the reveal shot's closing and opening lines, not
+separate shots: a shot that replays another shot's middle and payoff is a reskin, and the build
+fails if any two shots of one capability share a body.
+
+Hooks for regime/versus/crossover/K-12 are drafts flagged ``needs_writer``; all others are derived
 from the capability's own teaching content. Numbers in a final hook must come from that
 shot's computed evidence (the same traceability rule as narration).
 
@@ -40,7 +42,7 @@ from studio.education.objective_variants import VARIANTS  # noqa: E402
 
 OUT = ROOT / "docs" / "content"
 TARGET_SHOTS, MONTHS, SHOTS_PER_MONTH, VIDEOS_PER_MONTH, SHOTS_PER_VIDEO = 2160, 36, 60, 5, 12
-ANGLE_ORDER = ("reveal", "bridge", "objective", "regime", "myth", "predict", "use", "versus", "crossover")
+ANGLE_ORDER = ("reveal", "objective", "regime", "myth", "predict", "versus", "crossover")
 
 # Same goal, different method: a genuine trade-off story, not a reworded repeat.
 VERSUS = [
@@ -176,20 +178,23 @@ def advanced_shots() -> tuple[list[dict], dict]:
         teach_cache[cap.id] = t
         common = {"capability_id": cap.id, "domain": cap.domain, "category": cap.category,
                   "difficulty": cap.difficulty, "title": cap.title}
-        shots.append({**common, "angle": "reveal", "example": None, "hook": t.hook, "beginning": t.hook,
-                      "middle": t.intuition, "payoff": t.takeaway, "authoring": "derived"})
+        prereq_titles = [resolve(pre).title for pre in cap.prerequisites]
+        # Reveal: application and prerequisite recap are part of THIS story (closing / opening line),
+        # not separate shots - a shot that replays the same middle and payoff is a reskin.
+        shots.append({**common, "angle": "reveal", "example": None, "hook": t.hook,
+                      "opening_recap": (f"Builds on: {', '.join(prereq_titles)}." if prereq_titles else ""),
+                      "beginning": t.hook, "middle": t.intuition, "payoff": t.takeaway,
+                      "closing_line": t.application, "authoring": "derived"})
         wrong, right = t.misconception
+        why = t.steps[0].say if t.steps else t.formal_note or right
         shots.append({**common, "angle": "myth", "example": None, "hook": f"Most people think {wrong}.",
-                      "beginning": f"Myth: {wrong}.", "middle": t.intuition, "payoff": f"Actually, {right}.",
-                      "authoring": "derived"})
+                      "beginning": f"Myth: {wrong}.",
+                      "middle": f"Run the computation on a case where the belief would predict something else. {why}",
+                      "payoff": f"Actually, {right}.", "authoring": "derived"})
         for i, pr in enumerate(t.practice):
             shots.append({**common, "angle": "predict", "example": None, "practice_index": i, "hook": pr.question,
                           "beginning": pr.question, "middle": "Pause and commit to an answer; then watch it computed.",
                           "payoff": f"{pr.answer}. {pr.explanation}".strip(), "authoring": "derived"})
-        if t.application:
-            shots.append({**common, "angle": "use", "example": None, "hook": _clip(t.application, 14),
-                          "beginning": t.application, "middle": t.intuition, "payoff": t.takeaway,
-                          "authoring": "derived"})
         base_sig = _signature(base["evidence"], base["inputs"])
         seen = {base_sig}
         for idx, ex in enumerate(cap.examples):
@@ -205,27 +210,27 @@ def advanced_shots() -> tuple[list[dict], dict]:
             if not diff:  # only a field disappeared; not a visible change of outcome
                 continue
             te = cap.teach(rep["inputs"], rep["evidence"])
+            computed = "; ".join(te.result_lines[:2]) if te.result_lines else te.takeaway
             shots.append({**common, "angle": "regime", "example": idx,
                           "hook": f"Same {cap.title.lower()}, new inputs, a different outcome: {', '.join(diff)}.",
-                          "beginning": te.hook, "middle": te.intuition,
-                          "payoff": (te.result_lines[0] if te.result_lines else te.takeaway), "authoring": "needs_writer"})
-        for pre in cap.prerequisites:
-            p = resolve(pre)
-            shots.append({**common, "angle": "bridge", "example": None, "from_capability": pre,
-                          "hook": f"You already know {p.title.lower()}. Here is what it unlocks.",
-                          "beginning": f"Recall: {p.summary}", "middle": t.intuition, "payoff": t.takeaway,
+                          "beginning": te.hook, "middle": f"Same visual, new inputs. Computed: {computed}",
+                          "payoff": f"The outcome changed to {', '.join(diff)}; say why in one sentence.",
                           "authoring": "needs_writer"})
     for angle, pairs in (("versus", VERSUS), ("crossover", CROSSOVER)):
         for a, b in pairs:
             ca, cb = resolve(a), resolve(b)  # raises if a curated id is not real
-            ta, tb = teach_cache[a], teach_cache[b]
-            hook = (f"{ca.title} or {cb.title}? Same goal, different trade-off." if angle == "versus"
-                    else f"The {ca.title.lower()} from your math course is running inside {cb.title.lower()}.")
+            if angle == "versus":
+                hook = f"{ca.title} or {cb.title}? Same goal, different trade-off."
+                middle = f"Side by side on one problem: {ca.title} ({ca.summary}) against {cb.title} ({cb.summary})"
+                payoff = "Writer: name the trade-off in one sentence, backed by both computed results."
+            else:
+                hook = f"The {ca.title.lower()} from your math course is running inside {cb.title.lower()}."
+                middle = f"Show {ca.title.lower()} as the computation inside {cb.title.lower()}: {cb.summary}"
+                payoff = f"Writer: one sentence naming exactly where {ca.title.lower()} appears in {cb.title.lower()}."
             shots.append({"capability_id": b, "from_capability": a, "domain": cb.domain if angle == "versus" else "crossover",
                           "category": cb.category if angle == "versus" else "math_inside_ai", "difficulty": cb.difficulty,
                           "title": f"{ca.title} / {cb.title}", "angle": angle, "example": None, "hook": hook,
-                          "beginning": ta.intuition, "middle": tb.intuition, "payoff": tb.takeaway,
-                          "authoring": "needs_writer"})
+                          "beginning": ca.summary, "middle": middle, "payoff": payoff, "authoring": "needs_writer"})
     return shots, teach_cache
 
 
@@ -344,6 +349,9 @@ def main() -> None:
     assign_ids(shots)
     ids = [s["shot_id"] for s in shots]
     assert len(ids) == len(set(ids)), "duplicate shot ids"
+    bodies = Counter((s["capability_id"], s["middle"], s["payoff"]) for s in shots)
+    repeats = [k for k, n in bodies.items() if n > 1]
+    assert not repeats, f"{len(repeats)} shots repeat another shot's body (a reskin): {repeats[:3]}"
     arcs = build_arcs(shots)
     months = schedule(arcs)
     leftover = sum(len(a["shot_ids"]) for a in arcs if not a["full"])
