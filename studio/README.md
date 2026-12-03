@@ -7,8 +7,8 @@ Authoritative Python package powering both the reviewed K–12 Educational Works
 | Path | Responsibility |
 |---|---|
 | `pipeline.py` | Main CLI entry point (`--studio`, `--plan`, `--topic`, `--longform`, `--benchmark-backends`, handwritten scene runner) |
-| `config.py` | Video formats (`FORMATS`: `widescreen_hd`, `shorts_hd`, `widescreen_fast`, `shorts_fast`), design themes (`THEMES`), typography env defaults |
-| `longform.py` | Multi-chapter autonomous documentary orchestration + derived 9:16 Short composition |
+| `config.py` & `paths.py` | Video formats (`FORMATS`), design themes (`THEMES`), typography env defaults, and centralized `STUDIO_*` path discovery |
+| `longform.py` & `longform_engine/` | Multi-chapter autonomous documentary orchestration + derived 9:16 Short composition |
 | `scene.py` | Beat-synchronized ManimGX base classes (`StoryScene`, `Story3DScene`) |
 | `timeline.py` | Unified `MasterTimeline` clock and `.srt` / `.vtt` / transcript exports |
 | `repair.py` | Deterministic post-validation layout and keyframe repair (`repair_scene_deterministically`) |

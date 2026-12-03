@@ -7,9 +7,9 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from studio.ai.env import PROJECT_ROOT
 from studio.config import FORMATS
 from studio.design.spec import resolve_look
+from studio.paths import PROJECT_ROOT, build_dir as _default_build_dir
 from studio.renderers.base import BackendRenderResult, RenderBackend
 
 if TYPE_CHECKING:
@@ -43,7 +43,7 @@ class ManimGXBackend(RenderBackend):
         from studio.pipeline import run_plan
 
         t0 = time.perf_counter()
-        bdir = build_dir or (PROJECT_ROOT / "build" / f"backend_manimgx_{slug}_{format_name}")
+        bdir = build_dir or (_default_build_dir() / f"backend_manimgx_{slug}_{format_name}")
         bdir.mkdir(parents=True, exist_ok=True)
         plan_file = bdir / f"{slug}.json"
         plan_file.write_text(json.dumps(plan.model_dump(), indent=2, ensure_ascii=False), encoding="utf-8")
@@ -72,7 +72,7 @@ class ManimGXBackend(RenderBackend):
                     encoding="utf-8",
                 )
             final_mp4 = out_path
-        src_bdir = PROJECT_ROOT / "build" / f"{slug}_{format_name}"
+        src_bdir = _default_build_dir() / f"{slug}_{format_name}"
         if src_bdir.exists() and build_dir is not None and src_bdir.resolve() != bdir.resolve():
             for fname in ("scene_frame_metadata.json", "caption_ir.json", "timeline.json"):
                 if (src_bdir / fname).exists():

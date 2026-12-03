@@ -7,6 +7,7 @@ from pathlib import Path
 from studio.ai.knowledge import KnowledgeClaim, KnowledgeNode, KnowledgeTree
 from studio.audio.pronounce import normalize_for_speech
 from studio.audio.tts import AudioTimeline, SyncedBeat
+from studio.paths import build_dir, output_dir, plan_path
 from studio.providers import FreeOnlyPolicyError, NvidiaProvider, OpenRouterProvider, get_provider
 from studio.qa.engine import QualityReport, safe_sympy_from_expr, verify_storyboard_image, verify_symbolic_derivative
 from studio.storage.cache import JobStore
@@ -121,7 +122,7 @@ class TestProvidersAndTimeline(unittest.TestCase):
             safe_sympy_from_expr("__import__('os').system('echo pwn')")
         # Empty QualityReport must never silently pass
         self.assertFalse(QualityReport().passed)
-        sb = Path("build/AI_explain_simply_step_by_step_how_adding_smooth_si_shorts_hd/AI_explain_simply_step_by_step_how_adding_smooth_si_raw.storyboard.png")
+        sb = build_dir() / "AI_explain_simply_step_by_step_how_adding_smooth_si_shorts_hd" / "AI_explain_simply_step_by_step_how_adding_smooth_si_raw.storyboard.png"
         if sb.exists():
             vchk = verify_storyboard_image(sb)
             self.assertTrue(vchk.passed)
@@ -130,7 +131,7 @@ class TestProvidersAndTimeline(unittest.TestCase):
         from studio.ai.multi_schema import VideoPlan
         from studio.ai.validate_multi import validate_video_plan
 
-        v2 = VideoPlan.model_validate_json(Path("plans/fourier_multi_scene.json").read_text(encoding="utf-8"))
+        v2 = VideoPlan.model_validate_json(plan_path("fourier_multi_scene.json").read_text(encoding="utf-8"))
         self.assertEqual(validate_video_plan(v2), [])
 
         # Negative test: duplicate scene_id and negative harmonic
@@ -146,7 +147,7 @@ class TestProvidersAndTimeline(unittest.TestCase):
         from studio.ai.validate_multi import validate_video_plan
 
         t_plan = VideoPlan.model_validate_json(
-            Path("plans/taylor_series_cos_x.json").read_text(encoding="utf-8")
+            plan_path("taylor_series_cos_x.json").read_text(encoding="utf-8")
         )
         self.assertEqual(validate_video_plan(t_plan), [])
         s6 = next(s for s in t_plan.scenes if s.scene_id == "s6_degree_eight")
@@ -164,7 +165,7 @@ class TestProvidersAndTimeline(unittest.TestCase):
     def test_media_streams_qa_on_existing_video(self):
         from studio.qa.engine import verify_media_streams
 
-        v = Path("output/V2_fourier_v2_benchmark_shorts_hd.mp4")
+        v = output_dir() / "V2_fourier_v2_benchmark_shorts_hd.mp4"
         if v.exists():
             chk = verify_media_streams(v)
             self.assertEqual(chk.name, "media_streams")

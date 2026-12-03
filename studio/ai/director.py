@@ -19,9 +19,9 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from studio.ai.env import PROJECT_ROOT
 from studio.ai.schema import Concept, ConceptSlate, Feasibility, ShortPlan
 from studio.ai.validate import validate_plan
+from studio.paths import PROJECT_ROOT, plans_dir
 
 DEFAULT_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash")
 TRANSIENT_CODES = {429, 500, 502, 503, 504}  # rate limits / overload: retry with backoff
@@ -29,7 +29,7 @@ RETRIES_PER_MODEL = 2
 BACKOFF_BASE_S = 4.0
 REQUEST_TIMEOUT_S = 60.0  # lite models answer a full ShortPlan in seconds; beyond this treat the call as hung
 MAX_REPAIRS = 3
-PLANS_DIR = PROJECT_ROOT / "plans"
+PLANS_DIR = plans_dir()
 
 STYLE_GUIDE = """
 You are the creative director and script compiler for a 3Blue1Brown-calibre channel of 45-90 second

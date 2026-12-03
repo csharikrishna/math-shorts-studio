@@ -16,6 +16,7 @@ from typing import Any
 
 from studio.advanced.curriculum import CURRICULUM, coverage, load_media_reviews, validate_topic_names
 from studio.advanced.registry import all_capabilities
+from studio.paths import curriculum_coverage_md_path
 
 CONFIGS = (("widescreen_hd", "undergraduate_beginner", 150.0), ("shorts_hd", "exam_preparation", 60.0),
            ("widescreen_hd", "postgraduate", 400.0))
@@ -79,7 +80,8 @@ def _md_table(rows: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-def write_reports(out_dir: Path, *, coverage_md: Path = Path("V6_0_CURRICULUM_COVERAGE.md")) -> list[Path]:
+def write_reports(out_dir: Path, *, coverage_md: Path | None = None) -> list[Path]:
+    coverage_md = Path(coverage_md) if coverage_md is not None else curriculum_coverage_md_path()
     caps = all_capabilities()
     topic_errors = validate_topic_names(caps)
     harness = run_harness()

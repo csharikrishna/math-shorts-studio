@@ -28,10 +28,16 @@ from studio.audio.sfx import SfxLibrary
 from studio.audio.tts import build_voice_timeline
 from studio.config import CAPTION_STYLE_CHOICES, FORMATS, THEMES
 from studio.design.spec import resolve_look
+from studio.paths import (
+    PROJECT_ROOT,
+    build_dir as _default_build_dir,
+    jobs_db_path,
+    output_dir as _default_output_dir,
+    scene_script_path,
+)
 from studio.scene import Story3DScene, StoryScene, _StoryMixin
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-AI_SCENE_SCRIPT = PROJECT_ROOT / "scenes" / "ai_short.py"
+AI_SCENE_SCRIPT = scene_script_path("ai_short.py")
 _V3_SCENE_ENV_LOCK = threading.Lock()
 
 
@@ -113,16 +119,16 @@ def run_pipeline(
                     os.environ[ek] = old_v
     stem = _validate_output_stem(output_stem or resolved_name)
 
-    build_dir = PROJECT_ROOT / "build" / f"{stem}_{format_name}"
+    build_dir = _default_build_dir() / f"{stem}_{format_name}"
     build_dir.mkdir(parents=True, exist_ok=True)
-    out_dir = PROJECT_ROOT / "output"
+    out_dir = _default_output_dir()
     out_dir.mkdir(parents=True, exist_ok=True)
 
     from studio.storage.cache import JobStore
     from studio.timeline import MasterTimeline
     from studio.qa.engine import verify_audio_loudness, verify_media_streams
 
-    jobs = JobStore(PROJECT_ROOT / "build" / "studio_jobs.db")
+    jobs = JobStore(jobs_db_path())
     job_id = f"{stem}_{format_name}"
     try:
         jobs.upsert_job(job_id, stem, "tts", "running")
@@ -229,8 +235,8 @@ def run_pipeline(
         jobs.close()
 
 
-MULTI_SCENE_SCRIPT = PROJECT_ROOT / "scenes" / "multi_scene.py"
-COMPOSABLE_SCENE_SCRIPT = PROJECT_ROOT / "scenes" / "composable_scene.py"
+MULTI_SCENE_SCRIPT = scene_script_path("multi_scene.py")
+COMPOSABLE_SCENE_SCRIPT = scene_script_path("composable_scene.py")
 
 
 def run_plan(plan_path: Path, **kwargs) -> Path:
@@ -261,18 +267,18 @@ def run_plan(plan_path: Path, **kwargs) -> Path:
         if fmt not in FORMATS:
             raise ValueError(f"Unknown format: {fmt}")
         captions = str(kwargs.get("caption_style") or ("minimal" if backend == "manimgx" and FORMATS[fmt].is_vertical else "editorial"))
-        bdir = PROJECT_ROOT / "build" / f"{stem}_{fmt}"
+        bdir = _default_build_dir() / f"{stem}_{fmt}"
         if backend != "manimgx":
             from studio.ai.world_model import materialize_constructions
             from studio.renderers import get_backend
 
             prefix = "HF" if backend == "hyperframes" else "HYB"
-            target_out_dir = Path(kwargs.get("out_dir") or (PROJECT_ROOT / "output"))
+            target_out_dir = Path(kwargs.get("out_dir") or _default_output_dir())
             result = get_backend(backend).render(
                 materialize_constructions(plan), slug=stem, format_name=fmt,
                 look_name=theme, caption_style=captions,
                 out_path=target_out_dir / f"{prefix}_{stem}_{fmt}.mp4",
-                build_dir=PROJECT_ROOT / "build" / f"{'backend_hyperframes' if backend == 'hyperframes' else 'hybrid'}_{stem}_{fmt}",
+                build_dir=_default_build_dir() / f"{'backend_hyperframes' if backend == 'hyperframes' else 'hybrid'}_{stem}_{fmt}",
                 tts_engine=kwargs.get("tts_engine") or "kokoro",
                 allow_edge_fallback=kwargs.get("allow_edge_fallback", True),
                 voice=kwargs.get("voice") or "en-US-AndrewNeural",
@@ -406,7 +412,7 @@ def main() -> None:
         from studio.renderers import benchmark_backends
 
         p3 = materialize_constructions(VideoPlanV3.model_validate_json(args.plan.read_text(encoding="utf-8")))
-        res_list = benchmark_backends(p3, slug=args.plan.stem, format_name=args.format, look_name=args.theme, out_dir=PROJECT_ROOT / "output")
+        res_list = benchmark_backends(p3, slug=args.plan.stem, format_name=args.format, look_name=args.theme, out_dir=_default_output_dir())
         for r in res_list:
             print(f"[benchmark] backend={r.backend} time={r.render_time_s}s size={r.file_size_bytes}B rss={r.peak_rss_mb}MB dur={r.duration_s}s out={r.video_path}")
         return

@@ -15,7 +15,7 @@ from studio.advanced.capability import (
     Capability, Practice, Step, Teaching, all_close, close, fmt, holds, p_choice, p_float, p_int,
 )
 from studio.advanced.visuals import (
-    BarsView, Beat, Curve, HeatmapView, PlotView, TableView, padded_range,
+    BarsView, Beat, Curve, HeatmapView, PlotView, TableView,
 )
 from studio.mathcore.ml import vision as vis
 from studio.mathcore.reference import ml_seq_ref as seq_ref
@@ -391,14 +391,14 @@ def _det_compute(p):
 def _det_oracle(p, e):
     m_iou = seq_ref.mask_iou(e["boxes"][0], e["boxes"][1], cells_per_unit=20)
     bs, tau = e["boxes"], p["iou_threshold"]
-    kept_pairs_ok = all(vis.iou(bs[i], bs[j])["iou"] <= tau + 1e-12
+    kept_pairs_ok = all(seq_ref.box_iou(bs[i], bs[j]) <= tau + 1e-12
                         for idx_a, i in enumerate(e["keep"]) for j in e["keep"][idx_a + 1:])
-    supp_ok = all(vis.iou(bs[s["by"]], bs[s["box"]])["iou"] > tau for s in e["suppressed"])
+    supp_ok = all(seq_ref.box_iou(bs[s["by"]], bs[s["box"]]) > tau for s in e["suppressed"])
     return [close("iou_matches_grid_mask", e["ov01_iou"], m_iou, tol=2e-2, method="fine 20x20 grid raster IoU"),
             holds("kept_boxes_disjoint_above_tau", kept_pairs_ok,
-                  f"all kept pairs have IoU <= {tau:.2f}", "NMS survival condition"),
+                  f"all kept pairs have IoU <= {tau:.2f}", "NMS survival condition (independent box_iou)"),
             holds("suppressed_boxes_exceed_tau", supp_ok,
-                  f"{e['n_supp']} suppressed box(es) exceed threshold", "NMS suppression invariant")]
+                  f"{e['n_supp']} suppressed box(es) exceed threshold", "NMS suppression invariant (independent box_iou)")]
 
 
 def _box_curve(cid: str, b: list[float], role: str, label: str) -> Curve:

@@ -149,6 +149,12 @@ class AudioClockTests(unittest.TestCase):
                     prepare_synchronized_audio(ff,v,bg,out,samples=samples)
                     with wave.open(str(out),"rb") as w:
                         self.assertEqual((w.getnframes(),w.getnchannels(),w.getframerate()),(samples,2,48000))
+                        mixed = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float64).reshape(-1, 2) / 32768.0
+                    voice_seg = mixed[int(0.35 * 48000):int(0.90 * 48000)]
+                    bgm_only = mixed[int(1.10 * 48000):int(1.40 * 48000)]
+                    voice_rms = float(np.sqrt(np.mean(voice_seg ** 2)))
+                    bgm_rms = float(np.sqrt(np.mean(bgm_only ** 2)))
+                    self.assertGreater(20.0 * np.log10(max(voice_rms, 1e-9) / max(bgm_rms, 1e-9)), 16.0)
                     jpeg=io.BytesIO()
                     Image.new("RGB",(320,180),"white").save(jpeg,format="JPEG")
                     video=root/"out.mp4"

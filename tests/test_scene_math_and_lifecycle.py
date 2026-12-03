@@ -6,6 +6,7 @@ import numpy as np
 from studio.ai.math_truth import derive_latex, extract_taylor_coefficients, verify_polynomial_degree
 from studio.ai.scene_schema import AnimationEvent, SceneObject, SceneV3, VideoPlanV3
 from studio.ai.validate_scene import validate_scene_plan
+from studio.paths import plan_path
 
 
 class TestSceneMathAndLifecycle(unittest.TestCase):
@@ -72,25 +73,22 @@ class TestSceneMathAndLifecycle(unittest.TestCase):
         self.assertTrue(any("not live" in i for i in validate_scene_plan(p_rem)))
 
     def test_euler_v31_plan_valid(self):
-        from pathlib import Path
-
-        ep = VideoPlanV3.model_validate_json(Path("plans/euler_identity_rotation.json").read_text(encoding="utf-8"))
+        ep = VideoPlanV3.model_validate_json(plan_path("euler_identity_rotation.json").read_text(encoding="utf-8"))
         self.assertEqual(validate_scene_plan(ep), [])
 
     def test_world_model_rejects_buggy_pythagorean_and_verifies_dissection(self):
-        from pathlib import Path
         from studio.ai.world_model import is_right_triangle, is_square, polygon_area, pythagorean_dissection, square_on_segment, triangles_congruent
 
         # Buggy legacy plan must FAIL geometric + narration-to-visual validation
         buggy = VideoPlanV3.model_validate_json(
-            Path("plans/pythagorean_theorem_bad_proof.json").read_text(encoding="utf-8")
+            plan_path("pythagorean_theorem_bad_proof.json").read_text(encoding="utf-8")
         )
         issues = validate_scene_plan(buggy)
         self.assertTrue(any("square" in i.lower() for i in issues), f"Expected square failure, got {issues}")
 
         # Validated dissection plan must PASS
         good = VideoPlanV3.model_validate_json(
-            Path("plans/pythagorean_dissection_proof.json").read_text(encoding="utf-8")
+            plan_path("pythagorean_dissection_proof.json").read_text(encoding="utf-8")
         )
         self.assertEqual(validate_scene_plan(good), [])
 

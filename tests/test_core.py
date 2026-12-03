@@ -8,6 +8,7 @@ from studio.ai.schema import ShortPlan
 from studio.ai.validate import validate_plan
 from studio.audio.master import cinematic_video_filter
 from studio.audio.tts import align_words, parse_script
+from studio.paths import plan_path
 
 
 class TestCore(unittest.TestCase):
@@ -36,8 +37,7 @@ class TestCore(unittest.TestCase):
         self.assertIn("format=yuv420p", flt)
 
     def test_validate_saved_plan(self):
-        plan_path = Path("plans/why_0_999_equals_1.json")
-        plan = ShortPlan.model_validate_json(plan_path.read_text(encoding="utf-8"))
+        plan = ShortPlan.model_validate_json(plan_path("why_0_999_equals_1.json").read_text(encoding="utf-8"))
         problems = validate_plan(plan)
         self.assertEqual(problems, [])
 

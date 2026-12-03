@@ -22,22 +22,25 @@ from studio.advanced.verification import (
     VerificationError, canonical_json, untraceable_numbers, verify_run,
 )
 from studio.advanced.visuals import (
-    BarsView, Beat, HeatmapView, PlotView, View, VisualSpecError, bars_claims, compile_view, plot_marker_claims, view_object_ids,
+    BarsView, Beat, HeatmapView, NetworkView, PlotView, View, VisualSpecError, bars_claims, compile_view, plot_marker_claims, view_object_ids,
 )
 from studio.ai.scene_schema import AnimationEvent, SceneObject, SceneV3, StructuredClaim, VideoPlanV3
 from studio.config import FORMATS, THEMES
 
 STRATEGY_NAME = "advanced_capability_lesson"
-MAX_CARD_LINE = 96
+MAX_CARD_LINE = 180
 
 
 class LessonBuildError(ValueError):
     """The lesson could not be built without violating a verification contract."""
 
 
-def _evidence_claim(example: int, object_ids: list[str]) -> StructuredClaim:
+def _evidence_claim(example: int, object_ids: list[str], *, capability_id: str | None = None) -> StructuredClaim:
+    payload: dict[str, Any] = {"example": example}
+    if capability_id is not None:
+        payload["capability_id"] = capability_id
     return StructuredClaim(kind="capability_evidence", object_ids=object_ids,
-                           statement=json.dumps({"example": example}), verification_level="deterministically_verified")
+                           statement=json.dumps(payload), verification_level="deterministically_verified")
 
 
 def _card_scene(scene_id: str, title: str, rows: list[tuple[str, str]], *, mode: str = "steps",
@@ -97,25 +100,56 @@ def _animations_of(view: View) -> list[tuple[str, int, int]]:
     """The view's computed animations, replayed (one per spoken line) during recap scenes."""
     if isinstance(view, PlotView):
         return [(el.id, 0, len(el.frames) - 1) for el in (*view.movers, *view.vectors)]
-    if isinstance(view, (HeatmapView, BarsView)) and len(view.frames) >= 2:
+    if isinstance(view, (HeatmapView, BarsView, NetworkView)) and len(view.frames) >= 2:
         return [(view.id, 0, len(view.frames) - 1)]
     return []
 
 
+def _final_plot_view(view: PlotView) -> PlotView:
+    """Return a copy keeping only elements still visible after executing ``view.beats`` in order."""
+    if not view.beats:
+        return view
+    collections = (view.curves, view.markers, view.segments, view.regions, view.movers, view.vectors, view.fields)
+    all_ids = [item.id for coll in collections for item in coll]
+    ever_shown = {name for b in view.beats for name in b.show}
+    visible = {eid for eid in all_ids if eid not in ever_shown}
+    for b in view.beats:
+        visible.update(b.show)
+        visible.difference_update(b.hide)
+    if len(visible) == len(all_ids):
+        return view
+    return replace(
+        view,
+        curves=tuple(x for x in view.curves if x.id in visible),
+        markers=tuple(x for x in view.markers if x.id in visible),
+        segments=tuple(x for x in view.segments if x.id in visible),
+        regions=tuple(x for x in view.regions if x.id in visible),
+        movers=tuple(x for x in view.movers if x.id in visible),
+        vectors=tuple(x for x in view.vectors if x.id in visible),
+        fields=tuple(x for x in view.fields if x.id in visible),
+    )
+
+
 def _panel_scene(view: View, scene_id: str, title: str, rows: list[tuple[str, str]], *, example: int = 0,
                  lead: tuple[str, ...] = ()) -> SceneV3:
-    """Recap beside the computed picture: the visual stays on screen (its computed animation
-    replays) while each line appears in the side panel as it is spoken - no bare text slides."""
+    """Recap beside the computed picture: the visual stays on screen (showing its final state
+    and replaying remaining animations) while each line appears in the side panel."""
     if not rows:
         raise LessonBuildError(f"{scene_id}: empty panel")
-    anims = _animations_of(view)
+    recap_view = _final_plot_view(view) if isinstance(view, PlotView) else view
+    anims = _animations_of(recap_view)
     beats = []
+    extra_last = tuple(anims[len(rows) :]) if len(anims) > len(rows) else ()
     for i, (line, say) in enumerate(rows):
         line = " ".join(str(line).split())
         if len(line) > MAX_CARD_LINE:
             raise LessonBuildError(f"{scene_id}: panel line too long ({len(line)} chars): {line[:40]}...")
-        beats.append(Beat(say=say, step=line, animate=anims[i] if i < len(anims) else None))
-    return _view_scene(replace(view, beats=tuple(beats), panel_title=title), scene_id, example, lead=lead)
+        beats.append(Beat(
+            say=say, step=line,
+            animate=anims[i] if i < len(anims) else None,
+            extra_animations=extra_last if i == len(rows) - 1 else (),
+        ))
+    return _view_scene(replace(recap_view, beats=tuple(beats), panel_title=title), scene_id, example, lead=lead)
 
 
 def _label(text: str, fallback: str) -> str:
@@ -207,6 +241,8 @@ def _narrated_texts(scenes: list[SceneV3]) -> list[str]:
             texts.extend(o.steps_list)
             texts.extend(c for r in o.matrix_rows for c in r)
             texts.extend(c for r in o.table_rows for c in r)
+            if o.kind == "annotation" and o.text:
+                texts.append(o.text)  # on-graph callouts must also be traceable to evidence
     return texts
 
 
@@ -251,7 +287,7 @@ def build_lesson(capability_id: str, inputs: dict[str, Any] | None = None, *,
     if FORMATS[format_name].is_vertical:
         adapted = []
         for sc in scenes:
-            if sc.composition == "side_by_side_comparison":
+            if sc.composition in ("side_by_side_comparison", "plot_with_panel"):
                 objs = [o.model_copy(update={"panel_slot": "bottom"}) if o.kind == "concept_card" and o.panel_slot == "right" else o
                         for o in sc.objects]
                 adapted.append(sc.model_copy(update={"composition": "stacked_comparison", "objects": objs}))
@@ -288,22 +324,46 @@ def build_lesson(capability_id: str, inputs: dict[str, Any] | None = None, *,
     return plan
 
 
+def build_shot(shot: Any, *, format_name: str = "shorts_hd", theme: str = "dark") -> VideoPlanV3:
+    """Compile a planned shot or ShotSpec into a verified VideoPlanV3 Short."""
+    from studio.advanced.shot_planner import build_shot as _build_shot
+
+    return _build_shot(shot, format_name=format_name, theme=theme)
+
+
 def verify_plan(plan: VideoPlanV3) -> dict[str, Any]:
-    """Rebuild a saved lesson from its provenance and require byte-identical content."""
-    if plan.strategy != STRATEGY_NAME:
-        raise LessonBuildError("not an advanced capability lesson")
+    """Rebuild a saved lesson or shot from its provenance and require byte-identical content."""
+    from studio.advanced.shot_planner import SHOT_STRATEGY_NAME, build_shot as _build_shot
+    from studio.advanced.shots import ShotSpec
+    from studio.ai.validate_scene import verify_scene_plan_detailed
+
+    if plan.strategy not in (STRATEGY_NAME, SHOT_STRATEGY_NAME):
+        raise LessonBuildError("not an advanced capability lesson or shot")
     prov = [p for p in plan.instructional_provenance if isinstance(p, dict) and p.get("kind") == "advanced_capability"]
     if len(prov) != 1:
         raise LessonBuildError("missing advanced capability provenance")
     entry = prov[0]
     try:
-        tp = TeachingPlan(**{k: (tuple(tuple(x) if isinstance(x, list) else x for x in v) if isinstance(v, list) else v)
-                             for k, v in entry["teaching_plan"].items()})
-        rebuilt = build_lesson(entry["capability_id"], entry["runs"][0]["inputs"], format_name=plan.format,
-                               theme=plan.theme, audience=plan.audience, duration_s=plan.target_duration_s,
-                               teaching_plan=tp)
-    except (KeyError, TypeError) as exc:
+        if entry.get("mode") == "shot" or plan.strategy == SHOT_STRATEGY_NAME:
+            spec = ShotSpec.from_dict(entry["shot"])
+            runs_meta = entry.get("runs") or []
+            rebuilt = _build_shot(spec, format_name=plan.format, theme=plan.theme, override_runs=runs_meta or None)
+        else:
+            tp = TeachingPlan(**{k: (tuple(tuple(x) if isinstance(x, list) else x for x in v) if isinstance(v, list) else v)
+                                 for k, v in entry["teaching_plan"].items()})
+            rebuilt = build_lesson(entry["capability_id"], entry["runs"][0]["inputs"], format_name=plan.format,
+                                   theme=plan.theme, audience=plan.audience, duration_s=plan.target_duration_s,
+                                   teaching_plan=tp)
+    except (KeyError, TypeError, ValueError) as exc:
+        if isinstance(exc, LessonBuildError):
+            raise
         raise LessonBuildError(f"invalid provenance: {exc}") from exc
     if canonical_json(rebuilt.model_dump(mode="json")) != canonical_json(plan.model_dump(mode="json")):
         raise LessonBuildError("plan differs from its deterministic recomputation (edited or stale)")
-    return {"capability_id": entry["capability_id"], "runs": len(entry["runs"]), "status": "reproduced"}
+    rep = verify_scene_plan_detailed(plan, require_claims=True)
+    if rep["issues"] or rep["failed"] or rep["unsupported"]:
+        raise LessonBuildError(f"scene claim verification failed: {rep['issues'] or rep['failed'] or rep['unsupported']}")
+    out: dict[str, Any] = {"capability_id": entry["capability_id"], "runs": len(entry["runs"]), "status": "reproduced"}
+    if entry.get("shot"):
+        out["shot_id"] = entry["shot"].get("shot_id")
+    return out

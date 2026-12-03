@@ -15,9 +15,8 @@ from studio.ai.scene_schema import VideoPlanV3
 from studio.ai.world_model import materialize_constructions
 from studio.captions import CaptionIR, build_caption_ir
 from studio.creative.script_ir import ScriptIR
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
 from studio.design.spec import NAMED_LOOKS, default_design_spec, resolve_look
+from studio.paths import PROJECT_ROOT, build_dir as _default_build_dir
 from studio.qa.engine import audit_educational_quality
 from studio.renderers import get_backend
 from studio.renderers.hyperframes.compiler import compile_plan_to_html
@@ -58,7 +57,7 @@ def _load_plan_bundle(source: Path) -> tuple[str, list[tuple[str, VideoPlanV3, A
             cand_plan = [
                 src / "logs" / f"ch_{cid}.json",
                 src / "chapters" / cid / "plan.json",
-                PROJECT_ROOT / "build" / f"v3_{src.name.replace('longform_', '')}_{cid}" / "plan.json",
+                _default_build_dir() / f"v3_{src.name.replace('longform_', '')}_{cid}" / "plan.json",
             ]
             # Also match hashed chapter logs `logs/ch_<hash>_<cid>.json`
             cand_plan.extend(sorted((src / "logs").glob(f"ch_*_{cid}.json")) if (src / "logs").exists() else [])
@@ -67,7 +66,7 @@ def _load_plan_bundle(source: Path) -> tuple[str, list[tuple[str, VideoPlanV3, A
                 continue
             cp = VideoPlanV3.model_validate_json(p_file.read_text(encoding="utf-8"))
             tl_cand = [
-                PROJECT_ROOT / "build" / f"v3_{src.name.replace('longform_', '')}_{cid}" / "timeline.json",
+                _default_build_dir() / f"v3_{src.name.replace('longform_', '')}_{cid}" / "timeline.json",
                 src / "chapters" / cid / "timeline.json",
             ]
             tl_f = next((t for t in tl_cand if t.exists()), None)
@@ -143,7 +142,7 @@ def render_single_scene_preview(
         plan = plan_or_path
 
     sliced, state_info = slice_plan_for_scene(plan, scene_id)
-    dest = out_dir or (PROJECT_ROOT / "build" / "scene_previews" / scene_id)
+    dest = out_dir or (_default_build_dir() / "scene_previews" / scene_id)
     dest.mkdir(parents=True, exist_ok=True)
     design = default_design_spec(format_name=format_name, look_name=resolve_look(look_name).name)
     html_str, dur_s = compile_plan_to_html(sliced, design, None, caption_style=caption_style)
@@ -226,7 +225,7 @@ def build_scene_preview_bundle(
 ) -> Path:
     """Build an offline HTML preview workbench from production schemas, storyboards, and QA."""
     title, bundles, script_ir = _load_plan_bundle(source)
-    dest = out_dir or (PROJECT_ROOT / "build" / f"preview_{Path(source).stem}")
+    dest = out_dir or (_default_build_dir() / f"preview_{Path(source).stem}")
     dest.mkdir(parents=True, exist_ok=True)
     scenes_dir = dest / "scenes"
     scenes_dir.mkdir(parents=True, exist_ok=True)

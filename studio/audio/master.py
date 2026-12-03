@@ -68,15 +68,16 @@ def _nvenc_flags() -> list[str]:
 
 
 def build_audio_mix_graph(voice_idx: int = 1, bgm_idx: int = 2, sfx_idx: int | None = 0,
-                          sfx_gain: float = 0.85, voice_gain: float = 1.15, bgm_gain: float = 0.30,
+                          sfx_gain: float = 0.85, voice_gain: float = 1.20, bgm_gain: float = 0.05,
                           *, speech_focus: bool = False) -> str:
     """Build FFmpeg sidechain-ducked audio mix graph (2 inputs without SFX or 3 inputs with SFX)."""
     voice_filter = "highpass=f=65,equalizer=f=250:width_type=q:width=0.8:g=-1.5,acompressor=threshold=0.15:ratio=2:attack=12:release=130:makeup=1.15," if speech_focus else ""
-    duck = "threshold=0.025:ratio=4:attack=20:release=450:knee=4.0" if speech_focus else "threshold=0.045:ratio=2.3:attack=110:release=750:knee=4.0"
+    duck = "threshold=0.014:ratio=5:attack=15:release=650:knee=5.0" if speech_focus else "threshold=0.045:ratio=2.3:attack=110:release=750:knee=4.0"
+    bgm_eq = "equalizer=f=1500:width_type=q:width=0.6:g=-4.5,lowpass=f=5800" if speech_focus else "equalizer=f=1600:width_type=q:width=0.7:g=-3.5,lowpass=f=7200"
     base = (
         f"[{voice_idx}:a]aresample=48000,aformat=channel_layouts=stereo,{voice_filter}volume={voice_gain},asplit=2[voice_mix][voice_sc];"
         f"[{bgm_idx}:a]aresample=48000,aformat=channel_layouts=stereo,"
-        f"equalizer=f=1600:width_type=q:width=0.7:g=-3.5,lowpass=f=7200,volume={bgm_gain}[bgm_pre];"
+        f"{bgm_eq},volume={bgm_gain}[bgm_pre];"
         f"[bgm_pre]extrastereo=m=1.18[bgm_wide];"
         f"[bgm_wide][voice_sc]sidechaincompress={duck}[bgm_ducked];"
     )
@@ -144,7 +145,7 @@ def prepare_synchronized_audio(ffmpeg_bin: str, voice_wav: Path, bgm_wav: Path,
         if source.getframerate() != 48000 or source.getnframes() > samples:
             raise ValueError("Narration does not fit the 48kHz render clock.")
     inputs = ["-i", str(voice_wav), "-i", str(bgm_wav)]
-    mix = build_audio_mix_graph(0, 1, sfx_idx=None, bgm_gain=0.18 if speech_focus else 0.30,
+    mix = build_audio_mix_graph(0, 1, sfx_idx=None, bgm_gain=0.025 if speech_focus else 0.05,
                                 speech_focus=speech_focus)
     norm = measure_loudnorm_filter(ffmpeg_bin, inputs, mix)
     graph = (f"{mix},{norm},aresample=48000,"
@@ -176,8 +177,8 @@ def master_video(
     bgm_wav: Path,
     output_mp4: Path,
     sfx_gain: float = 0.85,
-    voice_gain: float = 1.15,
-    bgm_gain: float = 0.30,
+    voice_gain: float = 1.20,
+    bgm_gain: float = 0.05,
     look: str = "none",
     lut_path: Path | None = None,
 ) -> Path:

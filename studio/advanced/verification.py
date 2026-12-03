@@ -95,25 +95,36 @@ def _cached_run(cap_id: str, inputs_json: str) -> tuple[str, bool, str]:
 def verify_evidence_claim(plan: Any, claim: Any) -> tuple[bool, str]:
     """Validator hook for ``capability_evidence`` claims.
 
-    ``claim.statement`` is JSON ``{"example": i}`` selecting which recorded input set the
-    scene displays (0 = the lesson's main inputs)."""
+    ``claim.statement`` is JSON ``{"example": i}`` (and optionally ``"capability_id"``)
+    selecting which recorded run the scene displays (0 = the plan's primary run)."""
     prov = [p for p in (getattr(plan, "instructional_provenance", None) or []) if isinstance(p, dict)
             and p.get("kind") == "advanced_capability"]
     if len(prov) != 1:
         return False, "plan has no single advanced_capability provenance entry"
     entry = prov[0]
     try:
-        which = int(json.loads(claim.statement or "{}").get("example", 0))
+        stmt = json.loads(claim.statement or "{}")
+        if not isinstance(stmt, dict):
+            return False, "claim statement must be a JSON object"
+        which = int(stmt.get("example", 0))
         runs = entry["runs"]
+        if which < 0 or which >= len(runs):
+            return False, "claim run index out of range"
         run = runs[which]
     except (ValueError, KeyError, IndexError, TypeError, AttributeError):
         return False, "claim does not reference a recorded input set"
-    sha, ok, msg = _cached_run(str(entry.get("capability_id")), canonical_json(run.get("inputs")))
+    run_cap_id = run.get("capability_id") or entry.get("capability_id")
+    if not run_cap_id:
+        return False, "recorded run is missing capability_id"
+    stmt_cap = stmt.get("capability_id")
+    if stmt_cap is not None and str(stmt_cap) != str(run_cap_id):
+        return False, f"claim binds to {stmt_cap!r} but run #{which} belongs to {run_cap_id!r}"
+    sha, ok, msg = _cached_run(str(run_cap_id), canonical_json(run.get("inputs")))
     if not ok:
-        return False, msg
+        return False, f"{run_cap_id}#{which}: {msg}"
     if sha != run.get("evidence_sha256"):
-        return False, "recorded evidence does not match recomputation (tampered or stale plan)"
-    return True, f"{entry['capability_id']}#{which}: {msg}"
+        return False, f"{run_cap_id}#{which}: recorded evidence does not match recomputation (tampered or stale plan)"
+    return True, f"{run_cap_id}#{which}: {msg}"
 
 
 # ----------------------------------------------------------------------------- narration numbers

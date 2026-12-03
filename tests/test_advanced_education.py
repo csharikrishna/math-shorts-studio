@@ -93,6 +93,59 @@ class TestLessonContracts(unittest.TestCase):
         self.assertEqual(untraceable_numbers(["the value is 3.142"], [{"x": 3.14159}]), [])
         self.assertEqual(untraceable_numbers(["the value is 2.718"], [{"x": 3.14159}]), ["2.718"])
 
+    def test_recap_keeps_only_final_visible_elements_and_legend(self):
+        from studio.advanced.planner import _panel_scene
+        from studio.advanced.visuals import Beat, Curve, PlotView
+
+        view = PlotView(
+            title="Swapped curves", x_range=(0.0, 1.0), y_range=(-1.0, 1.0),
+            curves=(
+                Curve("wave", points=((0.0, 0.0), (1.0, 1.0)), label="target"),
+                Curve("s1", points=((0.0, 0.0), (1.0, 0.2)), label="S1"),
+                Curve("s3", points=((0.0, 0.0), (1.0, 0.5)), label="S3"),
+                Curve("s5", points=((0.0, 0.0), (1.0, 0.8)), label="S5"),
+            ),
+            beats=(
+                Beat("First target.", show=("wave",)),
+                Beat("Show S1.", show=("s1",)),
+                Beat("Swap to S3.", show=("s3",), hide=("s1",)),
+                Beat("Swap to S5.", show=("s5",), hide=("s3",)),
+            ),
+        )
+        recap = _panel_scene(view, "summary", "Summary", [("Final result", "The final approximation matches.")])
+        curve_ids = {o.id for o in recap.objects if o.kind == "data_series"}
+        self.assertEqual(curve_ids, {"summary_wave", "summary_s5"})
+
+        plan = build_lesson("em.transforms_signals.fourier_series", None, format_name="widescreen_hd",
+                            duration_s=150, style="formal_first")
+        from studio.ai.visual_intelligence import apply_visual_intelligence_and_fit
+        plan_fit = apply_visual_intelligence_and_fit(plan, aspect_label="16:9")
+        for sc_id in ("derivation", "summary"):
+            sc = next(s for s in plan_fit.scenes if s.scene_id == sc_id)
+            series = [o for o in sc.objects if o.kind == "data_series"]
+            self.assertEqual([o.label for o in series], ["square wave", "S15"])
+            # Curves are labelled directly at their ends, so no legend box repeats them.
+            self.assertTrue(all(o.point_label for o in series))
+            ax = next(o for o in sc.objects if o.kind == "axes")
+            self.assertFalse({"square wave", "S15"} & {item[0] for item in ax.legend_items})
+
+    def test_kmeans_centroid_markers_and_legend(self):
+        from studio.ai.visual_intelligence import apply_visual_intelligence_and_fit
+        plan = apply_visual_intelligence_and_fit(
+            build_lesson("ml.unsupervised.kmeans_clustering", None, format_name="shorts_hd", duration_s=60),
+            aspect_label="9:16",
+        )
+        sc = plan.scenes[0]
+        pts = [o for o in sc.objects if o.kind == "point"]
+        movers = [o for o in pts if o.sweep_keyframes]
+        dots = [o for o in pts if not o.sweep_keyframes]
+        self.assertTrue(movers)
+        self.assertTrue(all(o.marker_style == "cross" for o in movers))
+        self.assertTrue(all(o.marker_style == "dot" for o in dots))
+        ax = next(o for o in sc.objects if o.kind == "axes")
+        labels = [item[0] for item in ax.legend_items]
+        self.assertIn("centroid", labels)
+
 
 class _FakeProvider:
     def __init__(self, directive):

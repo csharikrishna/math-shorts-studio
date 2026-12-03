@@ -619,7 +619,9 @@ def build_voice_timeline(
     segments_dir.mkdir(parents=True, exist_ok=True)
     shared_dir: Path | None = None
     if os.environ.get("STUDIO_SHARED_CACHE", "1") != "0":
-        shared_dir = Path(__file__).resolve().parent.parent.parent / "build" / "shared_cache" / "voice_segments"
+        from studio.paths import shared_cache_dir
+
+        shared_dir = shared_cache_dir("voice_segments")
         shared_dir.mkdir(parents=True, exist_ok=True)
     ffmpeg_bin = find_ffmpeg()
 

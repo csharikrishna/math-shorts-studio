@@ -382,9 +382,10 @@ def repair_plan_scenes(
                 pass
 
     if preview_verify and flagged_ids:
+        from studio.paths import build_dir as _default_build_dir
         from studio.preview import render_single_scene_preview
 
-        preview_dir = out_dir or (Path("build") / "repair_previews")
+        preview_dir = out_dir or (_default_build_dir() / "repair_previews")
         for sid in flagged_ids[: max(1, max_scenes_preview)]:
             try:
                 prev_res = render_single_scene_preview(

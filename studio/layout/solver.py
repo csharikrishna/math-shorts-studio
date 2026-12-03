@@ -217,14 +217,16 @@ def fit_axes_pixel_box(
         slot = "left" if not is_vert else "top"
 
     # Strictly disjoint panel rectangles with explicit center gutter (never overlap left/right!)
-    if slot == "left" and not is_vert:
+    if slot == "left" and not is_vert and composition == "plot_with_panel":
+        region = PixelBox(st.x, st.y, st.w * 0.60, st.h, role="axes")
+    elif slot == "left" and not is_vert:
         region = PixelBox(st.x, st.y, st.w * 0.465, st.h, role="axes")
     elif slot == "right" and not is_vert:
         region = PixelBox(st.x + st.w * 0.535, st.y, st.w * 0.465, st.h, role="axes")
     elif slot in ("left", "top") and (is_vert or composition == "stacked_comparison"):
-        region = PixelBox(st.x, st.y, st.w, st.h * 0.465, role="axes")
+        region = PixelBox(st.x, st.y + st.h * 0.08, st.w, st.h * 0.48, role="axes")
     elif slot in ("right", "bottom") and (is_vert or composition == "stacked_comparison"):
-        region = PixelBox(st.x, st.y + st.h * 0.535, st.w, st.h * 0.465, role="axes")
+        region = PixelBox(st.x, st.y + st.h * 0.60, st.w, st.h * 0.36, role="axes")
     elif slot == "top" and not is_vert:
         region = PixelBox(st.x, st.y, st.w, st.h * 0.465, role="axes")
     elif slot == "bottom" and not is_vert:

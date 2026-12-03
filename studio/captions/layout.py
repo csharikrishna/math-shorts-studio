@@ -95,6 +95,10 @@ def _is_math_expr_boundary(tok_a: str, tok_b: str) -> bool:
     return False
 
 
+def _paren_delta(tok: str) -> int:
+    return (tok.count("(") + tok.count("[") + tok.count("{")) - (tok.count(")") + tok.count("]") + tok.count("}"))
+
+
 def _clean_word(raw: str) -> str:
     return re.sub(r"<bookmark\b[^>]*>|\*", "", str(raw)).strip()
 
@@ -124,7 +128,9 @@ def _balance_lines(
 
     best_split = max(1, len(tokens) // 2)
     best_score = float("inf")
+    running_depth = 0
     for idx in range(1, len(tokens)):
+        running_depth = max(0, running_depth + _paren_delta(tokens[idx - 1]))
         l1 = " ".join(tokens[:idx])
         l2 = " ".join(tokens[idx:])
         w1 = estimate_text_width_px(l1, font_px, bold=True)
@@ -139,6 +145,8 @@ def _balance_lines(
             penalty += 120.0
         if idx == 1 or idx == len(tokens) - 1:
             penalty += 60.0
+        if running_depth > 0:
+            penalty += 180.0
         if _is_math_expr_boundary(tokens[idx - 1], tokens[idx]):
             penalty += 85.0
         score = penalty + abs(w1 - w2) * 0.25 + abs(len(l1) - len(l2)) * 2.0
@@ -253,6 +261,7 @@ def chunk_caption_cues(
                 )
 
         cur: list[CaptionWord] = []
+        paren_depth = 0
         n = len(timed_words)
         for idx, cw in enumerate(timed_words):
             cand = [*cur, cw]
@@ -270,8 +279,10 @@ def chunk_caption_cues(
                 else:
                     _emit_chunk(b, cur)
                     cur = [cw]
+                paren_depth = max(0, sum(_paren_delta(x.text) for x in cur))
             else:
                 cur = cand
+                paren_depth = max(0, paren_depth + _paren_delta(cw.text))
 
             next_tok = timed_words[idx + 1].text.lower().strip(".,!?;:") if idx + 1 < n else ""
             raw_next = timed_words[idx + 1].text if idx + 1 < n else ""
@@ -279,9 +290,21 @@ def chunk_caption_cues(
             remaining = n - idx - 1
             avoid_orphan_cue = remaining == 1  # Never leave a lone trailing 1-word cue in the beat
 
-            hard_break = cw.text.endswith(_CLAUSE_BREAKS) and len(cur) >= 2 and not avoid_orphan_cue
+            # Never split inside an unclosed mathematical tuple/expression like (-0.535, -0.268).
+            in_parens = paren_depth > 0
+            is_strong_punct = cw.text.endswith((".", "!", "?", ";", ":", "—"))
+            is_comma_punct = cw.text.endswith((",", ")"))
+            hard_break = (
+                not in_parens
+                and not avoid_orphan_cue
+                and (
+                    (is_strong_punct and len(cur) >= 2)
+                    or (is_comma_punct and len(cur) >= 4 and len(cur_joined) >= 22 and remaining >= 4)
+                )
+            )
             soft_break = (
-                next_tok in _SOFT_BREAK_BEFORE
+                not in_parens
+                and next_tok in _SOFT_BREAK_BEFORE
                 and len(cur_joined) >= int(max_chars_per_line * 0.72)
                 and len(cur) >= 3
                 and not avoid_orphan_cue
@@ -290,6 +313,7 @@ def chunk_caption_cues(
             if (hard_break or soft_break) and cur:
                 _emit_chunk(b, cur)
                 cur = []
+                paren_depth = 0
 
         if cur:
             _emit_chunk(b, cur)

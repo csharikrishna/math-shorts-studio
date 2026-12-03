@@ -12,7 +12,7 @@ from typing import Any
 
 SUPPORTED_KINDS = frozenset({"number_line", "counting_group", "fraction_bar",
                              "fraction_circle", "equation_balance", "point", "line", "vector", "array_grid", "bar_chart", "rectangle_set",
-                             "heatmap"})
+                             "heatmap", "graph_network"})
 
 
 def deadline_window(marks: dict[str, float], start_mark: str, end_mark: str,
@@ -115,7 +115,8 @@ def checkpoint(*, scene_id: str, element: dict[str, Any], u: float,
         for i, v in enumerate(values):
             expected[f"bar_height_{i}"] = element["box"][3] * .62 * v / scale
             if len(values) <= 8:
-                expected[f"bar_value_{i}"] = format(v, ".12g")
+                sig = element.get("value_sig")
+                expected[f"bar_value_{i}"] = format(float(format(v, f".{sig}g")), ".12g") if sig else format(v, ".12g")
     elif kind == "equation_balance":
         expected = {name: k[name] for name in ("lhs", "rhs", "operation")}
         if not expected["lhs"] or not expected["rhs"]:
@@ -129,6 +130,12 @@ def checkpoint(*, scene_id: str, element: dict[str, Any], u: float,
                     "cell_highlight_indices": sorted(k.get("bar_highlight_indices") or [])}
         for i, v in enumerate(values):
             expected[f"cell_value_{i}"] = f"{v:.{hm['digits']}f}"
+    elif kind == "graph_network":
+        net = element["network"]
+        expected = {
+            "node_count": len(net.get("nodes", [])),
+            "edge_highlight_indices": sorted(k.get("bar_highlight_indices") or []),
+        }
     elif kind == "point":
         expected = {"cx": k["point_px"][0], "cy": k["point_px"][1]}
     else:

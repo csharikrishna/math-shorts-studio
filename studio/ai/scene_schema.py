@@ -41,6 +41,7 @@ ObjectKind = Literal[
     "concept_card",
     "rectangle_set",
     "heatmap",
+    "band",
 ]
 
 EventOp = Literal[
@@ -97,6 +98,7 @@ CompositionKind = Literal[
     "parameter_sweep_with_response",
     "vector_field_with_trajectory",
     "state_with_conserved_chart",
+    "plot_with_panel",
 ]
 
 
@@ -150,6 +152,7 @@ class SceneObject(BaseModel):
     line_style: Annotated[Literal["solid", "dashed"], SkipJsonSchema()] = "solid"
     line_arrow: Annotated[bool, SkipJsonSchema()] = False
     point_label: Annotated[bool, SkipJsonSchema()] = False
+    marker_style: Annotated[Literal["dot", "ring", "cross", "diamond"], SkipJsonSchema()] = "dot"
     area_fill_interval: Annotated[list[float], SkipJsonSchema()] = Field(default_factory=list)
     step_anchor_marks: Annotated[list[str], SkipJsonSchema()] = Field(default_factory=list)
     param_name: Optional[str] = None
@@ -185,7 +188,7 @@ class SceneObject(BaseModel):
     count: Optional[int] = None
     group_size: Optional[int] = None
     steps_list: list[str] = Field(default_factory=list)
-    card_mode: Literal["steps", "practice"] = "steps"
+    card_mode: Literal["steps", "practice", "panel"] = "steps"
     lhs_text: Optional[str] = None
     rhs_text: Optional[str] = None
 

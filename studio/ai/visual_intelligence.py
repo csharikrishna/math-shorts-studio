@@ -257,15 +257,30 @@ def apply_visual_intelligence_and_fit(plan: VideoPlanV3, *, aspect_label: str = 
                         ax.y_label = v_nm if len(outs & {"time_series_x", "time_series_y"}) <= 1 else "State"
 
         if not ax.legend_items:
-            labeled_children = [ch for ch in children if ch.kind in ("data_series", "function_plot", "parametric_curve", "waveform") and ch.label]
+            # Curves labelled directly at their ends (point_label) need no legend box.
+            labeled_children = [ch for ch in children if ch.kind in ("data_series", "function_plot", "parametric_curve", "waveform")
+                                and ch.label and not ch.point_label]
+            styled_pts = [ch for ch in children if ch.kind == "point" and ch.label and getattr(ch, "marker_style", "dot") != "dot"]
+            seen_l: set[str] = set()
+            items: list[list[str]] = []
             if len(labeled_children) >= 2:
-                seen_l: set[str] = set()
-                items: list[list[str]] = []
                 for ch in labeled_children:
                     if ch.label not in seen_l:
                         seen_l.add(ch.label)
                         items.append([ch.label[:20], ch.color_role])
-                ax.legend_items = items[:3]
+                items = items[:3]
+            if styled_pts and (len(items) >= 1 or len(styled_pts) >= 2):
+                by_label: dict[str, list[SceneObject]] = {}
+                for pt in styled_pts:
+                    by_label.setdefault(pt.label, []).append(pt)
+                for lbl, group in by_label.items():
+                    if lbl not in seen_l:
+                        seen_l.add(lbl)
+                        roles = {g.color_role for g in group}
+                        role_pick = group[0].color_role if len(roles) == 1 else "ink_primary"
+                        items.append([lbl[:20], role_pick, str(getattr(group[0], "marker_style", "dot"))])
+            if items:
+                ax.legend_items = items[:4]
 
     # 2. Enforce disjoint multi-panel slot assignments across both new and carried live panels
     live_panels_prev: dict[str, SceneObject] = {}

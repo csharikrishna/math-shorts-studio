@@ -9,9 +9,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from studio.ai.env import PROJECT_ROOT
+from studio.paths import PROJECT_ROOT, fonts_dir
 
-FONT_DIR: Path = PROJECT_ROOT / "assets" / "fonts"
+FONT_DIR: Path = fonts_dir()
 MANIFEST_PATH: Path = FONT_DIR / "FONT_MANIFEST.json"
 
 MANIM_DISPLAY_FONT = "Inter"

@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from studio.ai.scene_schema import AnimationEvent, SceneObject, SceneV3, VideoPlanV3
 from studio.audio import tts
-from studio.captions import CaptionCue, CaptionIR
+from studio.captions import CaptionCue, CaptionIR, CaptionWord
 from studio.config import FORMATS
 from studio.design.spec import default_design_spec
 from studio.education.release_gate import audit_bundle
@@ -61,7 +61,11 @@ class TestCaptionBoundsAndReleaseGate(unittest.TestCase):
                     beat_id="s1_cap",
                     start_s=0.0,
                     end_s=5.0,
-                    lines=["Divide the sum by the number", "of measurements to locate the average level."],
+                    lines=["At p the gradient is (-0.535, -0.268),", "with length 0.5984."],
+                    words=[
+                        CaptionWord(text=w, start_s=i * 0.5, end_s=(i + 1) * 0.5, emphasis=("0.535" in w or "0.268" in w))
+                        for i, w in enumerate("At p the gradient is (-0.535, -0.268), with length 0.5984.".split())
+                    ],
                 ),
                 CaptionCue(
                     cue_id="c2",
@@ -125,6 +129,8 @@ class TestCaptionBoundsAndReleaseGate(unittest.TestCase):
                                     bandBottom: bRect.bottom,
                                     textBottom: tRect.bottom,
                                     innerH: window.innerHeight,
+                                    fontSize: parseFloat(getComputedStyle(txt).fontSize),
+                                    inlineFs: txt.style.fontSize,
                                 }};
                             }})()""",
                             "returnByValue": True,
@@ -134,6 +140,9 @@ class TestCaptionBoundsAndReleaseGate(unittest.TestCase):
                         self.assertLessEqual(metrics["scrollW"], metrics["clientW"] + 1, f"{fmt}@{t_check}s clipped horizontally: {metrics}")
                         self.assertLessEqual(metrics["bandBottom"], metrics["innerH"], f"{fmt}@{t_check}s band exceeds viewport: {metrics}")
                         self.assertLessEqual(metrics["textBottom"], metrics["innerH"], f"{fmt}@{t_check}s text exceeds viewport: {metrics}")
+                        if t_check == 2.0 and fmt in ("widescreen_hd", "shorts_hd"):
+                            self.assertEqual(metrics["inlineFs"], "", f"{fmt}@{t_check}s unexpectedly shrank emphasized caption: {metrics}")
+                            self.assertGreaterEqual(metrics["fontSize"], 44.0, f"{fmt}@{t_check}s font too small: {metrics}")
                 finally:
                     if cdp is not None:
                         try:

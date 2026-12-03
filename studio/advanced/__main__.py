@@ -3,6 +3,8 @@
     python -m studio.advanced list [--domain ai_ml]
     python -m studio.advanced describe ml.transformers.scaled_attention
     python -m studio.advanced plan <capability> --output plan.json [--inputs in.json] [--audience ...] [--duration 150]
+    python -m studio.advanced shot <shot_id> --output plan.json [--format shorts_hd] [--theme dark]
+    python -m studio.advanced shots --month 1 --out-dir build/month1 [--format shorts_hd] [--theme dark]
     python -m studio.advanced verify plan.json
     python -m studio.advanced coverage [--out-dir acceptance/v6]
 
@@ -18,6 +20,7 @@ import sys
 
 from studio.advanced.capability import DOMAINS
 from studio.advanced.director import AUDIENCES, STRATEGIES
+from studio.paths import acceptance_dir
 
 MAX_INPUT_BYTES = 65536
 
@@ -72,6 +75,48 @@ def _cmd_coverage(args) -> None:
     print("\n".join(str(p) for p in paths))
 
 
+def _cmd_shot(args) -> None:
+    from studio.advanced.planner import build_shot
+
+    plan = build_shot(args.shot_id, format_name=args.format, theme=args.theme)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(plan.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    shot_meta = plan.instructional_provenance[0]["shot"]
+    print(f"{args.output}  ({shot_meta['angle']}, {len(plan.scenes)} scenes, {plan.target_duration_s:.1f}s)")
+
+
+def _cmd_shots(args) -> None:
+    from studio.advanced.planner import build_shot
+    from studio.advanced.shots import load_roadmap
+
+    rm = load_roadmap()
+    arcs = {a["arc_id"]: a for a in rm.get("arcs", [])}
+    months = {int(m["month"]): m for m in rm.get("months", [])}
+    if args.month not in months:
+        raise ValueError(f"month {args.month} not found in roadmap (available: {sorted(months)})")
+    shot_ids: list[str] = []
+    for arc_id in months[args.month].get("videos", []):
+        shot_ids.extend(arcs.get(arc_id, {}).get("shot_ids", []))
+    out_dir: Path = args.out_dir
+    out_dir.mkdir(parents=True, exist_ok=True)
+    built: list[dict[str, object]] = []
+    failed: list[dict[str, str]] = []
+    for sid in shot_ids:
+        try:
+            plan = build_shot(sid, format_name=args.format, theme=args.theme)
+            p_out = out_dir / f"{sid}.json"
+            p_out.write_text(plan.model_dump_json(indent=2) + "\n", encoding="utf-8")
+            built.append({"shot_id": sid, "duration_s": plan.target_duration_s, "path": str(p_out)})
+        except Exception as exc:  # noqa: BLE001
+            failed.append({"shot_id": sid, "reason": str(exc)})
+    summary = {"month": args.month, "total": len(shot_ids), "built": len(built), "failed": len(failed), "plans": built, "failures": failed}
+    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(json.dumps({"month": args.month, "total": len(shot_ids), "built": len(built), "failed": len(failed), "summary": str(out_dir / "summary.json")}, indent=2))
+    if failed:
+        for f in failed[:10]:
+            print(f"  FAILED {f['shot_id']}: {f['reason']}", file=sys.stderr)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m studio.advanced", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -90,14 +135,24 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--duration", type=float, default=150.0, help="30-1200 s: short, explainer, tutorial or deep dive")
     p.add_argument("--style", choices=STRATEGIES, default=None)
     p.add_argument("--llm", action="store_true", help="Let free-tier Gemini choose pedagogy wording (numbers stay computed)")
+    p = sub.add_parser("shot", help="Build a single verified Short plan from docs/content/shot_catalog.json")
+    p.add_argument("shot_id", help="Shot identifier (e.g. gaussian_elimination.regime.1)")
+    p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--format", default="shorts_hd")
+    p.add_argument("--theme", default="dark")
+    p = sub.add_parser("shots", help="Build every shot scheduled for a roadmap month")
+    p.add_argument("--month", type=int, required=True)
+    p.add_argument("--out-dir", type=Path, required=True)
+    p.add_argument("--format", default="shorts_hd")
+    p.add_argument("--theme", default="dark")
     p = sub.add_parser("verify", help="Recompute a saved plan and detect edits")
     p.add_argument("plan", type=Path)
     p = sub.add_parser("coverage", help="Run the registry harness and write coverage reports")
-    p.add_argument("--out-dir", type=Path, default=Path("acceptance/v6"))
+    p.add_argument("--out-dir", type=Path, default=acceptance_dir())
     args = parser.parse_args(argv)
     try:
-        {"list": _cmd_list, "describe": _cmd_describe, "plan": _cmd_plan, "verify": _cmd_verify,
-         "coverage": _cmd_coverage}[args.action](args)
+        {"list": _cmd_list, "describe": _cmd_describe, "plan": _cmd_plan, "shot": _cmd_shot,
+         "shots": _cmd_shots, "verify": _cmd_verify, "coverage": _cmd_coverage}[args.action](args)
     except (ValueError, LookupError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         raise SystemExit(2) from exc

@@ -50,6 +50,7 @@ _COMP_DEFS: list[tuple[str, str, list[str], list[str], str, list[str]]] = [
     ("parameter_sweep_with_response", "Live parameter sweep paired side-by-side with resulting frequency/objective response curve.", ["system_ids", "response_ids"], ["16:9", "9:16"], "Varying damping or frequency with moving resonance peak marker.", ["parameter_sweep_with_response"]),
     ("vector_field_with_trajectory", "2D slope/velocity vector field carrying an animated initial-value trajectory and equilibrium marker.", ["field_ids", "trajectory_ids"], ["16:9", "9:16"], "Phase-plane vector field guiding closed orbits or sink spirals.", ["vector_field_with_trajectory"]),
     ("state_with_conserved_chart", "Dynamical state trajectory linked directly to its conserved invariant or energy bar/time chart.", ["state_ids", "invariant_ids"], ["16:9", "9:16"], "Kinetic/potential exchange vs total energy or Hamiltonian drift check.", ["state_with_conserved_chart"]),
+    ("plot_with_panel", "Dominant computed visual (60% width) beside a typeset step panel revealed in sync with narration.", ["main_ids", "panel_ids"], ["16:9"], "Advanced lessons: Fourier partial sums beside the coefficient formulas.", ["plot_with_panel"]),
 ]
 
 
@@ -85,7 +86,7 @@ def register_compositions(registry: ComponentRegistry) -> None:
 
 def adapt_composition_for_aspect(composition: str, aspect_label: str) -> str:
     """Recompose incompatible horizontal/vertical layouts instead of squashing frames."""
-    if aspect_label == "9:16" and composition == "side_by_side_comparison":
+    if aspect_label == "9:16" and composition in ("side_by_side_comparison", "plot_with_panel"):
         return "stacked_comparison"
     if aspect_label == "16:9" and composition == "stacked_comparison":
         return "side_by_side_comparison"
