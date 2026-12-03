@@ -200,11 +200,14 @@ def compile_plan_to_html(
                         el["hide_at"] = round(t_start, 4)
 
         event_show_at: dict[str, float] = {}
+        event_trace_dur: dict[str, float] = {}
         marks_for_scene = bw_info.get("marks", {}) or {}
         for ev in sc.events:
-            if ev.op in ("create", "draw", "reveal", "trace", "duplicate", "sequence", "parallel") and ev.anchor_mark:
-                if ev.anchor_mark in marks_for_scene:
+            if ev.op in ("create", "draw", "reveal", "trace", "duplicate", "sequence", "parallel"):
+                if ev.anchor_mark and ev.anchor_mark in marks_for_scene:
                     event_show_at[ev.target_id] = float(marks_for_scene[ev.anchor_mark])
+                if ev.duration_s is not None and float(ev.duration_s) > 0:
+                    event_trace_dur[ev.target_id] = float(ev.duration_s)
             if ev.op == "remove":
                 rem_t = round(t_start + min(0.25, mt.exit_s), 4)
                 for el in elements_payload:
@@ -242,6 +245,8 @@ def compile_plan_to_html(
                 if any(not obj_show <= at < t_end for at in step_times) or any(b <= a for a,b in zip(step_times,step_times[1:])):
                     raise ValueError(f"{obj.id}: card step anchors must be ordered within visible scene")
                 el["step_times"] = step_times
+            if obj.id in event_trace_dur:
+                el["trace_s"] = round(event_trace_dur[obj.id], 4)
             elements_payload.append(el)
 
         # Compile state-changing transform events (move, rotate, scale, zoom) + synchronized sweep state segments

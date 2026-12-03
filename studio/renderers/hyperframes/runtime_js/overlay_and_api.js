@@ -14,15 +14,22 @@
     title.style.cssText = `font-size:${px(40, 26)}px;font-weight:700;line-height:1.15;margin-bottom:${px(22, 14)}px;color:${DATA.look.ink_primary};`;
     panel.appendChild(title);
     const rows = [];
+    const hasActually = steps.some((s, j) => j < shown && /^Actually:/i.test(String(s).trim()));
     steps.forEach((txt, i) => {
       if (i >= shown) return;
+      const tTrim = String(txt).trim();
+      const isMythStruck = hasActually && /^Myth:/i.test(tTrim);
+      const isActually = /^Actually:/i.test(tTrim);
       const row = document.createElement("div");
       const current = i === shown - 1;
-      row.style.cssText = `display:flex;align-items:baseline;gap:${px(14, 10)}px;margin:${px(12, 8)}px 0;opacity:${current ? 1 : 0.5};`;
+      row.style.cssText = `display:flex;align-items:baseline;gap:${px(14, 10)}px;margin:${px(12, 8)}px 0;opacity:${isMythStruck ? 0.42 : (current || isActually ? 1 : 0.5)};`;
       const dot = document.createElement("span");
-      dot.style.cssText = `flex:0 0 auto;width:${px(10, 7)}px;height:${px(10, 7)}px;border-radius:50%;background:${current ? el.color : DATA.look.ink_muted};transform:translateY(-${px(4, 3)}px);`;
+      const dotColor = isActually ? DATA.look.success : (isMythStruck ? DATA.look.danger : (current ? el.color : DATA.look.ink_muted));
+      dot.style.cssText = `flex:0 0 auto;width:${px(10, 7)}px;height:${px(10, 7)}px;border-radius:50%;background:${dotColor};transform:translateY(-${px(4, 3)}px);`;
       const body = document.createElement("span");
-      body.style.cssText = `flex:1 1 auto;min-width:0;white-space:nowrap;font-size:${px(34, 22)}px;line-height:1.3;`;
+      body.style.cssText = `flex:1 1 auto;min-width:0;white-space:nowrap;font-size:${px(34, 22)}px;line-height:1.3;` +
+        (isMythStruck ? `text-decoration:line-through;color:${DATA.look.ink_muted};` : "") +
+        (isActually ? `font-weight:700;color:${DATA.look.ink_primary};` : "");
       const formula = String(txt).includes("$") || (MATH_LINE.test(txt) && (String(txt).match(/[A-Za-z]{4,}/g) || []).length <= 3);
       body.dataset.formula = formula ? "1" : "0";
       if (!formula) body.style.whiteSpace = "normal";
@@ -140,7 +147,8 @@
     const enterDur = DATA.motion.enter_s || 0.45;
     for (const el of DATA.elements) {
       if (t < el.show_at || t >= el.hide_at) continue;
-      const p = clamp01(easeOutExpo((t - el.show_at) / enterDur));
+      const elEnter = el.trace_s || enterDur;
+      const p = clamp01(easeOutExpo((t - el.show_at) / elEnter));
       const [bx, by, bw, bh] = el.box;
       let tx = 0, ty = 0, rot = 0, scF = 1;
       if (el.transforms && el.transforms.length) {
@@ -165,7 +173,7 @@
       else if (el.kind === "band" && el.band && el.band.length >= 4) svgTarget.appendChild(svgEl("polygon", { points: el.band.map(q => q.join(",")).join(" "), fill: el.color, "fill-opacity": 0.46 * p, "fill-rule": "evenodd", stroke: "none", "data-hf-elem": el.id }));
       else if ((el.kind === "polygon" || el.kind === "probability_region") && el.polygon && el.polygon.length >= 3) svgTarget.appendChild(svgEl("polygon", { points: el.polygon.map(pt => `${pt[0]},${pt[1]}`).join(" "), fill: el.color, "fill-opacity": 0.30 * p, stroke: el.color, "stroke-width": 3, opacity: p, "data-hf-elem": el.id }));
       else if (el.kind === "circle" && el.circle) svgTarget.appendChild(svgEl("circle", { cx: el.circle.cx, cy: el.circle.cy, r: el.circle.r * p, fill: "none", stroke: el.color, "stroke-width": 3.2, opacity: p, "data-hf-elem": el.id }));
-      else if (el.kind === "point" && el.point) renderPointElement(svgTarget, el, bx, by, bw, t, enterDur);
+      else if (el.kind === "point" && el.point) renderPointElement(svgTarget, el, bx, by, bw, t, el.trace_s || enterDur);
       else if ((el.kind === "vector" || el.kind === "line") && el.segment) {
         const swi = sweepIdxFor(el, t);
         const segX1 = (swi >= 0 && el.sweep_frames_px[swi]?.vec_start_px?.length >= 2) ? el.sweep_frames_px[swi].vec_start_px[0] : el.segment.x1;
@@ -293,7 +301,8 @@
     if (activeBeat && activeBeat.countdown_timer && activeBeat.speech_end && t >= activeBeat.speech_end && t < activeBeat.end) {
       const remS = Math.max(0.1, activeBeat.end - t).toFixed(1);
       const pill = document.createElement("div");
-      pill.style.cssText = `position:absolute;top:24px;right:48px;padding:10px 18px;border-radius:999px;background:${DATA.look.surface};border:2px solid ${DATA.look.accent_primary};color:${DATA.look.ink_primary};font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;`;
+      const cdTop = DATA.height > DATA.width ? 72 : 24;
+      pill.style.cssText = `position:absolute;top:${cdTop}px;right:48px;padding:10px 18px;border-radius:999px;background:${DATA.look.surface};border:2px solid ${DATA.look.accent_primary};color:${DATA.look.ink_primary};font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;`;
       pill.textContent = `Pause & Think: ${remS}s`;
       overlay.appendChild(pill);
     }

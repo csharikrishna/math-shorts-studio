@@ -145,7 +145,8 @@
     const parts = [capSig];
     for (const el of DATA.elements) {
       if (t < el.show_at || t >= el.hide_at) continue;
-      const p = clamp01(easeOutExpo((t - el.show_at) / enterDur));
+      const elEnter = el.trace_s || enterDur;
+      const p = clamp01(easeOutExpo((t - el.show_at) / elEnter));
       const qP = Math.round(p * 2000);
       let extra = "";
       if (el.polyline && el.polyline.length > 1) {
@@ -161,10 +162,10 @@
         }
       } else if (el.kind === "point" && el.orbit && el.orbit.length > 1) {
         const oIdx = Math.min(el.orbit.length - 1, Math.floor((el.orbit.length - 1) * easeInOutCubic((t - el.show_at) / Math.max(0.5, el.hide_at - el.show_at))));
-        const sQ = Math.round(springEval(t - el.show_at, enterDur, 0.72, 180) * 500);
+        const sQ = Math.round(springEval(t - el.show_at, elEnter, 0.72, 180) * 500);
         extra = `:${oIdx}:${sQ}`;
       } else if (el.kind === "point") {
-        extra = `:${Math.round(springEval(t - el.show_at, enterDur, 0.72, 180) * 500)}`;
+        extra = `:${Math.round(springEval(t - el.show_at, elEnter, 0.72, 180) * 500)}`;
       }
       if (el.kind === "equation_balance" && el.sweep_segments) extra += ":pending" + el.sweep_segments.findIndex(s => t >= s.t0 && t < s.t1);
       if (el.step_times) extra += ":steps" + el.step_times.filter(at => t >= at).length;
@@ -211,10 +212,11 @@
   function placeLabel(x, y, w) {
     // Nudge a direct label upward until it clears earlier labels drawn this frame.
     let yy = y;
+    const stepY = px(38, 28);
     for (let k = 0; k < 6; k++) {
-      const hit = labelSlots.some(s => Math.abs(s.y - yy) < px(30, 22) && Math.abs(s.x - x) < (s.w + w) * 0.5 + 8);
+      const hit = labelSlots.some(s => Math.abs(s.y - yy) < stepY && Math.abs(s.x - x) < (s.w + w) * 0.55 + 10);
       if (!hit) break;
-      yy -= px(32, 24);
+      yy -= stepY;
     }
     labelSlots.push({ x, y: yy, w });
     return yy;
