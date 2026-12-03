@@ -14,6 +14,7 @@ Render a plan with:  python -m studio.pipeline --plan plan.json --backend hyperf
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 import json
 from pathlib import Path
 import sys
@@ -85,8 +86,20 @@ def _cmd_shot(args) -> None:
     print(f"{args.output}  ({shot_meta['angle']}, {len(plan.scenes)} scenes, {plan.target_duration_s:.1f}s)")
 
 
-def _cmd_shots(args) -> None:
+def _build_one_shot_to_disk(task: tuple[str, str, str, str]) -> tuple[str, float | None, str, str]:
+    sid, out_dir_str, fmt, theme = task
     from studio.advanced.planner import build_shot
+
+    try:
+        plan = build_shot(sid, format_name=fmt, theme=theme)
+        p_out = Path(out_dir_str) / f"{sid}.json"
+        p_out.write_text(plan.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        return sid, plan.target_duration_s, str(p_out), ""
+    except Exception as exc:  # noqa: BLE001
+        return sid, None, "", str(exc)
+
+
+def _cmd_shots(args) -> None:
     from studio.advanced.shots import load_roadmap
 
     rm = load_roadmap()
@@ -101,14 +114,18 @@ def _cmd_shots(args) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     built: list[dict[str, object]] = []
     failed: list[dict[str, str]] = []
-    for sid in shot_ids:
-        try:
-            plan = build_shot(sid, format_name=args.format, theme=args.theme)
-            p_out = out_dir / f"{sid}.json"
-            p_out.write_text(plan.model_dump_json(indent=2) + "\n", encoding="utf-8")
-            built.append({"shot_id": sid, "duration_s": plan.target_duration_s, "path": str(p_out)})
-        except Exception as exc:  # noqa: BLE001
-            failed.append({"shot_id": sid, "reason": str(exc)})
+    tasks = [(sid, str(out_dir), args.format, args.theme) for sid in shot_ids]
+    workers = max(1, int(getattr(args, "workers", 1)))
+    if workers > 1:
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(_build_one_shot_to_disk, tasks))
+    else:
+        results = [_build_one_shot_to_disk(t) for t in tasks]
+    for sid, dur, path_str, err in results:
+        if err:
+            failed.append({"shot_id": sid, "reason": err})
+        else:
+            built.append({"shot_id": sid, "duration_s": dur, "path": path_str})
     summary = {"month": args.month, "total": len(shot_ids), "built": len(built), "failed": len(failed), "plans": built, "failures": failed}
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps({"month": args.month, "total": len(shot_ids), "built": len(built), "failed": len(failed), "summary": str(out_dir / "summary.json")}, indent=2))
@@ -145,6 +162,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--out-dir", type=Path, required=True)
     p.add_argument("--format", default="shorts_hd")
     p.add_argument("--theme", default="dark")
+    p.add_argument("--workers", type=int, default=1, help="Parallel worker processes (default: 1)")
     p = sub.add_parser("verify", help="Recompute a saved plan and detect edits")
     p.add_argument("plan", type=Path)
     p = sub.add_parser("coverage", help="Run the registry harness and write coverage reports")

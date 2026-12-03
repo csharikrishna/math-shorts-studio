@@ -11,7 +11,9 @@ import unittest
 from studio.advanced.__main__ import main as adv_main
 from studio.advanced.planner import LessonBuildError, build_shot, verify_plan
 from studio.advanced.shots import (
+    ShotError,
     ShotNotFoundError,
+    ShotSpec,
     load_catalog_shots,
     load_roadmap,
     load_shot,
@@ -227,6 +229,111 @@ class TestShotVerificationAndFrame0(unittest.TestCase):
             self.assertGreaterEqual(plan.target_duration_s, 30.0, spec.shot_id)
             self.assertLessEqual(plan.target_duration_s, 70.0, spec.shot_id)
             self.assertLess(len(_last_beat_text(plan.scenes[-1].narration).split()), 15, spec.shot_id)
+
+
+class TestShotHardeningAndAdversarial(unittest.TestCase):
+    def test_decimal_aware_duration_and_runge_kutta_versus(self):
+        from studio.advanced.shot_scenes import estimate_text_duration_s
+
+        dense_s = estimate_text_duration_s("Euler gives 0.200226 and RK4 gives 0.000336.")
+        plain_s = estimate_text_duration_s("Euler gives two and RK4 gives three.")
+        self.assertGreater(dense_s, plain_s + 2.0)
+
+        plan = build_shot("runge_kutta.versus.1", format_name="shorts_hd")
+        self.assertGreaterEqual(plan.target_duration_s, 35.0)
+        self.assertLessEqual(plan.target_duration_s, 65.0)
+
+    def test_predict_spoiler_equivalents_and_segment_callout(self):
+        from studio.advanced.shot_scenes import _answer_pattern, _contains_answer, _parse_answer_point
+        from studio.advanced.visuals import PlotView, Segment
+
+        pat_dec = _answer_pattern("0.279")
+        self.assertTrue(_contains_answer("Roughly 27.9% of cases.", pat_dec))
+        self.assertTrue(_contains_answer("It rounds to 0.28.", pat_dec))
+        self.assertFalse(_contains_answer("Step 1 checks the input.", pat_dec))
+
+        pat_frac = _answer_pattern("1/2")
+        self.assertTrue(_contains_answer("That equals 0.50.", pat_frac))
+        self.assertTrue(_contains_answer("Exactly 50%.", pat_frac))
+
+        pv = PlotView(
+            title="seg",
+            beats=(),
+            x_range=(0.0, 6.0),
+            y_range=(0.0, 5.0),
+            segments=(Segment("s1", start=(0.0, 0.0), end=(3.0, 4.0)),),
+        )
+        self.assertEqual(_parse_answer_point("5", pv), (3.0, 4.0))
+
+    def test_heterogeneous_versus_and_non_plot_frame0(self):
+        design_v = default_design_spec(format_name="shorts_hd", look_name="dark")
+        for sid in (
+            "gram_schmidt_qr.versus.1",
+            "normal_and_exponential.versus.1",
+            "knowledge_distillation.versus.1",
+            "diagonalization.reveal.1",
+            "artificial_neuron.reveal.1",
+            "condition_number.reveal.1",
+        ):
+            for fmt in ("shorts_hd", "widescreen_hd"):
+                plan = build_shot(sid, format_name=fmt)
+                self.assertEqual(verify_plan(plan)["status"], "reproduced", f"{sid}/{fmt}")
+                if fmt == "shorts_hd":
+                    html, _ = compile_plan_to_html(plan, design_v)
+                    m = re.search(r"const DATA\s*=\s*(\{.*?\});", html, re.S)
+                    self.assertIsNotNone(m, sid)
+                    data = json.loads(m.group(1))
+                    t0 = [
+                        e for e in data["elements"]
+                        if e.get("show_at") == 0.0 and e.get("kind") not in ("axes", "concept_card", "equation")
+                    ]
+                    self.assertTrue(t0, f"{sid}: expected non-card visual at t=0")
+
+    def test_regime_numeric_threshold_diff_and_invalid_example(self):
+        from studio.advanced.shot_scenes import _default_diff_summary
+
+        k, v0, v1 = _default_diff_summary({"determinant": 2.5, "other": 1.0}, {"determinant": 0.0, "other": 1.0})
+        self.assertEqual((k, v0, v1), ("determinant", "2.5", "0"))
+
+        bad_spec = ShotSpec(shot_id="gaussian_elimination.regime.bad", capability_id="em.linear_algebra.gaussian_elimination", angle="regime", example=99)
+        with self.assertRaises(LessonBuildError):
+            build_shot(bad_spec)
+
+    def test_adversarial_tamper_and_malformed_catalog(self):
+        from studio.advanced.shots import load_catalog_shots
+
+        # 1. Invented number in hook override on ShotSpec
+        base = load_shot("linear_combinations.reveal.1")
+        tampered_hook = ShotSpec.from_dict({
+            **base.to_dict(),
+            "hook": "Watch 987654 vectors align.",
+            "hook_overridden": True,
+        })
+        with self.assertRaises(LessonBuildError):
+            build_shot(tampered_hook)
+
+        # 2. Wrong capability_id in capability_evidence claim
+        plan = build_shot("scaled_dot_product_attention.crossover.1")
+        bad_claim = json.loads(plan.model_dump_json())
+        stmt = json.loads(bad_claim["scenes"][1]["claims"][0]["statement"])
+        stmt["capability_id"] = "em.linear_algebra.dot_projection"
+        bad_claim["scenes"][1]["claims"][0]["statement"] = json.dumps(stmt)
+        rep = verify_scene_plan_detailed(VideoPlanV3.model_validate(bad_claim), require_claims=True)
+        self.assertTrue(rep["failed"])
+
+        # 3. Missing capability_evidence claims across plan
+        no_claims = json.loads(plan.model_dump_json())
+        for sc in no_claims["scenes"]:
+            sc["claims"] = []
+        rep_nc = verify_scene_plan_detailed(VideoPlanV3.model_validate(no_claims), require_claims=True)
+        self.assertTrue(rep_nc["issues"] or rep_nc["failed"] or rep_nc["unsupported"])
+
+        # 4. Malformed catalog JSON
+        with TemporaryDirectory() as tmp:
+            bad_cat = Path(tmp) / "shot_catalog.json"
+            bad_cat.write_text('{"shots": "not-a-list"}', encoding="utf-8")
+            with self.assertRaises(ShotError):
+                load_catalog_shots(bad_cat)
 
 
 if __name__ == "__main__":

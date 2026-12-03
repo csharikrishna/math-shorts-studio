@@ -75,7 +75,7 @@ def verify_run(cap: Capability, raw_inputs: dict[str, Any] | None) -> dict[str, 
     }
 
 
-@lru_cache(maxsize=256)
+@lru_cache(maxsize=2048)
 def _cached_run(cap_id: str, inputs_json: str) -> tuple[str, bool, str]:
     from studio.advanced.registry import resolve
 

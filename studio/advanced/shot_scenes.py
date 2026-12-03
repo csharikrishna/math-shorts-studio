@@ -22,15 +22,22 @@ from studio.advanced.visuals import (
     view_elements,
 )
 from studio.ai.scene_schema import AnimationEvent, SceneObject, SceneV3
+from studio.audio.pronounce import normalize_for_speech
 
-WORDS_PER_SEC = 2.5
+WORDS_PER_SEC = 2.55
 MIN_DURATION_S = 30.0
 MAX_DURATION_S = 70.0
-MAX_BEAT_WORDS = 29  # < 12 s at 2.5 words/sec
+TARGET_MIN_S = 43.0
+TARGET_MAX_S = 59.0
+MAX_BEAT_WORDS = 29  # < 12 s at ~2.5 words/sec
 TARGET_MIN_WORDS = 112  # ~45 s
 TARGET_MAX_WORDS = 148  # ~60 s
 _WRITER_PLACEHOLDER_RE = re.compile(r"^\s*Writer:|say why in one sentence\.?\s*$", re.IGNORECASE)
 _BOOKMARK_STRIP_RE = re.compile(r"<bookmark\b[^>]*>")
+_DECIMAL_RE = re.compile(r"^[-−]?(\d+)\.(\d+)$")
+_INT_RE = re.compile(r"^[-−]?(\d+)$")
+_FRAC_RE = re.compile(r"^[-−]?(\d+)/(\d+)$")
+_SCI_RE = re.compile(r"^[-−]?(\d+(?:\.\d+)?)[eE]([-+]?\d+)$")
 
 
 def _clean_text(text: str) -> str:
@@ -50,10 +57,74 @@ def _spoken_words(text: str) -> int:
     return len([w for w in clean.split() if w.strip()])
 
 
+def _int_spoken_tokens(digits: str) -> float:
+    n = int(digits)
+    if n <= 20:
+        return 1.0
+    if n < 100:
+        return 1.5 if n % 10 == 0 else 2.0
+    if n < 1000:
+        return 2.5
+    return 3.5
+
+
+def _token_spoken_weight(raw_tok: str) -> float:
+    """Estimate spoken word count for a single whitespace token after math normalization."""
+    tok = raw_tok.strip(".,!?;:\"'()[]{}")
+    if not tok:
+        return 0.0
+    if tok in {"=", "+", "*", "/", "×", "÷", "^", "->"}:
+        return 1.0
+    neg = 1.0 if tok[0] in ("-", "−") else 0.0
+    if m := _DECIMAL_RE.match(tok):
+        return neg + _int_spoken_tokens(m.group(1)) + 1.0 + float(len(m.group(2)))
+    if m := _SCI_RE.match(tok):
+        mant = m.group(1)
+        mant_w = _token_spoken_weight(mant)
+        return neg + mant_w + 3.0
+    if m := _FRAC_RE.match(tok):
+        return neg + _int_spoken_tokens(m.group(1)) + 1.0 + _int_spoken_tokens(m.group(2))
+    if m := _INT_RE.match(tok):
+        return neg + _int_spoken_tokens(m.group(1))
+    # Function notation e.g. y(2), f(x,y)
+    if "(" in raw_tok or ")" in raw_tok:
+        sub = [p for p in re.split(r"[(),]", raw_tok) if p.strip()]
+        if len(sub) >= 2:
+            return sum(_token_spoken_weight(p) for p in sub) + 0.5
+    if "-" in tok[1:] or "_" in tok:
+        parts = [p for p in re.split(r"[-_]", tok) if p]
+        return sum(_token_spoken_weight(p) for p in parts)
+    return 1.3 if len(tok) >= 13 else 1.0
+
+
+def spoken_token_count(text: str) -> float:
+    """Count effective spoken words using pronunciation normalization and decimal expansion."""
+    clean = _BOOKMARK_STRIP_RE.sub(" ", str(text or "")).strip()
+    if not clean:
+        return 0.0
+    spoken = normalize_for_speech(clean)
+    return sum(_token_spoken_weight(tok) for tok in spoken.split())
+
+
+def estimate_text_duration_s(text: str) -> float:
+    """Estimate Kokoro TTS speech duration (seconds) including decimal expansion and pauses."""
+    clean = _BOOKMARK_STRIP_RE.sub(" ", str(text or "")).strip()
+    if not clean:
+        return 0.0
+    tokens = spoken_token_count(clean)
+    # Count sentence-ending punctuation (excluding decimal points like 0.25) and clause pauses
+    no_decimals = re.sub(r"\d\.\d", "0_0", clean)
+    sent_pauses = len(re.findall(r"[.!?]+", no_decimals))
+    clause_pauses = len(re.findall(r"[,;:—–]", no_decimals))
+    pause_s = sent_pauses * 0.22 + clause_pauses * 0.09
+    return tokens / WORDS_PER_SEC + pause_s
+
+
 def estimate_shot_duration_s(scenes: list[SceneV3]) -> float:
-    words = sum(_spoken_words(sc.narration) for sc in scenes)
+    """Estimate total shot duration in seconds across all scenes."""
+    speech_s = sum(estimate_text_duration_s(sc.narration) for sc in scenes)
     pauses = sum(max(0.0, float(getattr(sc, "think_pause_s", 0.30))) for sc in scenes)
-    return round(words / WORDS_PER_SEC + pauses, 2)
+    return round(speech_s + pauses, 2)
 
 
 def _ensure_sentence(text: str) -> str:
@@ -188,15 +259,58 @@ def _maybe_callout(view: View, label_raw: str, cid: str = "shot_callout") -> Vie
     return replace(view, callouts=(Callout(cid, target=target, text_at=text_at, text=label),))
 
 
-def _answer_pattern(answer: str) -> re.Pattern[str] | None:
-    ans = _clean_text(answer)
+def _answer_variants(answer: str) -> list[str]:
+    """Collect equivalent surface forms of a predict answer (exact, RHS, decimal/percent, fraction)."""
+    ans = _clean_text(answer).replace("−", "-")
     if not ans:
+        return []
+    variants: list[str] = [ans]
+    if "=" in ans:
+        rhs = _clean_text(ans.split("=")[-1])
+        if rhs:
+            variants.append(rhs)
+    num_val: float | None = None
+    if m := _FRAC_RE.match(ans):
+        den = int(m.group(2))
+        if den != 0:
+            sign = -1.0 if ans.startswith("-") else 1.0
+            num_val = sign * int(m.group(1)) / den
+    else:
+        try:
+            num_val = float(ans.rstrip("%"))
+            if ans.endswith("%"):
+                num_val /= 100.0
+        except ValueError:
+            num_val = None
+    # Only expand numeric equivalents for non-trivial values (avoid false positives on step counts 0..12)
+    if num_val is not None and (abs(num_val) > 12.0 or abs(num_val - round(num_val)) > 1e-6):
+        for fmt in (f"{num_val:.4f}", f"{num_val:.3f}", f"{num_val:.2f}", f"{num_val:.1f}"):
+            variants.append(fmt)
+            trimmed = fmt.rstrip("0").rstrip(".")
+            if trimmed and trimmed != "-0":
+                variants.append(trimmed)
+        if 0.0 < abs(num_val) < 1.0:
+            pct = num_val * 100.0
+            for fmt in (f"{pct:.2f}", f"{pct:.1f}", f"{pct:.0f}"):
+                trimmed = fmt.rstrip("0").rstrip(".")
+                if trimmed:
+                    variants.append(f"{trimmed}%")
+    return list(dict.fromkeys(v for v in variants if v))
+
+
+def _answer_pattern(answer: str) -> re.Pattern[str] | None:
+    variants = _answer_variants(answer)
+    if not variants:
         return None
-    return re.compile(rf"(?<![A-Za-z0-9_])(?<!\d\.){re.escape(ans)}(?!\.\d|[A-Za-z0-9_])", re.IGNORECASE)
+    joined = "|".join(re.escape(v) for v in variants)
+    return re.compile(rf"(?<![A-Za-z0-9_])(?<!\d\.)(?:{joined})(?!\.\d|[A-Za-z0-9_])", re.IGNORECASE)
 
 
 def _contains_answer(text: str, pat: re.Pattern[str] | None) -> bool:
-    return bool(pat and text and pat.search(text))
+    if not pat or not text:
+        return False
+    norm = str(text).replace("−", "-")
+    return bool(pat.search(norm))
 
 
 def _parse_answer_point(answer: str, view: PlotView) -> tuple[float, float] | None:
@@ -224,6 +338,15 @@ def _parse_answer_point(answer: str, view: PlotView) -> tuple[float, float] | No
                 or math.isclose(px, val, rel_tol=1e-2, abs_tol=1e-2)
             ):
                 return (px, py)
+        for seg in view.segments:
+            sx, sy = seg.start
+            ex, ey = seg.end
+            if (
+                math.isclose(math.hypot(ex - sx, ey - sy), val, rel_tol=1e-2, abs_tol=1e-2)
+                or math.isclose(ex, val, rel_tol=1e-2, abs_tol=1e-2)
+                or math.isclose(ey, val, rel_tol=1e-2, abs_tol=1e-2)
+            ):
+                return (ex, ey)
         for c in view.curves:
             for qx, qy in c.points:
                 if math.isclose(qy, val, rel_tol=1e-2, abs_tol=1e-2):
@@ -359,29 +482,44 @@ def _prepare_beats_for_shot(
     return replace(view, beats=tuple(built[:MAX_BEATS]))
 
 
+def _scene_duration_s(
+    beats: list[Beat],
+    panel_rows: list[tuple[str, str]],
+    extra_text: str = "",
+    *,
+    pause_s: float = 0.60,
+) -> float:
+    parts = [b.say for b in beats] + [_clean_text(say) for _, say in panel_rows]
+    if extra_text:
+        parts.append(extra_text)
+    return sum(estimate_text_duration_s(p) for p in parts if p) + pause_s
+
+
 def _pad_beats_to_budget(
     beats: list[Beat],
     extras: list[tuple[str, str | None]],
     *,
     existing_panel_rows: list[tuple[str, str]],
-    target_min: int,
-    max_words: int,
-    scene1_word_count_fn,
+    target_min: float = TARGET_MIN_S,
+    max_budget: float = TARGET_MAX_S,
+    pause_s: float = 0.60,
+    extra_text: str = "",
 ) -> tuple[list[Beat], list[tuple[str, str]]]:
-    """Weave verified teaching lines cleanly into beats or panel until total duration meets budget."""
+    """Weave verified teaching lines into beats or panel using pronunciation-aware duration."""
     b_out = list(beats)
     p_out = list(existing_panel_rows)
     seen_txt = {_clean_text(b.say).lower() for b in b_out} | {_clean_text(say).lower() for _, say in p_out}
 
     for say_raw, step_lbl in extras:
-        if scene1_word_count_fn(b_out, p_out) >= target_min:
+        cur_s = _scene_duration_s(b_out, p_out, extra_text=extra_text, pause_s=pause_s)
+        if cur_s >= target_min:
             break
         say = _speech_safe(say_raw)
         if not say or say.lower() in seen_txt:
             continue
         seen_txt.add(say.lower())
-        w_cur = scene1_word_count_fn(b_out, p_out)
-        if w_cur + len(say.split()) > max_words:
+        add_s = estimate_text_duration_s(say)
+        if cur_s + add_s > max_budget:
             continue
         if len(b_out) < MAX_BEATS - 1:
             for ch in _split_long_beat(say):
@@ -508,12 +646,34 @@ def _scene_word_total(beats: list[Beat], panel_rows: list[tuple[str, str]], extr
     return sum(len(b.say.split()) for b in beats) + sum(len(_clean_text(say).split()) for _, say in panel_rows) + extra_words
 
 
+def _fmt_diff_val(val: Any) -> str:
+    if isinstance(val, bool):
+        return str(val)
+    if isinstance(val, int):
+        return str(val)
+    if isinstance(val, float):
+        return f"{val:.4g}"
+    return str(val)
+
+
 def _default_diff_summary(ev0: dict[str, Any], ev1: dict[str, Any]) -> tuple[str, str, str]:
-    """Extract a readable categorical state flip (key, old_val, new_val) between two runs."""
+    """Extract a readable categorical or numeric threshold state flip (key, old_val, new_val)."""
     for k, v1 in ev1.items():
         v0 = ev0.get(k)
         if type(v0) is type(v1) and isinstance(v1, (str, bool)) and v0 != v1:
             return str(k), str(v0), str(v1)
+    # Fallback: prefer numeric sign/zero crossings or meaningful numeric shifts
+    best: tuple[float, str, str, str] | None = None
+    for k, v1 in ev1.items():
+        v0 = ev0.get(k)
+        if isinstance(v0, (int, float)) and not isinstance(v0, bool) and isinstance(v1, (int, float)) and not isinstance(v1, bool):
+            if v0 != v1 and math.isfinite(float(v0)) and math.isfinite(float(v1)):
+                crossed = (float(v0) <= 0 < float(v1)) or (float(v1) <= 0 < float(v0)) or (float(v0) != 0 and float(v1) == 0)
+                score = (1e6 if crossed else 0.0) + abs(float(v1) - float(v0)) / max(1.0, abs(float(v0)))
+                if best is None or score > best[0]:
+                    best = (score, str(k), _fmt_diff_val(v0), _fmt_diff_val(v1))
+    if best is not None:
+        return best[1], best[2], best[3]
     return "regime", "default", "updated"
 
 

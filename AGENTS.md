@@ -21,7 +21,11 @@ Only modify active source under these tracked roots (`archives/`, `build/`, `out
 |---|---|
 | `studio/config.py` & `studio/paths.py` | Format profiles (`FORMATS`), themes (`THEMES`), typography defaults, centralized project/artifact/Chromium path discovery (`STUDIO_*` env overrides) |
 | `studio/pipeline.py` | Main CLI entry point (`python -m studio.pipeline`, `--studio`, `--plan`, `--topic`, `--longform`, `--benchmark-backends`) |
-| `studio/longform.py` & `studio/longform_engine/` | Autonomous multi-chapter documentary orchestration + derived 9:16 short composition |
+| `studio/longform.py` & `studio/longform_engine/` | Autonomous multi-chapter documentary orchestration (`common.py`, `planning.py`, `rendering.py`, `shorts.py`) + derived 9:16 short composition |
+| `studio/advanced/` | Angle-aware shot compiler (`shots.py`, `shot_scenes.py`, `shot_planner.py`), lesson planner (`planner.py`), independent verification (`verification.py`), typed views (`visuals.py`), capability contract (`capability.py`, `registry.py`, `curriculum.py`, `director.py`, `report.py`, `workspace.py`, `__main__.py`) |
+| `studio/mathcore/` | Pure numerical & symbolic math engines (`linalg`, `calculus/`, `optimize`, `ode/`, `probability/`, `signals.py`, `complex_analysis`, `roots_interp`, `ml/`) and independent oracles (`reference/`) |
+| `studio/engineering_math/` & `studio/ai_ml/` | 176 registered advanced capability definitions (engineering mathematics and AI/ML) bound to `studio/mathcore/` engines and oracles |
+| `studio/creative/` | Creative brief, dialogue normalization, and `ScriptIR` narrative tooling |
 | `studio/repair.py` | Deterministic post-validation layout & timing repair |
 | `studio/provenance.py` | `ProductionManifest` creation, FFprobe/MP4 stream probing, SHA-256 verification |
 | `studio/education/` | K–12 capabilities (`capabilities.py`), exact rational math (`math_engine/`, `safe_math.py`, `teaching_steps.py`), teacher inputs (`worked_inputs.py`, `objective_variants.py`), planning (`planner/`, `director.py`), frozen drafts (`reviewed_lesson.py`, `workspace_store.py`), HTTP server (`studio_app.py`), UI (`workspace_ui/`), bundle gate (`release_gate.py`) |
@@ -31,8 +35,9 @@ Only modify active source under these tracked roots (`archives/`, `build/`, `out
 | `studio/captions/` & `studio/layout/` & `studio/design/` | `CaptionIR` model/layout/ASS export, adaptive pixel-box layout solver (`solver.py`), ManimGX UI components (`components/`), pinned OFL font verification |
 | `studio/providers/` | Free-only enforced LLM providers (`gemini.py`, `openai_compat.py`, `base.py`) |
 | `studio/qa/` & `studio/storyboard/` & `studio/registry/` & `studio/storage/` | 11-category educational QA engine (`qa/engine.py`, `qa/frames.py`), storyboard/review models, component registries, SQLite job/dependency cache |
+| `docs/content/` | Shot-first content backlog (`shot_catalog.json`), 36-month schedule (`roadmap.json`), and validated writer overrides (`hooks.json`) |
 | `scenes/` | `composable_scene.py` + `composable/` (`ComposableScene`), `multi_scene.py` (`MultiSceneVideo`), `ai_short.py` (`AIShort`/`3D`/`Polytope`), handwritten showcase scenes |
-| `plans/` & `scripts/` | Active JSON fixture plans (7 files) and standalone helper scripts (`build_longform_demo.py`) |
+| `plans/` & `scripts/` | Active JSON fixture plans and standalone scripts (`check_capabilities.py`, `build_shot_catalog.py`, `benchmark_shot_scale.py`, `build_longform_demo.py`) |
 | `tests/` | Descriptive feature-named `unittest` regression, browser CDP, security, and release-gate suites |
 | `assets/` | Bundled offline SIL OFL fonts (`assets/fonts/`) and KaTeX `0.19.1` (`assets/vendor/katex/`) |
 

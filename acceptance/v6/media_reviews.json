@@ -167,6 +167,63 @@
       "qa_score": 100.0,
       "verdict": "pass",
       "notes": "Shot mode crossover: publication approved (2/2 scenes, 2/2 animated, 1/1 semantic endpoint verified, 0 overlaps/clips). Frames 0.5s..62.5s confirm dot-product vector projection first, transitioning to causal-masked 4x4 softmax attention heatmap with dot-product payoff."
+    },
+    {
+      "shot_id": "runge_kutta.versus.1",
+      "angle": "versus",
+      "capability_id": "em.numerical_methods.runge_kutta",
+      "from_capability": "em.numerical_methods.forward_euler",
+      "video": "output/HF_runge_kutta.versus.1_shorts_hd.mp4",
+      "format": "shorts_hd",
+      "duration_s": 55.28,
+      "qa_score": 100.0,
+      "verdict": "pass",
+      "notes": "Post-hardening decimal-aware estimator re-render: est=54.19s, actual=55.28s (within 30-70s publication range; down from 71.75s), publication_approved 100.0. Stacked ODE plots live at 0.5s, clean payoff panel."
+    },
+    {
+      "shot_id": "gram_schmidt_qr.versus.1",
+      "angle": "versus",
+      "capability_id": "em.linear_algebra.gram_schmidt_qr",
+      "from_capability": "em.linear_algebra.lu_decomposition",
+      "video": "output/HF_gram_schmidt_qr.versus.1_shorts_hd.mp4",
+      "format": "shorts_hd",
+      "duration_s": 46.72,
+      "qa_score": 100.0,
+      "verdict": "pass",
+      "notes": "Heterogeneous versus (HeatmapView top + PlotView bottom): est=45.50s, actual=46.72s, publication_approved 100.0. Inspected 0.5s and midpoint frames: crisp centered matrix heatmap and vector plot, zero overlaps."
+    },
+    {
+      "shot_id": "diagonalization.reveal.1",
+      "angle": "reveal",
+      "capability_id": "em.linear_algebra.diagonalization",
+      "video": "output/HF_diagonalization.reveal.1_shorts_hd.mp4",
+      "format": "shorts_hd",
+      "duration_s": 55.23,
+      "qa_score": 100.0,
+      "verdict": "pass",
+      "notes": "MatrixView reveal: est=46.92s, actual=55.23s, publication_approved 100.0. Matrix visible at 0.5s; clean Takeaway panel with closing application line last."
+    },
+    {
+      "shot_id": "condition_number.reveal.1",
+      "angle": "reveal",
+      "capability_id": "em.linear_algebra.condition_number",
+      "video": "output/HF_condition_number.reveal.1_shorts_hd.mp4",
+      "format": "shorts_hd",
+      "duration_s": 47.62,
+      "qa_score": 100.0,
+      "verdict": "pass",
+      "notes": "TableView reveal: est=45.72s, actual=47.62s, publication_approved 100.0. Table live at 0.5s, centered, crisp header contrast."
+    },
+    {
+      "shot_id": "artificial_neuron.reveal.1",
+      "angle": "reveal",
+      "capability_id": "ml.deep_learning.artificial_neuron",
+      "video": "output/HF_artificial_neuron.reveal.1_shorts_hd.mp4",
+      "format": "shorts_hd",
+      "duration_s": 47.45,
+      "qa_score": 100.0,
+      "verdict": "pass",
+      "notes": "NetworkView reveal: est=49.53s, actual=47.45s, publication_approved 100.0. Neural graph live at 0.5s, clean node/edge layout."
     }
   ]
 }

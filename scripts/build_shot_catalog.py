@@ -29,6 +29,7 @@ Writes docs/content/shot_catalog.json and docs/content/roadmap.json.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from concurrent.futures import ProcessPoolExecutor
 import json
 from pathlib import Path
 import sys
@@ -349,27 +350,43 @@ def schedule(arcs: list[dict]) -> list[dict]:
 K12_LANE = ("foundations", "k12")
 
 
-def _check_renderability(shots: list[dict]) -> tuple[dict[str, int], dict[str, int]]:
+def _check_one_shot_renderable(shot_dict: dict) -> tuple[bool, str]:
     from studio.advanced.planner import build_shot
     from studio.advanced.shots import ShotSpec
 
+    try:
+        build_shot(ShotSpec.from_dict(shot_dict), format_name="shorts_hd", theme="dark")
+        return True, ""
+    except Exception as exc:  # noqa: BLE001
+        return False, str(exc)
+
+
+def _check_renderability(shots: list[dict], *, workers: int = 1) -> tuple[dict[str, int], dict[str, int]]:
     by_angle_ok: Counter = Counter()
     by_angle_fail: Counter = Counter()
-    for s in shots:
-        try:
-            build_shot(ShotSpec.from_dict(s), format_name="shorts_hd", theme="dark")
-            s["renderable"] = True
-            s["renderable_reason"] = ""
+    if workers > 1:
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(_check_one_shot_renderable, shots, chunksize=16))
+    else:
+        results = [_check_one_shot_renderable(s) for s in shots]
+    for s, (ok, reason) in zip(shots, results, strict=True):
+        s["renderable"] = ok
+        s["renderable_reason"] = reason
+        if ok:
             by_angle_ok[s["angle"]] += 1
-        except Exception as exc:  # noqa: BLE001
-            s["renderable"] = False
-            s["renderable_reason"] = str(exc)
+        else:
             by_angle_fail[s["angle"]] += 1
     return dict(by_angle_ok), dict(by_angle_fail)
 
 
 def main() -> None:
     include_k12 = "--include-k12" in sys.argv[1:]
+    workers = 1
+    for idx, arg in enumerate(sys.argv[1:]):
+        if arg == "--workers" and idx + 1 < len(sys.argv[1:]):
+            workers = max(1, int(sys.argv[1:][idx + 1]))
+        elif arg.startswith("--workers="):
+            workers = max(1, int(arg.split("=", 1)[1]))
     if include_k12:
         LANE_ORDER.insert(0, K12_LANE)
     adv, _ = advanced_shots()
@@ -380,7 +397,7 @@ def main() -> None:
     bodies = Counter((s["capability_id"], s["middle"], s["payoff"]) for s in shots)
     repeats = [k for k, n in bodies.items() if n > 1]
     assert not repeats, f"{len(repeats)} shots repeat another shot's body (a reskin): {repeats[:3]}"
-    renderable_by_angle, non_renderable_by_angle = _check_renderability(shots)
+    renderable_by_angle, non_renderable_by_angle = _check_renderability(shots, workers=workers)
     arcs = build_arcs(shots)
     months = schedule(arcs)
     leftover = sum(len(a["shot_ids"]) for a in arcs if not a["full"])

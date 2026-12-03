@@ -8,7 +8,10 @@
 Regenerate after any capability change:
 
     uv run --frozen python scripts/build_shot_catalog.py               # adults-first plan (default)
+    uv run --frozen python scripts/build_shot_catalog.py --workers 4   # parallel renderability check
     uv run --frozen python scripts/build_shot_catalog.py --include-k12 # also plan the parked K-12 lane
+
+For 3,000–5,000+ shot scale: `shot_catalog.json` stays compact (~4.8 MB at 5,000 records, ~0.27 s cold parse, <18 ms deduplication, mtime-cached O(1) `load_shot()` lookups in `studio/advanced/shots.py`). Run `uv run --frozen python scripts/benchmark_shot_scale.py --scale 5000` to measure catalog throughput and memory.
 
 The audience is adults on phones (18+), so K-12 is parked: its capabilities stay in the code and the K-12 studio, but its shots are not scheduled by default.
 
@@ -46,7 +49,7 @@ Build one verified vertical Short plan (`30–70 s`, targeting `45–60 s`) and 
 
 Build every shot scheduled for a roadmap month plus `summary.json`:
 
-    uv run --frozen python -m studio.advanced shots --month 1 --out-dir build/month1 --format shorts_hd --theme dark
+    uv run --frozen python -m studio.advanced shots --month 1 --out-dir build/month1 --format shorts_hd --theme dark --workers 4
 
 Every shot renders its computed visual on Frame 0 and passes oracle verification, `capability_evidence` recomputation (`require_claims=True`), narrated-number traceability, and deterministic `verify_plan()` tamper checks.
 

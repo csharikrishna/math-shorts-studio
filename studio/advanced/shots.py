@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from difflib import get_close_matches
+from functools import lru_cache
 import json
 from pathlib import Path
 import re
@@ -154,26 +155,41 @@ def validate_hook_override(
     return cleaned
 
 
+@lru_cache(maxsize=8)
+def _cached_hooks(path_str: str, mtime_ns: int, size: int) -> dict[str, dict[str, str]]:
+    raw = json.loads(Path(path_str).read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ShotError(f"{path_str}: hooks override file must be a JSON object mapping shot_id -> override")
+    return {str(sid): validate_hook_override(str(sid), entry) for sid, entry in raw.items()}
+
+
 def load_hooks(hooks_path: Path | None = None) -> dict[str, dict[str, str]]:
     """Load and structurally validate optional writer overrides from docs/content/hooks.json."""
     path = Path(hooks_path) if hooks_path is not None else default_hooks_path()
     if not path.exists():
         return {}
+    st = path.stat()
+    return dict(_cached_hooks(str(path.resolve()), st.st_mtime_ns, st.st_size))
+
+
+@lru_cache(maxsize=8)
+def _cached_catalog_index(path_str: str, mtime_ns: int, size: int) -> tuple[tuple[ShotSpec, ...], dict[str, ShotSpec]]:
+    path = Path(path_str)
     raw = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(raw, dict):
-        raise ShotError(f"{path}: hooks override file must be a JSON object mapping shot_id -> override")
-    return {str(sid): validate_hook_override(str(sid), entry) for sid, entry in raw.items()}
+    entries = raw.get("shots", []) if isinstance(raw, dict) else raw
+    if not isinstance(entries, list):
+        raise ShotError(f"Invalid shot catalog structure in {path}")
+    specs = tuple(ShotSpec.from_dict(item) for item in entries)
+    return specs, {s.shot_id: s for s in specs}
 
 
 def load_catalog_shots(catalog_path: Path | None = None) -> list[ShotSpec]:
     path = Path(catalog_path) if catalog_path is not None else default_catalog_path()
     if not path.exists():
         raise ShotError(f"Shot catalog not found at {path}")
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    entries = raw.get("shots", []) if isinstance(raw, dict) else raw
-    if not isinstance(entries, list):
-        raise ShotError(f"Invalid shot catalog structure in {path}")
-    return [ShotSpec.from_dict(item) for item in entries]
+    st = path.stat()
+    specs, _ = _cached_catalog_index(str(path.resolve()), st.st_mtime_ns, st.st_size)
+    return list(specs)
 
 
 def load_roadmap(roadmap_path: Path | None = None) -> dict[str, Any]:
@@ -193,8 +209,11 @@ def load_shot(
     hooks_path: Path | None = None,
 ) -> ShotSpec:
     """Load one ShotSpec from docs/content/shot_catalog.json and apply optional hooks.json override."""
-    shots = load_catalog_shots(catalog_path)
-    by_id = {s.shot_id: s for s in shots}
+    path = Path(catalog_path) if catalog_path is not None else default_catalog_path()
+    if not path.exists():
+        raise ShotError(f"Shot catalog not found at {path}")
+    st = path.stat()
+    _, by_id = _cached_catalog_index(str(path.resolve()), st.st_mtime_ns, st.st_size)
     spec = by_id.get(shot_id)
     if spec is None:
         suggestions = get_close_matches(shot_id, sorted(by_id.keys()), n=4, cutoff=0.35)
