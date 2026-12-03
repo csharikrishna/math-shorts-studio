@@ -7,7 +7,7 @@ Defines declarative video schemas, safe symbolic/numerical math verification, ge
 | File | Responsibility |
 |---|---|
 | `scene_schema.py` | Authoritative composable object-and-event schema (`VideoPlanV3`, `SceneV3`, `SceneObject`, `AnimationEvent`, `SweepKeyframe`, `StructuredClaim`) |
-| `validate_scene.py` | State-simulating validator (`validate_scene_plan`, `verify_scene_plan_detailed`) checking lifecycle, bookmarks, expressions, semantic contracts, and structured math claims |
+| `validate_scene/` | State-simulating validator (`validate_scene_plan`, `verify_scene_plan_detailed`) checking lifecycle, bookmarks, expressions, semantic contracts, and structured math claims |
 | `world_model.py` | Deterministic constructive geometry (`pythagorean_dissection`, `materialize_constructions`, polygon/area invariants) |
 | `math_truth.py` | SymPy verification for calculus, Taylor series, matrices/eigenvalues, Markov stochasticity, Bayes, and distributions |
 | `simulation.py` & `linked_models.py` | Sandboxed NumPy/SymPy numerical solvers (Cash–Karp RK45 ODEs, frequency response, spectral peaks, gradient descent, Markov ensembles) |

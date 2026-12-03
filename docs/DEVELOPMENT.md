@@ -47,7 +47,7 @@ git diff --check
 
 ## 4. Adding a V6 Capability (`engineering_math` / `ai_ml`)
 
-Follow [docs/V6_CAPABILITY_GUIDE.md](V6_CAPABILITY_GUIDE.md) strictly alongside the reference module [linear_algebra.py](../studio/engineering_math/linear_algebra.py):
+Follow [docs/V6_CAPABILITY_GUIDE.md](V6_CAPABILITY_GUIDE.md) strictly alongside the reference package [linear_algebra/](../studio/engineering_math/linear_algebra/__init__.py):
 
 1. Validate inputs with declarative `Param` constraints and `cross_check`.
 2. Call `studio/mathcore/` in `compute()` (never implement math algorithms inside a capability module) and record all displayed/spoken values in `evidence` formatted via `fmt()`.
@@ -60,7 +60,7 @@ Follow [docs/V6_CAPABILITY_GUIDE.md](V6_CAPABILITY_GUIDE.md) strictly alongside 
    uv run --frozen python -m studio.advanced coverage
    ```
 
-*(For K–12 workspace additions, see `studio/education/capabilities.py`, `worked_inputs.py`, `math_engine.py`, `teaching_steps.py`, and `planner.py`.)*
+*(For K–12 workspace additions, see `studio/education/capabilities.py`, `worked_inputs.py`, `math_engine/`, `teaching_steps.py`, and `planner/`.)*
 
 ---
 

@@ -186,7 +186,9 @@ class SfxLibrary:
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self._shared_dir: Path | None = None
         if os.environ.get("STUDIO_SHARED_CACHE", "1") != "0":
-            self._shared_dir = Path(__file__).resolve().parent.parent.parent / "build" / "shared_cache" / "sfx"
+            from studio.paths import shared_cache_dir
+
+            self._shared_dir = shared_cache_dir("sfx")
             self._shared_dir.mkdir(parents=True, exist_ok=True)
 
     def ensure_all(self) -> dict[str, Path]:

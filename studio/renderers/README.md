@@ -16,7 +16,7 @@ Implements the unified `RenderBackend` abstraction so identical `VideoPlanV3` pl
 ## `hyperframes/` Pipeline
 
 - `compiler.py` & `components.py` & `svg_math.py`: Compiles `VideoPlanV3` scenes and `LinkedMathModel` sweeps into standalone HTML/SVG, `scene_frame_metadata.json`, and `semantic_schedule.json`.
-- `runtime.py` & `audit.py`: Deterministic browser step runtime (`__HF_STEP_BATCH`), DOM layout overflow/overlap checks, and `window.__HF_SEMANTIC_SNAPSHOT`.
+- `runtime.py` (`runtime_js/`) & `audit.py`: Deterministic browser step runtime (`__HF_STEP_BATCH`), DOM layout overflow/overlap checks, and `window.__HF_SEMANTIC_SNAPSHOT`.
 - `semantic_timeline.py`: Maps spoken `<bookmark/>` deadlines to expected DOM states (`number_line`, `counting_group`, `fraction_bar`, `fraction_circle`, `array_grid`, `equation_balance`, `point`, `line`) and reconciles `semantic_evidence.json`.
 - `browser.py` & `capture.py`: Loopback HTTP staging (fonts + vendored KaTeX `0.19.1`), headless Chromium CDP management, static-frame batch capture (stopping cleanly on all semantic/audit frames), FFmpeg pipe watchdog, and bounded CPU retry on encoder failure (`assembly.py`).
 - `typography.py` & `captions.py`: Offline font/KaTeX staging and `CaptionIR` HTML cue rendering.

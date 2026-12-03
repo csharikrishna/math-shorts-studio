@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from studio.ai.env import PROJECT_ROOT
+from studio.paths import PROJECT_ROOT, build_dir as _default_build_dir, output_dir as _default_output_dir
 from studio.audio.bgm import generate_ambient_bgm
 from studio.audio.master import master_video
 from studio.audio.sfx import SfxLibrary
@@ -107,9 +107,9 @@ class HybridRenderBackend(RenderBackend):
         resolved_look = resolve_look(look_name).name
         resolved_cap = normalize_caption_style(caption_style, default="editorial")
 
-        bdir = build_dir or (PROJECT_ROOT / "build" / f"hybrid_{slug}_{format_name}")
+        bdir = build_dir or (_default_build_dir() / f"hybrid_{slug}_{format_name}")
         bdir.mkdir(parents=True, exist_ok=True)
-        out_mp4 = out_path or (PROJECT_ROOT / "output" / f"HYB_{slug}_{format_name}.mp4")
+        out_mp4 = out_path or (_default_output_dir() / f"HYB_{slug}_{format_name}.mp4")
         out_mp4.parent.mkdir(parents=True, exist_ok=True)
 
         if audio_timeline is None:

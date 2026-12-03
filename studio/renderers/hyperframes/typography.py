@@ -8,10 +8,10 @@ import re
 import shutil
 from pathlib import Path
 
-from studio.ai.env import PROJECT_ROOT
 from studio.design.fonts import FONT_DIR, font_face_css
+from studio.paths import PROJECT_ROOT, katex_dir
 
-KATEX_DIR = PROJECT_ROOT / "assets" / "vendor" / "katex"
+KATEX_DIR = katex_dir()
 
 
 def verify_vendored_katex() -> list[str]:

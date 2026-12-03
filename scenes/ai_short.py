@@ -34,9 +34,10 @@ from studio.layout import (
     glow,
     precise_tex,
 )
+from studio.paths import plans_dir
 from studio.scene import Story3DScene, StoryScene
 
-DEFAULT_PLAN = Path(__file__).resolve().parent.parent / "plans" / "zero_point_nine.json"
+DEFAULT_PLAN = plans_dir() / "zero_point_nine.json"
 PLAN_PATH = Path(os.environ.get("STUDIO_PLAN", str(DEFAULT_PLAN)))
 PLAN = ShortPlan.model_validate_json(PLAN_PATH.read_text(encoding="utf-8"))
 

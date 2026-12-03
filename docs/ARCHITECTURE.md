@@ -2,7 +2,7 @@
 
 Math Shorts Studio separates **mathematical truth**, **pedagogical structure**, and **deterministic visual rendering**:
 
-1. **Pure Compute Engines (`studio/mathcore/`, `studio/education/math_engine.py`):** Symbolic (`SymPy`), rational (`Fraction`), and bounded floating-point (`NumPy`) kernels compute every value, intermediate state, and trajectory first.
+1. **Pure Compute Engines (`studio/mathcore/`, `studio/education/math_engine/`):** Symbolic (`SymPy`), rational (`Fraction`), and bounded floating-point (`NumPy`) kernels compute every value, intermediate state, and trajectory first.
 2. **Independent Differential Oracles (`studio/mathcore/reference/`):** Every V6 computation is verified against an independent mathematical method (closed forms, `mpmath`, `SymPy`, `Fraction` elimination, brute force, finite differences) without importing the engine under test.
 3. **Bounded AI Instruction Layer (`director.py`):** Free-tier AI (`free_only=True`) may only select among approved teaching strategies or rephrase number-free prose (`acceptable_rewrite()` rejects digit or markup injection). Every number displayed or spoken must trace directly to verified evidence (`untraceable_numbers()`).
 4. **Voice-First Clock & Dual Rendering (`studio/audio/`, `studio/renderers/`):** Audio synthesis (`Kokoro-82M` / `Edge-TTS`), `<bookmark/>` word timestamps, and procedural audio stems build an immutable timeline before HTML5/SVG/KaTeX Chromium CDP capture (**HyperFrames**) or GPU **ManimGX** rendering, followed by 11-category QA and SHA-256 `ProductionManifest` verification.
@@ -16,14 +16,14 @@ Math Shorts Studio separates **mathematical truth**, **pedagogical structure**, 
         │
         ▼
   Deterministic Compute Engines
-    ├── studio/education/{math_engine,safe_math,teaching_steps}.py     (20 K-12 skills)
-    └── studio/mathcore/{linalg,calculus,...,ml/*}.py                   (176 V6 skills)
+    ├── studio/education/{math_engine/,safe_math.py,teaching_steps.py}    (20 K-12 skills)
+    └── studio/mathcore/{linalg,calculus/,...,ml/*}                      (176 V6 skills)
         │
         ├──► Independent Reference Oracles (studio/mathcore/reference/*)
         │
         ▼
   Curriculum & Planning Guardrails
-    ├── studio/education/{capabilities,planner,reviewed_lesson}.py
+    ├── studio/education/{capabilities.py,planner/,reviewed_lesson.py}
     ├── studio/advanced/{capability,visuals,director,planner,verification}.py
     ├── Claim & Number Checks (verify_scene_plan_detailed, untraceable_numbers)
     └── Visual Adaptation (studio/ai/visual_intelligence.py, studio/layout/solver.py)
@@ -84,9 +84,9 @@ python -m studio.pipeline (--topic | --prompt | --plan | <script.py> | --longfor
 1. **Oracle & Determinism Check (`verify_run`):** Re-runs `compute()` twice for byte-identical canonical JSON and requires every `Check` in `oracle()` to pass against an independent reference method (`SymPy`, `mpmath`, `Fraction`, brute force, finite differences).
 2. **Static & Symbolic Plan Claims (`verify_scene_plan_detailed`):** Recomputes geometric, calculus, differential equation, and `capability_evidence` claims across scenes.
 3. **Number Traceability (`untraceable_numbers`):** Audits every narrated sentence and card line so no hallucinated or uncomputed numeric literal reaches speech or screen text.
-4. **Spoken-Deadline DOM Audit (`semantic_timeline.py`, `capture.py`, `runtime.py`):** Captures decoded Chromium frames at spoken `<bookmark/>` deadlines and compares observed SVG geometry, heatmap cell values, bar heights, point styles, and network edge highlights against `semantic_schedule.json`.
+4. **Spoken-Deadline DOM Audit (`semantic_timeline.py`, `capture.py`, `runtime.py` + `runtime_js/`):** Captures decoded Chromium frames at spoken `<bookmark/>` deadlines and compares observed SVG geometry, heatmap cell values, bar heights, point styles, and network edge highlights against `semantic_schedule.json`.
 5. **11-Category Quality Gate (`audit_educational_quality`):** Checks math accuracy, layout/overlap/clipping (`frames.py`), WCAG theme contrast, word-level caption sync, EBU R128 loudness (`-15 LUFS`, TruePeak `<= -1.0 dBFS`), animation meaningfulness, and MP4 stream integrity (`ProductionManifest`).
-6. **Where AI Cannot Act:** AI providers never evaluate expressions, generate dataset/oracle values, alter timing contracts, or run inside `studio/mathcore/`, `studio/education/math_engine.py`, or `studio/renderers/`.
+6. **Where AI Cannot Act:** AI providers never evaluate expressions, generate dataset/oracle values, alter timing contracts, or run inside `studio/mathcore/`, `studio/education/math_engine/`, or `studio/renderers/`.
 
 ---
 
@@ -104,5 +104,5 @@ python -m studio.pipeline (--topic | --prompt | --plan | <script.py> | --longfor
 ### Primary Extension Points
 - **New math/ML algorithm:** Add bounded function to `studio/mathcore/*` + independent reference method in `studio/mathcore/reference/*` + unit test in `tests/test_mathcore*.py`.
 - **New V6 capability:** Author thin `Capability` following [docs/V6_CAPABILITY_GUIDE.md](V6_CAPABILITY_GUIDE.md) using exact topic strings from `studio/advanced/curriculum.py`.
-- **New `SceneObject` kind:** Register cleanly in `scene_schema.py`, `validate_scene.py`, `registry/visuals.py`, `hyperframes/{components,runtime,semantic_timeline}.py` (and `scenes/composable_scene.py` when ManimGX-supported).
-- **New K–12 capability:** Extend `studio/education/{capabilities,worked_inputs,math_engine,teaching_steps,visual_progressions,planner}.py` and add browser DOM + release-gate tests.
+- **New `SceneObject` kind:** Register cleanly in `scene_schema.py`, `validate_scene/`, `registry/visuals.py`, `hyperframes/{components.py,runtime.py,runtime_js/,semantic_timeline.py}` (and `scenes/composable_scene.py` + `scenes/composable/` when ManimGX-supported).
+- **New K–12 capability:** Extend `studio/education/{capabilities.py,worked_inputs.py,math_engine/,teaching_steps.py,visual_progressions.py,planner/}` and add browser DOM + release-gate tests.

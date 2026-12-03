@@ -4,7 +4,7 @@ Bounded educational ML, optimization, neural network, computer vision, NLP, atte
 
 ## Public Entry Points
 - `neural.py`: canonical `sigmoid`, `softmax`, `gelu`, `layer_norm`, autograd `ComputationGraph`, dense MLPs, residual blocks, and gradient-flow probes
-- `models.py`: OLS/ridge/lasso/polynomial/logistic regression, decision trees, random forests, AdaBoost, linear SVM, kernel matrices, Naive Bayes, KNN, ROC/AUC, CV
+- `models/`: OLS/ridge/lasso/polynomial/logistic regression, decision trees, random forests, AdaBoost, linear SVM, kernel matrices, Naive Bayes, KNN, ROC/AUC, CV (`losses_and_linear.py`, `classifiers.py`, `evaluation.py`)
 - `cluster.py`: `kmeans` (k-means++), agglomerative hierarchical clustering, `dbscan`, `gmm_em`, PCA/SVD, anomaly scores, and t-SNE (`NOT_IMPLEMENTED = ("umap",)`)
 - `vision.py`: 2D convolution (`conv2d`), pooling, receptive fields, Sobel/blur kernels, tiny CNN traces, `iou`, `non_max_suppression`, segmentation, ViT patch embeddings
 - `text.py`: regex/BPE tokenization, TF-IDF, Skip-gram/CBOW embeddings, RNN/LSTM/GRU cells, beam/top-k/nucleus sampling

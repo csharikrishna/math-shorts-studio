@@ -18,26 +18,14 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from studio.paths import default_chrome_candidates
+
 
 def find_chromium_binary() -> str | None:
     """Locate local headless Chromium / Chrome / Edge binary (no remote downloads)."""
-    env_p = os.environ.get("STUDIO_CHROME_BIN") or os.environ.get("CHROME_PATH")
-    if env_p and Path(env_p).exists():
-        return env_p
-    candidates = [
-        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-        shutil.which("google-chrome"),
-        shutil.which("chromium"),
-        shutil.which("chromium-browser"),
-        shutil.which("chrome"),
-        shutil.which("msedge"),
-    ]
-    for c in candidates:
-        if c and Path(c).exists():
-            return str(c)
+    for candidate in default_chrome_candidates():
+        if Path(candidate).exists():
+            return str(candidate)
     return None
 
 

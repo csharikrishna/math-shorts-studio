@@ -10,8 +10,8 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
-from studio.ai.env import PROJECT_ROOT
 from studio.education.workspace_store import atomic_json
+from studio.paths import PROJECT_ROOT, build_dir as _default_build_dir, output_dir as _default_output_dir
 from studio.audio.bgm import generate_ambient_bgm
 from studio.audio.master import _pick_encoder, _libx264_flags, frame_budget, prepare_synchronized_audio
 from studio.audio.tts import AudioTimeline, BeatSpec, build_voice_timeline, find_ffmpeg
@@ -133,9 +133,9 @@ class HyperFramesBackend(RenderBackend):
         prof = FORMATS[format_name]
         resolved_look = resolve_look(look_name).name
         resolved_cap = normalize_caption_style(caption_style, default="editorial")
-        bdir = build_dir or (PROJECT_ROOT / "build" / f"backend_hyperframes_{slug}_{format_name}")
+        bdir = build_dir or (_default_build_dir() / f"backend_hyperframes_{slug}_{format_name}")
         bdir.mkdir(parents=True, exist_ok=True)
-        out_mp4 = out_path or (PROJECT_ROOT / "output" / f"HF_{slug}_{format_name}.mp4")
+        out_mp4 = out_path or (_default_output_dir() / f"HF_{slug}_{format_name}.mp4")
         out_mp4.parent.mkdir(parents=True, exist_ok=True)
 
         site_dir = bdir / "site"

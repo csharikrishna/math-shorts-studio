@@ -22,6 +22,7 @@ from studio.education.profiles import CBSE_MATH_INDEX, LessonRequest
 from studio.education.reviewed_lesson import build_reviewed_draft, read_render_draft
 from studio.education.workspace_store import DraftStore, atomic_json
 from studio.providers import get_provider
+from studio.paths import PROJECT_ROOT, output_dir as _default_output_dir, studio_jobs_json_path
 from studio.provenance import sha256_file
 from studio.renderers import get_backend
 
@@ -32,9 +33,8 @@ _JOBS_LOCK = threading.Lock()
 _JOB_STORE_ERROR: str | None = None
 _RENDER_SEMAPHORE = threading.BoundedSemaphore(1)
 _PREVIEW_SEMAPHORE = threading.BoundedSemaphore(1)
-PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
-OUTPUT_DIR = PROJECT_ROOT / "output"
-JOBS_STORE_PATH = PROJECT_ROOT / "build" / "studio_jobs.json"
+OUTPUT_DIR = _default_output_dir()
+JOBS_STORE_PATH = studio_jobs_json_path()
 MAX_ACTIVE_JOBS = 3
 MAX_REQUEST_BYTES = 64 * 1024
 _ACTIVE = {"queued", "rendering", "planning"}

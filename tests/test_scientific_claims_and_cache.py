@@ -18,6 +18,7 @@ from studio.ai.scene_schema import (
 )
 from studio.ai.validate_scene import validate_scene_plan, verify_scene_plan_detailed
 from studio.audio.pronounce import normalize_for_speech_with_map
+from studio.paths import plan_path
 from studio.longform import chapter_cache_key
 from studio.qa.engine import verify_longform_bundle
 
@@ -201,7 +202,7 @@ class TestScientificClaimsAndCache(unittest.TestCase):
         self.assertEqual(a2_entry["spoken_words"], ["a", "squared"])  # type: ignore[index]
 
     def test_pythagorean_dissection_post_transform_passes(self) -> None:
-        p = Path("plans/pythagorean_dissection_proof.json")
+        p = plan_path("pythagorean_dissection_proof.json")
         if not p.exists():
             self.skipTest("Pythagorean plan missing")
         plan = VideoPlanV3.model_validate_json(p.read_text(encoding="utf-8"))

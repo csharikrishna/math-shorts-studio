@@ -10,6 +10,7 @@ from studio.audio.sfx import SfxLibrary
 from studio.audio.tts import AudioTimeline, BeatSpec, parse_script
 from studio.config import FORMATS, FormatProfile, THEMES, Theme
 from studio.layout import CaptionCard, SafeLayout, scene_time
+from studio.paths import build_dir as _default_build_dir
 
 # Lead time of the transition riser so its swell peaks exactly on the next beat's downbeat
 RISER_LEAD_S = 0.55
@@ -30,7 +31,7 @@ class _StoryMixin:
         """Load format profile, theme, layout zones, SFX library, and audio timeline."""
         fmt_name = os.environ.get("STUDIO_FORMAT", self.DEFAULT_FORMAT)
         theme_name = os.environ.get("STUDIO_THEME", self.DEFAULT_THEME)
-        build_dir = Path(os.environ.get("STUDIO_BUILD_DIR", "build"))
+        build_dir = _default_build_dir()
 
         self.profile: FormatProfile = FORMATS[fmt_name]
         self.theme: Theme = THEMES[theme_name]

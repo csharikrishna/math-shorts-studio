@@ -9,12 +9,14 @@ import time
 from pathlib import Path
 from typing import Any
 
+from studio.paths import assets_dir, jobs_db_path, project_root as _default_project_root
+
 
 class JobStore:
     """Lightweight SQLite store for job checkpoints, resume state, and content-addressed cache."""
 
-    def __init__(self, db_path: Path = Path("build/studio_jobs.db")) -> None:
-        self.db_path = Path(db_path)
+    def __init__(self, db_path: Path | None = None) -> None:
+        self.db_path = Path(db_path) if db_path is not None else jobs_db_path()
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(str(self.db_path))
         self._conn.execute(
@@ -95,7 +97,7 @@ CACHE_STAGES: tuple[str, ...] = (
 class ArtifactCache:
     """Multi-stage dependency-aware artifact cache with SHA-256 integrity checks."""
 
-    def __init__(self, store: JobStore | None = None, db_path: Path = Path("build/studio_jobs.db")) -> None:
+    def __init__(self, store: JobStore | None = None, db_path: Path | None = None) -> None:
         self._owns_store = store is None
         self.store = store or JobStore(db_path)
         self.store._conn.execute(
@@ -213,7 +215,7 @@ DEPENDENCY_GROUPS: dict[str, tuple[str, ...]] = {
         "studio/ai/expr.py",
     ),
     "math_validate": (
-        "studio/ai/validate_scene.py",
+        "studio/ai/validate_scene",
         "studio/ai/scene_schema.py",
     ),
     "captions": (
@@ -244,7 +246,8 @@ DEPENDENCY_GROUPS: dict[str, tuple[str, ...]] = {
     "manimgx_backend": (
         "studio/renderers/manimgx_backend.py",
         "scenes/composable_scene.py",
-        "studio/layout/components.py",
+        "scenes/composable",
+        "studio/layout/components",
         "studio/scene.py",
     ),
     "hyperframes_backend": (
@@ -252,6 +255,7 @@ DEPENDENCY_GROUPS: dict[str, tuple[str, ...]] = {
         "studio/renderers/hyperframes/compiler.py",
         "studio/renderers/hyperframes/components.py",
         "studio/renderers/hyperframes/runtime.py",
+        "studio/renderers/hyperframes/runtime_js",
         "studio/renderers/hyperframes/captions.py",
     ),
     "layout_solver": (
@@ -267,17 +271,21 @@ DEPENDENCY_GROUPS: dict[str, tuple[str, ...]] = {
 
 def compute_dependency_fingerprints(project_root: Path | None = None) -> dict[str, str]:
     """Compute per-subsystem SHA-256 digests so theme/caption edits reuse math & TTS cleanly."""
-    root = project_root or Path(__file__).resolve().parent.parent.parent
+    root = Path(project_root) if project_root is not None else _default_project_root()
     out: dict[str, str] = {}
     for group, rel_paths in DEPENDENCY_GROUPS.items():
         h = hashlib.sha256()
         for rel in rel_paths:
             p = root / rel
-            if p.exists():
+            if p.is_file():
                 h.update(rel.encode("utf-8"))
                 h.update(p.read_bytes())
+            elif p.is_dir():
+                for child in sorted(c for c in p.rglob("*") if c.is_file() and "__pycache__" not in c.parts):
+                    h.update(child.relative_to(root).as_posix().encode("utf-8"))
+                    h.update(child.read_bytes())
         if group == "fonts":
-            font_dir = root / "assets" / "fonts"
+            font_dir = (Path(project_root) / "assets" / "fonts") if project_root is not None else (assets_dir() / "fonts")
             if font_dir.exists():
                 for fp in sorted(font_dir.glob("*")):
                     if fp.is_file():

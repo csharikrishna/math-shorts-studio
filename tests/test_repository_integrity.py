@@ -256,6 +256,34 @@ class RepositoryIntegrityTests(unittest.TestCase):
         }
         self.assertIn("T", assigned)
 
+    def test_centralized_paths_respect_env_overrides_and_chrome_discovery(self):
+        from studio import paths
+
+        with tempfile.TemporaryDirectory() as tmp:
+            custom_build = Path(tmp) / "custom_build"
+            custom_out = Path(tmp) / "custom_output"
+            custom_chrome = Path(tmp) / "chrome.exe"
+            with patch.dict(
+                os.environ,
+                {
+                    "STUDIO_BUILD_DIR": str(custom_build),
+                    "STUDIO_OUTPUT_DIR": str(custom_out),
+                    "STUDIO_CHROME_BIN": str(custom_chrome),
+                },
+            ):
+                self.assertEqual(paths.build_dir(), custom_build)
+                self.assertEqual(paths.output_dir(), custom_out)
+                self.assertEqual(paths.default_chrome_candidates()[0], str(custom_chrome))
+
+    def test_active_python_modules_stay_under_1000_loc(self):
+        oversized: list[str] = []
+        for folder in ("studio", "scenes", "scripts"):
+            for py in sorted((ROOT / folder).rglob("*.py")):
+                n_lines = len(py.read_text(encoding="utf-8").splitlines())
+                if n_lines >= 1000:
+                    oversized.append(f"{py.relative_to(ROOT).as_posix()}: {n_lines} LOC")
+        self.assertEqual(oversized, [], f"Found oversized Python modules: {oversized}")
+
 
 if __name__ == "__main__":
     unittest.main()

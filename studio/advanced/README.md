@@ -6,9 +6,9 @@ Two independent domains (`engineering_math`, `ai_ml`) alongside the unchanged K�
 
 | Layer | Location | Rule |
 |---|---|---|
-| Math engines | `studio/mathcore/` (`linalg`, `calculus`, `optimize`, `ode`, `probability`, `signals`, `complex_analysis`, `roots_interp`, `ml/*`) | Every algorithm is implemented once, bounded, seeded, and returns intermediate states for animation. |
+| Math engines | `studio/mathcore/` (`linalg`, `calculus/`, `optimize`, `ode/`, `probability/`, `signals`, `complex_analysis`, `roots_interp`, `ml/*`) | Every algorithm is implemented once, bounded, seeded, and returns intermediate states for animation. |
 | Independent oracles | `studio/mathcore/reference/` | Different method from the engine (exact SymPy, closed forms, brute force, finite differences). Never imports the engine it checks. |
-| Capabilities | `studio/engineering_math/*.py`, `studio/ai_ml/*.py` | Thin layers: declared bounded parameters → engine call → oracle checks → teaching content (hook, intuition, steps, beat-synchronized visuals, misconception, practice). |
+| Capabilities | `studio/engineering_math/`, `studio/ai_ml/` | Thin layers: declared bounded parameters → engine call → oracle checks → teaching content (hook, intuition, steps, beat-synchronized visuals, misconception, practice). |
 | Contract | `studio/advanced/capability.py` | `Capability`, `Param`, `Check`, `Teaching`, `Step`, `Practice`. |
 | Visuals | `studio/advanced/visuals.py` | Typed views (plot, heatmap, matrix, table, bars, network) whose `Beat`s generate bookmarks and events, so narration and visuals cannot drift. |
 | Director | `studio/advanced/director.py` | Deterministic pedagogy by audience × duration tier; optional free-tier LLM may only pick among allowed strategies and rephrase number-free sentences. |
@@ -31,6 +31,6 @@ Durations: 30–90 s short (visual payoff + takeaway), 90–300 s explainer, 300
 
 ## Adding a capability
 
-Follow `studio/engineering_math/linear_algebra.py`: no algorithm in the capability module, an oracle by a different method, ≥3 valid and ≥1 invalid example, topics as exact strings from `curriculum.py`, every displayed number taken from evidence. `tests/test_advanced_education.py` runs the whole registry through the harness automatically.
+Follow `studio/engineering_math/linear_algebra/` (`__init__.py`, `common.py`, `spaces_and_systems.py`, `decompositions.py`): no algorithm in the capability module, an oracle by a different method, ≥3 valid and ≥1 invalid example, topics as exact strings from `curriculum.py`, every displayed number taken from evidence. `tests/test_advanced_education.py` runs the whole registry through the harness automatically.
 
 Plan verification is not media acceptance: rendered videos are reviewed separately (`acceptance/v6/media_reviews.json`).

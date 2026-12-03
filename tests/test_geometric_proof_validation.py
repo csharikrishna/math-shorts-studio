@@ -16,6 +16,7 @@ from studio.ai.scene_schema import (
     VideoPlanV3,
 )
 from studio.ai.validate_scene import validate_scene_plan
+from studio.paths import build_dir, output_dir
 from studio.ai.world_model import (
     materialize_constructions,
     polygon_inside,
@@ -190,11 +191,11 @@ class TestGeometricProofValidation(unittest.TestCase):
 
         tl = AudioTimeline(voice="am_michael", rate="-4%", master_voice_wav="dummy.wav", total_duration=4.25, beats=[beat])
         mt = MasterTimeline(audio=tl)
-        out = mt.export_subtitles(Path("build/test_subtitles"), "demo")
+        out = mt.export_subtitles(build_dir() / "test_subtitles", "demo")
         self.assertTrue(out["srt"].exists() and out["vtt"].exists() and out["captions"].exists())
 
     def test_rendered_pythagorean_media_streams(self) -> None:
-        mp4 = Path("output/V3_v3_pythagorean_dissection_proof_shorts_hd.mp4")
+        mp4 = output_dir() / "V3_v3_pythagorean_dissection_proof_shorts_hd.mp4"
         if mp4.exists():
             chk = verify_media_streams(mp4)
             self.assertTrue(chk.passed, chk.detail)

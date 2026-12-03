@@ -12,9 +12,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from studio.paths import PROJECT_ROOT, fonts_dir, katex_dir
 from studio.storyboard.model import ProductionState
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 class ProductionManifest(BaseModel):
@@ -121,9 +120,8 @@ def current_working_tree_state(repo_root: Path | None = None) -> tuple[bool, str
 
 
 def load_font_versions(repo_root: Path | None = None) -> dict[str, str]:
-    root = repo_root or PROJECT_ROOT
     out: dict[str, str] = {}
-    mf = root / "assets" / "fonts" / "FONT_MANIFEST.json"
+    mf = fonts_dir() / "FONT_MANIFEST.json" if repo_root is None else (Path(repo_root) / "assets" / "fonts" / "FONT_MANIFEST.json")
     if mf.exists():
         try:
             data = json.loads(mf.read_text(encoding="utf-8"))
@@ -138,7 +136,7 @@ def load_font_versions(repo_root: Path | None = None) -> dict[str, str]:
                             out[str(fname)] = str(meta.get("sha256", ""))[:16]
         except Exception:
             pass
-    kmf = root / "assets" / "vendor" / "katex" / "KATEX_MANIFEST.json"
+    kmf = katex_dir() / "KATEX_MANIFEST.json" if repo_root is None else (Path(repo_root) / "assets" / "vendor" / "katex" / "KATEX_MANIFEST.json")
     if kmf.exists():
         try:
             kd = json.loads(kmf.read_text(encoding="utf-8"))
@@ -164,7 +162,7 @@ def collect_renderer_dependencies() -> dict[str, str]:
             deps[mod_name] = str(getattr(mod, "__version__", "installed"))
         except Exception:
             pass
-    kmf = PROJECT_ROOT / "assets" / "vendor" / "katex" / "KATEX_MANIFEST.json"
+    kmf = katex_dir() / "KATEX_MANIFEST.json"
     if kmf.exists():
         try:
             deps["katex"] = str(json.loads(kmf.read_text(encoding="utf-8")).get("version", "vendored"))

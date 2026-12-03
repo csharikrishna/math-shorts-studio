@@ -18,6 +18,7 @@ import sys
 
 from studio.advanced.capability import DOMAINS
 from studio.advanced.director import AUDIENCES, STRATEGIES
+from studio.paths import acceptance_dir
 
 MAX_INPUT_BYTES = 65536
 
@@ -93,7 +94,7 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("verify", help="Recompute a saved plan and detect edits")
     p.add_argument("plan", type=Path)
     p = sub.add_parser("coverage", help="Run the registry harness and write coverage reports")
-    p.add_argument("--out-dir", type=Path, default=Path("acceptance/v6"))
+    p.add_argument("--out-dir", type=Path, default=acceptance_dir())
     args = parser.parse_args(argv)
     try:
         {"list": _cmd_list, "describe": _cmd_describe, "plan": _cmd_plan, "verify": _cmd_verify,
