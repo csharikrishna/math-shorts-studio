@@ -30,7 +30,7 @@ Run on 2026-12-03:
 - 662 distinct shots from 196 teachable units.
 - 562 of them are scheduled in months 1–9 (5 videos and 59–65 shots a month).
 - Reaching 2,160 shots over 36 months needs two levers:
-  - deepen every lesson with 2 more computed practice questions and 1 more misconception (about 588 shots);
+  - deepen every lesson with 2 more computed practice questions and 1 more misconception (about 588 shots). Each new question must test a different skill and each new myth must be a different belief; new numbers on an existing question do not count;
   - add about 6 new capabilities a month.
 
 ## Not yet producible
