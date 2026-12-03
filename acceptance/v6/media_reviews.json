@@ -99,6 +99,74 @@
       "qa_score": 100.0,
       "verdict": "pass",
       "notes": "Publication approved (6/6 scenes, 3/6 animated, 3/3 semantic endpoints verified, 0 overlaps/clips). Token-budget bars and conceptual pipeline verified in rag_30s.png and rag_60s.png (minor cosmetic note: multi-word node labels like 'context builder' extend slightly past circle borders)."
+    },
+    {
+      "shot_id": "linear_combinations.reveal.1",
+      "angle": "reveal",
+      "capability_id": "em.linear_algebra.linear_combinations",
+      "video": "output/HF_shot_linear_combinations_reveal_shorts_hd.mp4",
+      "format": "shorts_hd",
+      "duration_s": 50.90,
+      "qa_score": 100.0,
+      "verdict": "pass",
+      "notes": "Shot mode reveal: publication approved (2/2 scenes, 2/2 animated, 0 overlaps/clips). Decoded frames 0.5s/3s/12.7s/25.4s/38.2s/50.1s confirm vectors u,v visible at Frame 0, progressive derivation steps, centered portrait layout, and <15-word closing payoff."
+    },
+    {
+      "shot_id": "bayes_theorem.myth.1",
+      "angle": "myth",
+      "capability_id": "em.probability_statistics.bayes_theorem",
+      "video": "output/HF_shot_bayes_theorem_myth_shorts_hd.mp4",
+      "format": "shorts_hd",
+      "duration_s": 57.88,
+      "qa_score": 100.0,
+      "verdict": "pass",
+      "notes": "Shot mode myth: publication approved (2/2 scenes, 2/2 animated, 2/2 semantic endpoints verified, 0 overlaps/clips). Decoded frames 0.5s/3s/14.5s/28.9s/43.4s/57.1s confirm belief-first hook over rising bar chart and Myth dimmed+struck vs bold Actually correction in final panel."
+    },
+    {
+      "shot_id": "gradient_directional.predict.1",
+      "angle": "predict",
+      "capability_id": "em.multivariable_calculus.gradient_directional",
+      "video": "output/HF_shot_gradient_directional_predict_shorts_hd.mp4",
+      "format": "shorts_hd",
+      "duration_s": 55.98,
+      "qa_score": 100.0,
+      "verdict": "pass",
+      "notes": "Shot mode predict: publication approved (2/2 scenes, 2/2 animated, 2/2 semantic endpoints verified, 0 overlaps/clips). Frames 0.5s..55.2s + pause window frame confirm question first, answer 0.5984 hidden through Scene 1 & Pause & Think countdown pill, and computed reveal in Scene 2."
+    },
+    {
+      "shot_id": "gaussian_elimination.regime.1",
+      "angle": "regime",
+      "capability_id": "em.linear_algebra.gaussian_elimination",
+      "video": "output/HF_shot_gaussian_elimination_regime_shorts_hd.mp4",
+      "format": "shorts_hd",
+      "duration_s": 44.50,
+      "qa_score": 100.0,
+      "verdict": "pass",
+      "notes": "Shot mode regime: publication approved (2/2 scenes, 2/2 animated, 0 overlaps/clips). Frames 0.5s..43.7s confirm default unique augmented matrix before switching to infinite-solution matrix with unique -> infinite panel callout."
+    },
+    {
+      "shot_id": "runge_kutta.versus.1",
+      "angle": "versus",
+      "capability_id": "em.numerical_methods.runge_kutta",
+      "from_capability": "em.numerical_methods.forward_euler",
+      "video": "output/HF_shot_runge_kutta_versus_shorts_hd.mp4",
+      "format": "shorts_hd",
+      "duration_s": 71.75,
+      "qa_score": 100.0,
+      "verdict": "pass",
+      "notes": "Shot mode versus: publication approved (2/2 scenes, 2/2 animated, 1/1 semantic endpoint verified, 0 overlaps/clips). Frames 0.5s..70.9s confirm stacked top/bottom ODE plots at Frame 0, non-overlapping RK4/Heun/Euler/accurate curve labels, and dual-run numerical payoff (71.75s actual TTS due to decimal readouts)."
+    },
+    {
+      "shot_id": "scaled_dot_product_attention.crossover.1",
+      "angle": "crossover",
+      "capability_id": "ml.transformers.scaled_dot_product_attention",
+      "from_capability": "em.linear_algebra.dot_projection",
+      "video": "output/HF_shot_attention_crossover_shorts_hd.mp4",
+      "format": "shorts_hd",
+      "duration_s": 63.35,
+      "qa_score": 100.0,
+      "verdict": "pass",
+      "notes": "Shot mode crossover: publication approved (2/2 scenes, 2/2 animated, 1/1 semantic endpoint verified, 0 overlaps/clips). Frames 0.5s..62.5s confirm dot-product vector projection first, transitioning to causal-masked 4x4 softmax attention heatmap with dot-product payoff."
     }
   ]
 }

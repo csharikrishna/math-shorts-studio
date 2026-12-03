@@ -5,6 +5,10 @@ All notable changes to Math Shorts Studio are documented in this file. Format fo
 ## [Unreleased]
 
 ### Added
+- Angle-aware vertical Shot mode (`studio/advanced/shots.py`, `studio/advanced/shot_scenes.py`, `studio/advanced/shot_planner.py`) compiling `reveal`, `myth`, `predict`, `regime`, `versus`, and `crossover` shots into verified `45–60 s` (`30–70 s` bounded) vertical Shorts with Frame-0 visual motion, `< 12 s` beats, and `< 15`-word final payoffs.
+- Multi-capability provenance and `verify_evidence_claim` binding (`studio/advanced/verification.py`, `studio/advanced/planner.py`) so `regime`, `versus`, and `crossover` plans bind every scene claim to its exact capability and run, plus tamper tests in `tests/test_shot_mode.py`.
+- CLI subcommands `python -m studio.advanced shot <shot_id>` and `python -m studio.advanced shots --month <n> --out-dir <dir>` (`studio/advanced/__main__.py`).
+- Catalog renderability reporting (`renderable` / `renderable_reason` + per-angle counts in `scripts/build_shot_catalog.py`), optional verified writer overrides (`docs/content/hooks.json`), and HyperFrames support for `trace` duration, `Myth:` -> `Actually:` strike-through styling, and portrait `Pause & Think` countdown placement.
 - Professional lesson design system for advanced lessons:
   - Borderless step panel (`card_mode="panel"`) rendered with KaTeX. `$...$` segments in `Step` lines are typeset, formula lines shrink to fit instead of wrapping mid-expression, prose wraps at full size, the current step is bright and earlier steps dim, and `x_k` / `x_{head}` become real subscripts.
   - Resolution-scaled type scale (ticks 24 px, axis labels 28 px, panel body 34 px, titles 40 px at 1080p), 3-5 round ticks, faint solid grid, no axes frame outline.

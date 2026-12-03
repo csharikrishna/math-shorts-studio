@@ -12,7 +12,8 @@ Two independent domains (`engineering_math`, `ai_ml`) alongside the unchanged Kâ
 | Contract | `studio/advanced/capability.py` | `Capability`, `Param`, `Check`, `Teaching`, `Step`, `Practice`. |
 | Visuals | `studio/advanced/visuals.py` | Typed views (plot, heatmap, matrix, table, bars, network) whose `Beat`s generate bookmarks and events, so narration and visuals cannot drift. |
 | Director | `studio/advanced/director.py` | Deterministic pedagogy by audience Ã— duration tier; optional free-tier LLM may only pick among allowed strategies and rephrase number-free sentences. |
-| Planner | `studio/advanced/planner.py` | Builds a `VideoPlanV3` only after oracle agreement, scene validation (recomputing `capability_evidence` claims) and narrated-number traceability; `verify_plan` rebuilds a saved plan and rejects any edit. |
+| Shots | `studio/advanced/shots.py`, `studio/advanced/shot_planner.py` | `ShotSpec`, `load_shot()`, `validate_hook_override()`, and `build_shot()` compiling 45â€“60 s angle-aware vertical Shorts (`reveal`, `myth`, `predict`, `regime`, `versus`, `crossover`) with Frame-0 visual motion and multi-capability provenance. |
+| Planner | `studio/advanced/planner.py` | Builds lessons (`build_lesson`) and shots (`build_shot`) only after oracle agreement, scene validation (recomputing single- or multi-capability `capability_evidence` claims) and narrated-number traceability; `verify_plan` rebuilds a saved plan and rejects any edit. |
 | Registry / curriculum | `registry.py`, `curriculum.py`, `report.py` | Explicit module list; every mission topic tracked; coverage is generated, never hand-edited. |
 | Workspace | `workspace.py` + `studio/education/studio_app.py` | Advanced drafts share the Kâ€“12 job queue; drafts are recomputed before rendering. |
 
@@ -21,6 +22,8 @@ Two independent domains (`engineering_math`, `ai_ml`) alongside the unchanged Kâ
     uv run --frozen python -m studio.advanced list --domain ai_ml
     uv run --frozen python -m studio.advanced describe em.linear_algebra.svd_geometry
     uv run --frozen python -m studio.advanced plan em.linear_algebra.svd_geometry --output build/svd.json --audience postgraduate --duration 400
+    uv run --frozen python -m studio.advanced shot gaussian_elimination.regime.1 --output build/regime.json --format shorts_hd
+    uv run --frozen python -m studio.advanced shots --month 1 --out-dir build/month1
     uv run --frozen python -m studio.advanced verify build/svd.json
     uv run --frozen python -m studio.pipeline --plan build/svd.json --backend hyperframes --format widescreen_hd --theme dark
     uv run --frozen python -m studio.advanced coverage          # harness + docs/curriculum-coverage.md
