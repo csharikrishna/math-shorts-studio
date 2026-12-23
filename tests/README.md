@@ -52,6 +52,7 @@ Heaviest `mathcore` modules: `test_mathcore_probability` (`16.82s`), `test_mathc
 | File | Coverage |
 |---|---|
 | `test_repository_integrity.py` | Saved-plan routing, static module references across all Python roots, portable filenames, configuration precedence and speech cache integrity |
+| `test_cli_ux.py` | CLI flags, smart `--backend` and `--tts`/`--voice` defaults, `--studio --port/--offline`, `studio.advanced` `--force` overwrite safety and `FORMATS` choices |
 | `test_core.py` | Safe AST expression evaluation, script parsing/alignment, video filters, and `ShortPlan` validation |
 | `test_providers_and_timeline.py` | Free-only AI provider guards, NVIDIA structured repair, pronunciation normalization, `MasterTimeline` exports, SQLite `JobStore`, and `VideoPlan` checks |
 | `test_scene_math_and_lifecycle.py` | SymPy math truth, object lifecycle validation, Pythagorean geometry proof verification, and clipped plotting |

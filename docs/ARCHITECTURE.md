@@ -113,7 +113,7 @@ python -m studio.pipeline (--topic | --prompt | --plan | <script.py> | --longfor
 | **V6 Compiler & Harness** | `studio/advanced/` | Typed views, free-tier director, portrait/recap planner, tamper check, `python -m studio.advanced coverage` -> [`docs/curriculum-coverage.md`](curriculum-coverage.md) |
 | **K–12 Studio** | `studio/education/` | 20 curriculum contracts (Classes 1–12), exact worked inputs, frozen drafts, `127.0.0.1:8770` server, `release_gate.py` |
 | **Rendering** | `studio/renderers/`, `scenes/` | `RenderBackend`, HyperFrames (verified renderer for V6 & K–12 lessons), ManimGX (`composable_scene.py`), Hybrid router |
-| **Audio, Captions & QA** | `studio/audio/`, `studio/captions/`, `studio/layout/`, `studio/design/`, `studio/qa/`, `studio/io_utils.py` | Kokoro/Edge-TTS, two-pass mastering (AAC `192k` HyperFrames in `hyperframes/assembly.py`, `160k` ManimGX in `audio/master.py`), `CaptionIR`/ASS, `PixelBox` adaptive solver, pinned OFL fonts + KaTeX `0.19.1`, shared atomic JSON/hashing (`io_utils.py`), QA + manifest |
+| **Audio, Captions & QA** | `studio/audio/`, `studio/captions/`, `studio/layout/`, `studio/design/`, `studio/qa/`, `studio/io_utils.py` | Kokoro/Edge-TTS (no `studio.creative` import), two-pass mastering (AAC `192k` across both `hyperframes/assembly.py` and `audio/master.py`), `CaptionIR`/ASS, `PixelBox` adaptive solver, pinned OFL fonts + KaTeX `0.19.1`, unified canonical JSON/atomic JSON/hashing (`io_utils.py`), QA + manifest |
 
 ### Status Boundaries
 

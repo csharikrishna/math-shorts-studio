@@ -21,9 +21,9 @@ Two independent domains (`engineering_math`, `ai_ml`) alongside the unchanged Kâ
 
     uv run --frozen python -m studio.advanced list --domain ai_ml
     uv run --frozen python -m studio.advanced describe em.linear_algebra.svd_geometry
-    uv run --frozen python -m studio.advanced plan em.linear_algebra.svd_geometry --output build/svd.json --audience postgraduate --duration 400 [--style <strategy>] [--llm]
-    uv run --frozen python -m studio.advanced shot gaussian_elimination.regime.1 --output build/regime.json --format shorts_hd
-    uv run --frozen python -m studio.advanced shots --month 1 --out-dir build/month1 --workers 4   # exits non-zero if any shot fails
+    uv run --frozen python -m studio.advanced plan em.linear_algebra.svd_geometry --output build/svd.json --audience postgraduate --duration 400 [--style <strategy>] [--llm] [--force]
+    uv run --frozen python -m studio.advanced shot gaussian_elimination.regime.1 --output build/regime.json --format shorts_hd [--force]
+    uv run --frozen python -m studio.advanced shots --month 1 --out-dir build/month1 --workers 4   # exits non-zero if any shot fails; --format validated against studio.config.FORMATS
     uv run --frozen python -m studio.advanced verify build/svd.json
     uv run --frozen python -m studio.pipeline --plan build/svd.json --backend hyperframes --format widescreen_hd --theme dark
     uv run --frozen python -m studio.advanced coverage          # harness + docs/curriculum-coverage.md
