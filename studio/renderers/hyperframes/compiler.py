@@ -387,7 +387,7 @@ def compile_plan_to_html(
 
     if semantic_out_path is not None:
         from pathlib import Path
-        from studio.education.workspace_store import atomic_json
+        from studio.io_utils import atomic_json
         atomic_json(Path(semantic_out_path), {"schema": 1, "timing_source": "audio_word_alignment" if audio_timeline is not None else "estimated_preview", "checkpoints": semantic_checkpoints})
 
     font_rules_css = build_font_css("/fonts/")

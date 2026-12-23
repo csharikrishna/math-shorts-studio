@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-import os
 import re
 import subprocess
 from pathlib import Path
@@ -13,6 +11,7 @@ from pydantic import BaseModel, Field
 from studio.ai.knowledge import AudienceLevel, ChapterSpec, KnowledgeTree
 from studio.ai.scene_schema import VideoPlanV3
 from studio.audio.tts import find_ffmpeg
+from studio.io_utils import atomic_json
 from studio.paths import project_root
 from studio.storage.cache import JobStore, compute_dependency_fingerprints
 from studio.timeline import _fmt_srt_ts
@@ -121,9 +120,7 @@ def chapter_cache_key(
 
 
 def _atomic_write_json(path: Path, payload: object) -> None:
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)
+    atomic_json(path, payload)
 
 
 class _VarDef(BaseModel):

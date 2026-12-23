@@ -7,38 +7,16 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
-import tempfile
 from pathlib import Path
 from typing import Any
+
+from studio.io_utils import atomic_json, canonical_bytes, digest
 
 _DRAFT_ID = re.compile(r"[0-9a-f]{64}\Z")
 MAX_DRAFT_BYTES = 8 * 1024 * 1024
 
-
-def canonical_bytes(value: Any) -> bytes:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
-
-
-def digest(value: Any) -> str:
-    return hashlib.sha256(canonical_bytes(value)).hexdigest()
-
-
-def atomic_json(path: Path, value: Any) -> None:
-    """Publish complete JSON or leave the previous file intact, including on Windows."""
-    data = canonical_bytes(value)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
-    try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(data)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(name, path)
-    finally:
-        if os.path.exists(name):
-            os.unlink(name)
+__all__ = ["DraftStore", "MAX_DRAFT_BYTES", "atomic_json", "canonical_bytes", "digest"]
 
 
 class DraftStore:

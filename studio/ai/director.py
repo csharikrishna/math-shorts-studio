@@ -14,14 +14,13 @@ from __future__ import annotations
 
 import json
 import re
-import time
 from pathlib import Path
 
 from pydantic import BaseModel
 
 from studio.ai.schema import Concept, ConceptSlate, Feasibility, ShortPlan
 from studio.ai.validate import validate_plan
-from studio.paths import PROJECT_ROOT, plans_dir
+from studio.paths import plans_dir
 
 DEFAULT_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash")
 TRANSIENT_CODES = {429, 500, 502, 503, 504}  # rate limits / overload: retry with backoff
@@ -230,7 +229,7 @@ class GeminiDirector:
 
 def _write_publication_sidecar(path: Path, plan: object, provider: object) -> None:
     from studio.creative.publication import publication_copy
-    from studio.education.workspace_store import atomic_json
+    from studio.io_utils import atomic_json
 
     beats = getattr(plan, "scenes", None) or getattr(plan, "beats", [])
     copy = publication_copy(title=getattr(plan, "title", ""), topic=getattr(plan, "topic", ""),

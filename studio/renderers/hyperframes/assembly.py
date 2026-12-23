@@ -10,8 +10,8 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
-from studio.education.workspace_store import atomic_json
-from studio.paths import PROJECT_ROOT, build_dir as _default_build_dir, output_dir as _default_output_dir
+from studio.io_utils import atomic_json
+from studio.paths import build_dir as _default_build_dir, output_dir as _default_output_dir
 from studio.audio.bgm import generate_ambient_bgm
 from studio.audio.master import _pick_encoder, _libx264_flags, frame_budget, prepare_synchronized_audio
 from studio.audio.tts import AudioTimeline, BeatSpec, build_voice_timeline, find_ffmpeg

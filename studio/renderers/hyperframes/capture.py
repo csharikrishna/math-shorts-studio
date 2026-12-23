@@ -18,7 +18,7 @@ from pathlib import Path
 from studio.audio.tts import AudioTimeline
 from studio.audio.master import frame_budget
 from studio.config import FormatProfile
-from studio.education.workspace_store import atomic_json
+from studio.io_utils import atomic_json
 from studio.renderers.hyperframes.semantic_timeline import schedule_frames
 from studio.renderers.hyperframes.browser import close_process, close_warm_browser, _CDPClient, browser_lease
 
