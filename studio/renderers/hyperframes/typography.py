@@ -9,7 +9,7 @@ import shutil
 from pathlib import Path
 
 from studio.design.fonts import FONT_DIR, font_face_css
-from studio.paths import PROJECT_ROOT, katex_dir
+from studio.paths import katex_dir
 
 KATEX_DIR = katex_dir()
 

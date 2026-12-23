@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 from typing import Callable, Sequence
 import manimgx as m
 from studio.audio.sfx import SfxLibrary

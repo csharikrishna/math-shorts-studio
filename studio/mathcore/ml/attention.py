@@ -22,8 +22,6 @@ from studio.mathcore.ml.neural import (
     activate,
     gelu,
     layer_norm as _neural_layer_norm,
-    layer_norm_forward,
-    sigmoid,
     softmax as _softmax_core,
 )
 

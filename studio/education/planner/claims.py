@@ -2,27 +2,20 @@
 
 from __future__ import annotations
 
-import math
 import re
 from typing import Any
 from pydantic import BaseModel, Field
 
-from studio.ai.expr import compile_expr
-from studio.ai.scene_schema import SceneObject, SceneV3, StructuredClaim, SweepKeyframe, VideoPlanV3
-from studio.education.capabilities import MathCapability
+from studio.ai.scene_schema import SceneObject, SceneV3, StructuredClaim, SweepKeyframe
+from studio.education.capabilities import CapabilityResolution
 from studio.education.math_engine import (
     PracticeQuestion,
     WorkedExample,
     exact_coordinate_slope,
-    exact_decimal_add,
     exact_definite_integral,
     exact_factors_multiples,
     exact_fraction_add,
-    exact_fraction_equivalent,
-    place_value_decompose,
-    ratio_and_percentage_steps,
     right_triangle_trig,
-    safe_numeric_from_sympy_str,
     solve_linear_equation_steps,
     solve_quadratic_steps,
 )

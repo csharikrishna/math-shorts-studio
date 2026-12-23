@@ -13,10 +13,10 @@ from typing import Any
 
 from studio.ai.scene_schema import VideoPlanV3
 from studio.ai.world_model import materialize_constructions
-from studio.captions import CaptionIR, build_caption_ir
+from studio.captions import build_caption_ir
 from studio.creative.script_ir import ScriptIR
 from studio.design.spec import NAMED_LOOKS, default_design_spec, resolve_look
-from studio.paths import PROJECT_ROOT, build_dir as _default_build_dir
+from studio.paths import build_dir as _default_build_dir
 from studio.qa.engine import audit_educational_quality
 from studio.renderers import get_backend
 from studio.renderers.hyperframes.compiler import compile_plan_to_html

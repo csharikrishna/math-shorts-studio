@@ -21,7 +21,6 @@ from studio.education.math_engine import (
     ratio_and_percentage_steps,
     right_triangle_trig,
     safe_numeric_from_sympy_str,
-    solve_linear_equation_steps,
     solve_quadratic_steps,
 )
 from studio.education.planner.claims import _segment_sweep

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from studio.config import FORMATS
 from studio.design.spec import resolve_look
-from studio.paths import PROJECT_ROOT, build_dir as _default_build_dir
+from studio.paths import build_dir as _default_build_dir
 from studio.renderers.base import BackendRenderResult, RenderBackend
 
 if TYPE_CHECKING:

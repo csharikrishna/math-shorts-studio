@@ -13,7 +13,6 @@ from studio.ai.scene_schema import (
 )
 from studio.ai.visual_intelligence import apply_visual_intelligence_and_fit
 from studio.education.capabilities import (
-    CapabilityResolution,
     MathCapability,
     resolve_topic_capability,
 )
@@ -34,7 +33,6 @@ from studio.education.planner.claims import (
     UnsupportedTopicError,
     _build_capability_claim,
     _namespace_example_scene,
-    verify_narration_preserves_math,
 )
 from studio.education.planner.visuals_elementary import build_elementary_visual_scenes
 from studio.education.planner.visuals_secondary import build_secondary_visual_scenes

@@ -22,7 +22,7 @@ import numpy as np
 from studio.mathcore._util import EngineError, MAX_ITER, check_size, require_finite, rng
 from studio.mathcore import linalg as la
 from studio.mathcore.ml import text as _text
-from studio.mathcore.ml.neural import gelu, layer_norm, sigmoid, softmax
+from studio.mathcore.ml.neural import sigmoid
 
 MAX_POINTS = 400
 MAX_FEATURES = 12

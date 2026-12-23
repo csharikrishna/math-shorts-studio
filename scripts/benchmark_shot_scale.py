@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from studio.advanced.shot_planner import build_shot  # noqa: E402
-from studio.advanced.shots import ShotSpec, load_catalog_shots, load_shot  # noqa: E402
+from studio.advanced.shots import load_catalog_shots, load_shot  # noqa: E402
 
 
 def run_benchmark(scale: int = 5000, sample_builds: int = 60) -> dict[str, object]:

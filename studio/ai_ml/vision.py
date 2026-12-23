@@ -7,8 +7,6 @@ and direct structural invariants, and ``teach`` renders verified tensors, featur
 
 from __future__ import annotations
 
-import math
-
 import numpy as np
 
 from studio.advanced.capability import (

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from fractions import Fraction
 import math
-import random
 from typing import Any
 import sympy as sp
 
@@ -19,10 +18,7 @@ from studio.education.math_engine.models import (
     safe_numeric_from_sympy_str,
 )
 from studio.education.math_engine.solvers import (
-    exact_decimal_add,
     exact_factors_multiples,
-    exact_fraction_add,
-    exact_fraction_equivalent,
     exact_statistics_mean_median,
     right_triangle_trig,
     solve_linear_equation_steps,
