@@ -25,11 +25,11 @@ from studio.ai.math_truth import (
 from studio.ai.scene_schema import SceneObject, SceneV3, StructuredClaim, VideoPlanV3
 from studio.ai.world_model import is_right_triangle, is_square, polygon_area, triangles_congruent, verify_partition
 
+_POLYGON_KINDS = ("right_triangle", "square", "congruent_triangles", "nonzero_area", "partition_of", "area_conservation", "area_equality")
 
-def verify_static_or_symbolic_claim(
+
+def _verify_polygon_claim(
     where: str,
-    plan: VideoPlanV3,
-    sc: SceneV3,
     cl: StructuredClaim,
     live_objs: dict[str, SceneObject],
     live_polys: dict[str, list[list[float]]],
@@ -37,87 +37,82 @@ def verify_static_or_symbolic_claim(
     verified_claims: list[str],
     failed_claims: list[str],
     unsupported_claims: list[str],
-) -> bool:
-    """Verify static, symbolic, geometry, probability, or Markov claims. Returns True if handled."""
-    if cl.kind == "capability_evidence":
-        from studio.advanced.verification import verify_evidence_claim
-
-        ok_ev, msg_ev = verify_evidence_claim(plan, cl)
-        if ok_ev:
-            verified_claims.append(f"{where}: capability_evidence({msg_ev})")
+) -> None:
+    non_polys = [oid for oid in cl.object_ids if live_objs[oid].kind != "polygon"]
+    if non_polys:
+        msg = f"{where} claim {cl.kind}: incompatible non-polygon object(s) {non_polys}."
+        issues.append(msg); failed_claims.append(msg)
+        return
+    polys = [live_polys[oid] for oid in cl.object_ids if oid in live_polys]
+    if cl.kind == "right_triangle":
+        bad = [oid for oid, verts in zip(cl.object_ids, polys) if not is_right_triangle(verts)]
+        if bad:
+            msg = f"{where} claim right_triangle: {bad} not valid right triangle(s)."
+            issues.append(msg); failed_claims.append(msg)
         else:
-            msg = f"{where} claim capability_evidence: {msg_ev}"
+            verified_claims.append(f"{where}: right_triangle({cl.object_ids})")
+    elif cl.kind == "square":
+        bad = [oid for oid, verts in zip(cl.object_ids, polys) if not is_square(verts)]
+        if bad:
+            msg = f"{where} claim square: {bad} not valid square(s)."
             issues.append(msg); failed_claims.append(msg)
-        return True
-
-    if cl.kind in ("right_triangle", "square", "congruent_triangles", "nonzero_area", "partition_of", "area_conservation", "area_equality"):
-        non_polys = [oid for oid in cl.object_ids if live_objs[oid].kind != "polygon"]
-        if non_polys:
-            msg = f"{where} claim {cl.kind}: incompatible non-polygon object(s) {non_polys}."
+        else:
+            verified_claims.append(f"{where}: square({cl.object_ids})")
+    elif cl.kind == "congruent_triangles":
+        if len(polys) < 2 or any(not triangles_congruent(polys[0], v) for v in polys[1:]):
+            msg = f"{where} claim congruent_triangles: triangles {cl.object_ids} are not congruent."
             issues.append(msg); failed_claims.append(msg)
-            return True
-        polys = [live_polys[oid] for oid in cl.object_ids if oid in live_polys]
-        if cl.kind == "right_triangle":
-            bad = [oid for oid, verts in zip(cl.object_ids, polys) if not is_right_triangle(verts)]
-            if bad:
-                msg = f"{where} claim right_triangle: {bad} not valid right triangle(s)."
+        else:
+            verified_claims.append(f"{where}: congruent_triangles({cl.object_ids})")
+    elif cl.kind == "nonzero_area":
+        if any(polygon_area(v) <= 1e-6 for v in polys):
+            msg = f"{where} claim nonzero_area: zero-area polygon in {cl.object_ids}."
+            issues.append(msg); failed_claims.append(msg)
+        else:
+            verified_claims.append(f"{where}: nonzero_area({cl.object_ids})")
+    elif cl.kind == "partition_of":
+        cid = cl.container_id
+        if not cid or cid not in live_polys:
+            msg = f"{where} claim partition_of: container_id {cid!r} is not a live polygon."
+            issues.append(msg); failed_claims.append(msg)
+        else:
+            p_issues = verify_partition(polys, live_polys[cid])
+            if p_issues:
+                for pi in p_issues:
+                    issues.append(f"{where} claim partition_of: {pi}")
+                failed_claims.append(f"{where}: partition_of({cl.object_ids} in {cid})")
+            else:
+                verified_claims.append(f"{where}: partition_of({cl.object_ids} in {cid})")
+    elif cl.kind in ("area_conservation", "area_equality"):
+        cid = cl.container_id
+        total_pieces = sum(polygon_area(pc) for pc in polys)
+        if cid and cid in live_polys:
+            target_area = polygon_area(live_polys[cid])
+            if abs(total_pieces - target_area) > cl.tolerance:
+                msg = f"{where} claim {cl.kind}: sum={total_pieces:.4f} vs {cid}={target_area:.4f}."
                 issues.append(msg); failed_claims.append(msg)
             else:
-                verified_claims.append(f"{where}: right_triangle({cl.object_ids})")
-        elif cl.kind == "square":
-            bad = [oid for oid, verts in zip(cl.object_ids, polys) if not is_square(verts)]
-            if bad:
-                msg = f"{where} claim square: {bad} not valid square(s)."
+                verified_claims.append(f"{where}: {cl.kind}({cl.object_ids} == {cid})")
+        elif cl.expected_value is not None:
+            if abs(total_pieces - cl.expected_value) > cl.tolerance:
+                msg = f"{where} claim {cl.kind}: sum={total_pieces:.4f} vs expected={cl.expected_value:.4f}."
                 issues.append(msg); failed_claims.append(msg)
             else:
-                verified_claims.append(f"{where}: square({cl.object_ids})")
-        elif cl.kind == "congruent_triangles":
-            if len(polys) < 2 or any(not triangles_congruent(polys[0], v) for v in polys[1:]):
-                msg = f"{where} claim congruent_triangles: triangles {cl.object_ids} are not congruent."
-                issues.append(msg); failed_claims.append(msg)
-            else:
-                verified_claims.append(f"{where}: congruent_triangles({cl.object_ids})")
-        elif cl.kind == "nonzero_area":
-            if any(polygon_area(v) <= 1e-6 for v in polys):
-                msg = f"{where} claim nonzero_area: zero-area polygon in {cl.object_ids}."
-                issues.append(msg); failed_claims.append(msg)
-            else:
-                verified_claims.append(f"{where}: nonzero_area({cl.object_ids})")
-        elif cl.kind == "partition_of":
-            cid = cl.container_id
-            if not cid or cid not in live_polys:
-                msg = f"{where} claim partition_of: container_id {cid!r} is not a live polygon."
-                issues.append(msg); failed_claims.append(msg)
-            else:
-                p_issues = verify_partition(polys, live_polys[cid])
-                if p_issues:
-                    for pi in p_issues:
-                        issues.append(f"{where} claim partition_of: {pi}")
-                    failed_claims.append(f"{where}: partition_of({cl.object_ids} in {cid})")
-                else:
-                    verified_claims.append(f"{where}: partition_of({cl.object_ids} in {cid})")
-        elif cl.kind in ("area_conservation", "area_equality"):
-            cid = cl.container_id
-            if cid and cid in live_polys:
-                total_pieces = sum(polygon_area(pc) for pc in polys)
-                target_area = polygon_area(live_polys[cid])
-                if abs(total_pieces - target_area) > cl.tolerance:
-                    msg = f"{where} claim {cl.kind}: sum={total_pieces:.4f} vs {cid}={target_area:.4f}."
-                    issues.append(msg); failed_claims.append(msg)
-                else:
-                    verified_claims.append(f"{where}: {cl.kind}({cl.object_ids} == {cid})")
-            elif cl.expected_value is not None:
-                total_pieces = sum(polygon_area(pc) for pc in polys)
-                if abs(total_pieces - cl.expected_value) > cl.tolerance:
-                    msg = f"{where} claim {cl.kind}: sum={total_pieces:.4f} vs expected={cl.expected_value:.4f}."
-                    issues.append(msg); failed_claims.append(msg)
-                else:
-                    verified_claims.append(f"{where}: {cl.kind}({cl.object_ids} == {cl.expected_value})")
-            else:
-                msg = f"{where} claim {cl.kind}: requires container_id or expected_value."
-                issues.append(msg); unsupported_claims.append(msg)
-        return True
+                verified_claims.append(f"{where}: {cl.kind}({cl.object_ids} == {cl.expected_value})")
+        else:
+            msg = f"{where} claim {cl.kind}: requires container_id or expected_value."
+            issues.append(msg); unsupported_claims.append(msg)
 
+
+def _verify_calculus_symbolic_claim(
+    where: str,
+    cl: StructuredClaim,
+    live_objs: dict[str, SceneObject],
+    issues: list[str],
+    verified_claims: list[str],
+    failed_claims: list[str],
+    unsupported_claims: list[str],
+) -> bool:
     if cl.kind == "point_on_function":
         pts = [live_objs[oid] for oid in cl.object_ids if live_objs[oid].kind == "point"]
         fns = [live_objs[oid] for oid in cl.object_ids if live_objs[oid].kind == "function_plot"]
@@ -226,6 +221,36 @@ def verify_static_or_symbolic_claim(
                 issues.append(msg); failed_claims.append(msg)
         return True
 
+    if cl.kind == "definite_integral_value":
+        if not cl.expr or cl.a_bound is None or cl.b_bound is None or cl.expected_value is None:
+            msg = f"{where} claim definite_integral_value: requires expr, a_bound, b_bound, expected_value."
+            issues.append(msg); unsupported_claims.append(msg)
+        else:
+            try:
+                res = definite_integral(cl.expr, cl.a_bound, cl.b_bound)
+                val = float(res["integral_exact"])  # type: ignore[arg-type]
+                if abs(val - cl.expected_value) > max(cl.tolerance, 1e-2):
+                    msg = f"{where} claim definite_integral_value: got {val:.5f} != {cl.expected_value}."
+                    issues.append(msg); failed_claims.append(msg)
+                else:
+                    verified_claims.append(f"{where}: definite_integral_value({val:.4f})")
+            except Exception as exc:
+                msg = f"{where} claim definite_integral_value: {exc}"
+                issues.append(msg); failed_claims.append(msg)
+        return True
+
+    return False
+
+
+def _verify_probability_claim(
+    where: str,
+    cl: StructuredClaim,
+    live_objs: dict[str, SceneObject],
+    issues: list[str],
+    verified_claims: list[str],
+    failed_claims: list[str],
+    unsupported_claims: list[str],
+) -> bool:
     if cl.kind == "probability_normalization":
         bars = [live_objs[oid] for oid in cl.object_ids if live_objs[oid].kind == "bar_chart"]
         if not bars:
@@ -275,32 +300,19 @@ def verify_static_or_symbolic_claim(
                 issues.append(msg); failed_claims.append(msg)
         return True
 
-    if cl.kind == "convergence_assumptions":
-        if not cl.statement.strip():
-            msg = f"{where} claim convergence_assumptions: statement must explicitly specify assumptions."
-            issues.append(msg); failed_claims.append(msg)
-        else:
-            verified_claims.append(f"{where}: convergence_assumptions")
-        return True
+    return False
 
-    if cl.kind == "definite_integral_value":
-        if not cl.expr or cl.a_bound is None or cl.b_bound is None or cl.expected_value is None:
-            msg = f"{where} claim definite_integral_value: requires expr, a_bound, b_bound, expected_value."
-            issues.append(msg); unsupported_claims.append(msg)
-        else:
-            try:
-                res = definite_integral(cl.expr, cl.a_bound, cl.b_bound)
-                val = float(res["integral_exact"])  # type: ignore[arg-type]
-                if abs(val - cl.expected_value) > max(cl.tolerance, 1e-2):
-                    msg = f"{where} claim definite_integral_value: got {val:.5f} != {cl.expected_value}."
-                    issues.append(msg); failed_claims.append(msg)
-                else:
-                    verified_claims.append(f"{where}: definite_integral_value({val:.4f})")
-            except Exception as exc:
-                msg = f"{where} claim definite_integral_value: {exc}"
-                issues.append(msg); failed_claims.append(msg)
-        return True
 
+def _verify_linalg_ode_markov_claim(
+    where: str,
+    sc: SceneV3,
+    cl: StructuredClaim,
+    live_objs: dict[str, SceneObject],
+    issues: list[str],
+    verified_claims: list[str],
+    failed_claims: list[str],
+    unsupported_claims: list[str],
+) -> bool:
     if cl.kind == "eigenvalue_determinant":
         if not cl.matrix_2x2 or cl.expected_value is None:
             msg = f"{where} claim eigenvalue_determinant: requires matrix_2x2 and expected_value (determinant)."
@@ -373,7 +385,6 @@ def verify_static_or_symbolic_claim(
         mk_con = next((c for c in sc.constructions if c.op == "markov_chain_evolution" and c.params.transition_matrix), None)
         checked_any = False
         mk_failed = False
-
         for mat_obj in mats:
             try:
                 p_mat = [[float(cell) for cell in row] for row in mat_obj.matrix_rows]
@@ -415,3 +426,43 @@ def verify_static_or_symbolic_claim(
         return True
 
     return False
+
+
+def verify_static_or_symbolic_claim(
+    where: str,
+    plan: VideoPlanV3,
+    sc: SceneV3,
+    cl: StructuredClaim,
+    live_objs: dict[str, SceneObject],
+    live_polys: dict[str, list[list[float]]],
+    issues: list[str],
+    verified_claims: list[str],
+    failed_claims: list[str],
+    unsupported_claims: list[str],
+) -> bool:
+    """Verify static, symbolic, geometry, probability, or Markov claims. Returns True if handled."""
+    if cl.kind == "capability_evidence":
+        from studio.advanced.verification import verify_evidence_claim
+
+        ok_ev, msg_ev = verify_evidence_claim(plan, cl)
+        if ok_ev:
+            verified_claims.append(f"{where}: capability_evidence({msg_ev})")
+        else:
+            msg = f"{where} claim capability_evidence: {msg_ev}"
+            issues.append(msg); failed_claims.append(msg)
+        return True
+    if cl.kind in _POLYGON_KINDS:
+        _verify_polygon_claim(where, cl, live_objs, live_polys, issues, verified_claims, failed_claims, unsupported_claims)
+        return True
+    if _verify_calculus_symbolic_claim(where, cl, live_objs, issues, verified_claims, failed_claims, unsupported_claims):
+        return True
+    if _verify_probability_claim(where, cl, live_objs, issues, verified_claims, failed_claims, unsupported_claims):
+        return True
+    if cl.kind == "convergence_assumptions":
+        if not cl.statement.strip():
+            msg = f"{where} claim convergence_assumptions: statement must explicitly specify assumptions."
+            issues.append(msg); failed_claims.append(msg)
+        else:
+            verified_claims.append(f"{where}: convergence_assumptions")
+        return True
+    return _verify_linalg_ode_markov_claim(where, sc, cl, live_objs, issues, verified_claims, failed_claims, unsupported_claims)
