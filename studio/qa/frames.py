@@ -111,11 +111,131 @@ def plan_scene_aware_timestamps(
             continue
         dedup.append(item)
 
-    # Never drop scenes silently when a plan is supplied; cap only unbounded untagged sample runs
     if max_samples is not None and not scenes and len(dedup) > max_samples:
         step = max(1, len(dedup) // max_samples)
         return sorted(dedup[::step][:max_samples], key=lambda x: x.t)
     return sorted(dedup, key=lambda x: x.t)
+
+
+def _build_plan_axis_maps(
+    plan_scene_map: dict[str, object],
+) -> tuple[dict[str, dict[str, str]], list[str]]:
+    """Build per-scene child->axes mappings and detect data series clipped outside axes bounds."""
+    child_axes_by_scene: dict[str, dict[str, str]] = {}
+    clipped_data_scenes: list[str] = []
+    if not plan_scene_map:
+        return child_axes_by_scene, clipped_data_scenes
+
+    ax_bounds_all: dict[tuple[str, str], tuple[list[float], list[float], bool]] = {}
+    for sc_id_p, sc_obj in plan_scene_map.items():
+        ch_pref = sc_id_p.split("__", 1)[0] if "__" in sc_id_p else ""
+        is_z = any(str(getattr(e, "op", "")) == "zoom" for e in getattr(sc_obj, "events", [])) or str(getattr(sc_obj, "composition", "")) == "spotlight_zoom"
+        for o in getattr(sc_obj, "objects", []):
+            if getattr(o, "axes_id", None):
+                child_axes_by_scene.setdefault(sc_id_p, {})[str(o.id)] = str(o.axes_id)
+                child_axes_by_scene.setdefault(ch_pref, {})[str(o.id)] = str(o.axes_id)
+            if getattr(o, "kind", "") == "axes":
+                ax_bounds_all[(ch_pref, str(o.id))] = (list(o.x_range or [-4.0, 4.0]), list(o.y_range or [-2.5, 2.5]), is_z)
+    for sc_id_p, sc_obj in plan_scene_map.items():
+        ch_pref = sc_id_p.split("__", 1)[0] if "__" in sc_id_p else ""
+        is_z = any(str(getattr(e, "op", "")) == "zoom" for e in getattr(sc_obj, "events", [])) or str(getattr(sc_obj, "composition", "")) == "spotlight_zoom"
+        for o in getattr(sc_obj, "objects", []):
+            ax_key = (ch_pref, str(getattr(o, "axes_id", "") or ""))
+            if ax_key not in ax_bounds_all:
+                ax_key = ("", str(getattr(o, "axes_id", "") or ""))
+            if getattr(o, "kind", "") in ("data_series", "parametric_curve") and getattr(o, "points_list", None) and ax_key in ax_bounds_all:
+                axr, ayr, axz = ax_bounds_all[ax_key]
+                if is_z or axz:
+                    continue
+                pts_p = o.points_list
+                out_cnt = sum(
+                    1 for pt in pts_p
+                    if len(pt) >= 2 and (float(pt[0]) < float(axr[0]) - 1e-2 or float(pt[0]) > float(axr[1]) + 1e-2 or float(pt[1]) < float(ayr[0]) - 1e-2 or float(pt[1]) > float(ayr[1]) + 1e-2)
+                )
+                if pts_p and out_cnt > max(2, int(0.08 * len(pts_p))):
+                    clipped_data_scenes.append(f"{sc_id_p}:{o.id}({out_cnt}/{len(pts_p)} pts out of axes bounds)")
+    return child_axes_by_scene, clipped_data_scenes
+
+
+def _check_scene_panel_overlaps(
+    scene_id: str,
+    sc_meta_list: list[dict[str, Any]],
+    child_axes_by_scene: dict[str, dict[str, str]],
+) -> list[str]:
+    """Detect pairwise overlaps between sibling stage panels in renderer metadata."""
+    overlaps: list[str] = []
+    sc_ch_pref = scene_id.split("__", 1)[0] if "__" in scene_id else ""
+    sc_child_map = {**child_axes_by_scene.get(sc_ch_pref, {}), **child_axes_by_scene.get(scene_id, {})}
+    panel_kinds = ("axes", "matrix", "table", "bar_chart", "graph_network", "heatmap", "mechanical_body")
+    panel_entries = [m_e for m_e in sc_meta_list if m_e.get("kind") in panel_kinds and isinstance(m_e.get("box"), list) and len(m_e["box"]) == 4]
+    for i_a in range(len(panel_entries)):
+        for i_b in range(i_a + 1, len(panel_entries)):
+            ea, eb = panel_entries[i_a], panel_entries[i_b]
+            id_a, id_b = str(ea.get("id", "")), str(eb.get("id", ""))
+            ax_a = str(ea.get("axes_id") or sc_child_map.get(id_a, ""))
+            ax_b = str(eb.get("axes_id") or sc_child_map.get(id_b, ""))
+            if (ax_a and ax_a == id_b) or (ax_b and ax_b == id_a):
+                continue
+            ba, bb = ea["box"], eb["box"]
+            ix = max(0.0, min(ba[0] + ba[2], bb[0] + bb[2]) - max(ba[0], bb[0]))
+            iy = max(0.0, min(ba[1] + ba[3], bb[1] + bb[3]) - max(ba[1], bb[1]))
+            if ix > 14.0 and iy > 14.0:
+                overlaps.append(f"{scene_id}: {id_a} overlaps {id_b} ({int(ix)}x{int(iy)}px)")
+    return overlaps
+
+
+def _render_contact_sheet(
+    decoded: list[tuple[FrameSampleTarget, Image.Image, np.ndarray]],
+    contact_sheet_out: Path,
+    is_light: bool,
+) -> str:
+    """Render up to 48 evenly distributed decoded frames into a labeled contact sheet PNG."""
+    sheet_items = decoded
+    if len(decoded) > 48:
+        stride = len(decoded) / 48.0
+        sheet_items = [decoded[int(k * stride)] for k in range(48)]
+    cols = 6 if len(sheet_items) > 24 else (4 if len(sheet_items) > 12 else 3)
+    rows = (len(sheet_items) + cols - 1) // cols
+    cw = 360 if cols >= 6 else 420
+    ch = int(round(cw * decoded[0][1].height / max(1, decoded[0][1].width)))
+    sheet = Image.new("RGB", (cols * cw, rows * ch), color=(240, 240, 236) if is_light else (14, 18, 28))
+    draw = ImageDraw.Draw(sheet)
+    for idx_f, (tgt, pil_img, _) in enumerate(sheet_items):
+        r_i, c_i = divmod(idx_f, cols)
+        sheet.paste(pil_img.resize((cw, ch), Image.Resampling.LANCZOS), (c_i * cw, r_i * ch))
+        draw.rectangle([c_i * cw + 6, r_i * ch + 6, c_i * cw + 210, r_i * ch + 28], fill=(15, 20, 32))
+        draw.text((c_i * cw + 12, r_i * ch + 10), f"{tgt.t:.1f}s [{tgt.kind[:7]}]", fill=(240, 245, 255))
+    contact_sheet_out.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(contact_sheet_out)
+    return str(contact_sheet_out)
+
+
+def _decode_target_frames(
+    ff: str,
+    video_path: Path,
+    tmp_dir: Path,
+    targets: list[FrameSampleTarget],
+) -> list[tuple[FrameSampleTarget, Image.Image, np.ndarray]]:
+    """Decode requested timestamps from video_path concurrently via FFmpeg."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def _decode_one(item: tuple[int, FrameSampleTarget]) -> tuple[int, FrameSampleTarget, Image.Image, np.ndarray] | None:
+        idx_i, tgt_i = item
+        img_p = tmp_dir / f"f_{idx_i:04d}.png"
+        subprocess.run(
+            [ff, "-y", "-ss", f"{tgt_i.t:.3f}", "-i", str(video_path), "-frames:v", "1", str(img_p)],
+            capture_output=True,
+            timeout=20,
+        )
+        if img_p.exists() and img_p.stat().st_size > 0:
+            pil = Image.open(img_p).convert("RGB")
+            return idx_i, tgt_i, pil, np.asarray(pil, dtype=np.float32)
+        return None
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        dec_raw = [r for r in pool.map(_decode_one, list(enumerate(targets))) if r is not None]
+    dec_raw.sort(key=lambda r: r[0])
+    return [(r[1], r[2], r[3]) for r in dec_raw]
 
 
 def inspect_video_scene_aware(
@@ -132,8 +252,6 @@ def inspect_video_scene_aware(
     max_samples: int | None = None,
 ) -> FrameAuditResult:
     """Decode scene-aware video frames via concurrent FFmpeg seeks and verify bounds, voids, contrast, and motion."""
-    from concurrent.futures import ThreadPoolExecutor
-
     if not video_path.exists() or video_path.stat().st_size == 0:
         return FrameAuditResult(summary="Missing video file", passed=False, findings=["Missing rendered video for frame QA"])
 
@@ -149,8 +267,7 @@ def inspect_video_scene_aware(
     )
     plan_scene_ids = [str(getattr(sc, "scene_id", "")) for sc in (getattr(plan, "scenes", []) or [])] if plan is not None else []
     zones = compute_adaptive_zones(format_name, has_header_banner=False, has_equation_strip=False)
-    lk = resolve_look(look_name)
-    is_light = bool(lk.is_light)
+    is_light = bool(resolve_look(look_name).is_light)
 
     meta_boxes: dict[str, list[dict[str, Any]]] = {}
     if renderer_meta_path is not None and renderer_meta_path.exists():
@@ -163,30 +280,12 @@ def inspect_video_scene_aware(
 
     tmp_dir = video_path.parent / f".qa_scene_frames_{video_path.stem}"
     tmp_dir.mkdir(parents=True, exist_ok=True)
-    decoded: list[tuple[FrameSampleTarget, Image.Image, np.ndarray]] = []
     findings: list[str] = []
     warnings: list[str] = []
     sample_stats: list[dict[str, Any]] = []
 
     try:
-        def _decode_one(item: tuple[int, FrameSampleTarget]) -> tuple[int, FrameSampleTarget, Image.Image, np.ndarray] | None:
-            idx_i, tgt_i = item
-            img_p = tmp_dir / f"f_{idx_i:04d}.png"
-            subprocess.run(
-                [ff, "-y", "-ss", f"{tgt_i.t:.3f}", "-i", str(video_path), "-frames:v", "1", str(img_p)],
-                capture_output=True,
-                timeout=20,
-            )
-            if img_p.exists() and img_p.stat().st_size > 0:
-                pil = Image.open(img_p).convert("RGB")
-                return idx_i, tgt_i, pil, np.asarray(pil, dtype=np.float32)
-            return None
-
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            dec_raw = [r for r in pool.map(_decode_one, list(enumerate(targets))) if r is not None]
-        dec_raw.sort(key=lambda r: r[0])
-        decoded = [(r[1], r[2], r[3]) for r in dec_raw]
-
+        decoded = _decode_target_frames(ff, video_path, tmp_dir, targets)
         if not decoded:
             return FrameAuditResult(summary="Zero frames decoded", passed=False, findings=["FFmpeg decoded zero frames"])
 
@@ -199,46 +298,14 @@ def inspect_video_scene_aware(
         cap_band_hits = 0
         empty_midpoints: list[str] = []
         trivial_stage_scenes: list[str] = []
-        clipped_data_scenes: list[str] = []
         panel_overlap_findings: list[str] = []
         checked_overlap_scenes: set[str] = set()
         arr_by_scene: dict[str, list[tuple[str, np.ndarray, bool]]] = {}
 
-        # Plan-level object map for differentiating axes/chrome vs primary mathematical objects
         plan_scene_map = {str(getattr(sc, "scene_id", "")): sc for sc in (getattr(plan, "scenes", []) or [])} if plan is not None else {}
-        child_axes_by_scene: dict[str, dict[str, str]] = {}
-        if plan_scene_map:
-            ax_bounds_all: dict[tuple[str, str], tuple[list[float], list[float], bool]] = {}
-            for sc_id_p, sc_obj in plan_scene_map.items():
-                ch_pref = sc_id_p.split("__", 1)[0] if "__" in sc_id_p else ""
-                is_z = any(str(getattr(e, "op", "")) == "zoom" for e in getattr(sc_obj, "events", [])) or str(getattr(sc_obj, "composition", "")) == "spotlight_zoom"
-                for o in getattr(sc_obj, "objects", []):
-                    if getattr(o, "axes_id", None):
-                        child_axes_by_scene.setdefault(sc_id_p, {})[str(o.id)] = str(o.axes_id)
-                        ch_ax_m = child_axes_by_scene.setdefault(ch_pref, {})
-                        ch_ax_m[str(o.id)] = str(o.axes_id)
-                    if getattr(o, "kind", "") == "axes":
-                        ax_bounds_all[(ch_pref, str(o.id))] = (list(o.x_range or [-4.0, 4.0]), list(o.y_range or [-2.5, 2.5]), is_z)
-            for sc_id_p, sc_obj in plan_scene_map.items():
-                ch_pref = sc_id_p.split("__", 1)[0] if "__" in sc_id_p else ""
-                is_z = any(str(getattr(e, "op", "")) == "zoom" for e in getattr(sc_obj, "events", [])) or str(getattr(sc_obj, "composition", "")) == "spotlight_zoom"
-                for o in getattr(sc_obj, "objects", []):
-                    ax_key = (ch_pref, str(getattr(o, "axes_id", "") or ""))
-                    if ax_key not in ax_bounds_all:
-                        ax_key = ("", str(getattr(o, "axes_id", "") or ""))
-                    if getattr(o, "kind", "") in ("data_series", "parametric_curve") and getattr(o, "points_list", None) and ax_key in ax_bounds_all:
-                        axr, ayr, axz = ax_bounds_all[ax_key]
-                        if is_z or axz:
-                            continue
-                        pts_p = o.points_list
-                        out_cnt = sum(
-                            1 for pt in pts_p
-                            if len(pt) >= 2 and (float(pt[0]) < float(axr[0]) - 1e-2 or float(pt[0]) > float(axr[1]) + 1e-2 or float(pt[1]) < float(ayr[0]) - 1e-2 or float(pt[1]) > float(ayr[1]) + 1e-2)
-                        )
-                        if pts_p and out_cnt > max(2, int(0.08 * len(pts_p))):
-                            clipped_data_scenes.append(f"{sc_id_p}:{o.id}({out_cnt}/{len(pts_p)} pts out of axes bounds)")
-
+        child_axes_by_scene, clipped_data_scenes = _build_plan_axis_maps(plan_scene_map)
         cap_y0 = max(0, int(zones.caption_box.y))
+
         for tgt, _pil, arr in decoded:
             h, w, _ = arr.shape
             corners = np.concatenate(
@@ -258,56 +325,27 @@ def inspect_video_scene_aware(
             stage_prim = primary_mask[y0:y1, x0:x1]
             stage_fg_ratio = float(np.mean(stage_fg)) if stage_fg.size else 0.0
             ys, xs = np.where(stage_fg)
-            if xs.size > 20:
-                span_w = float((xs.max() - xs.min()) / w)
-                span_h = float((ys.max() - ys.min()) / h)
-            else:
-                span_w, span_h = 0.0, 0.0
+            span_w, span_h = (float((xs.max() - xs.min()) / w), float((ys.max() - ys.min()) / h)) if xs.size > 20 else (0.0, 0.0)
             stage_widths.append(span_w)
 
-            # Check renderer panel overlap metadata once per scene
             sc_meta_list = meta_boxes.get(tgt.scene_id, [])
             if tgt.scene_id and sc_meta_list and tgt.scene_id not in checked_overlap_scenes:
                 checked_overlap_scenes.add(tgt.scene_id)
-                sc_ch_pref = tgt.scene_id.split("__", 1)[0] if "__" in tgt.scene_id else ""
-                sc_child_map = {
-                    **child_axes_by_scene.get(sc_ch_pref, {}),
-                    **child_axes_by_scene.get(tgt.scene_id, {}),
-                }
-                panel_entries = [m_e for m_e in sc_meta_list if m_e.get("kind") in ("axes", "matrix", "table", "bar_chart", "graph_network", "heatmap", "mechanical_body") and isinstance(m_e.get("box"), list) and len(m_e["box"]) == 4]
-                for i_a in range(len(panel_entries)):
-                    for i_b in range(i_a + 1, len(panel_entries)):
-                        ea, eb = panel_entries[i_a], panel_entries[i_b]
-                        id_a, id_b = str(ea.get("id", "")), str(eb.get("id", ""))
-                        ax_a = str(ea.get("axes_id") or sc_child_map.get(id_a, ""))
-                        ax_b = str(eb.get("axes_id") or sc_child_map.get(id_b, ""))
-                        if (ax_a and ax_a == id_b) or (ax_b and ax_b == id_a):
-                            continue
-                        ba, bb = ea["box"], eb["box"]
-                        ix = max(0.0, min(ba[0] + ba[2], bb[0] + bb[2]) - max(ba[0], bb[0]))
-                        iy = max(0.0, min(ba[1] + ba[3], bb[1] + bb[3]) - max(ba[1], bb[1]))
-                        if ix > 14.0 and iy > 14.0:
-                            panel_overlap_findings.append(f"{tgt.scene_id}: {id_a} overlaps {id_b} ({int(ix)}x{int(iy)}px)")
+                panel_overlap_findings.extend(_check_scene_panel_overlaps(tgt.scene_id, sc_meta_list, child_axes_by_scene))
 
-            # Differentiate bare axes chrome vs actual mathematical curve/geometry inside axes interior
             axes_metas = [m_e for m_e in sc_meta_list if m_e.get("kind") == "axes" and isinstance(m_e.get("box"), list) and len(m_e["box"]) == 4]
             if axes_metas:
                 interior_ratios: list[float] = []
                 interior_spans: list[float] = []
                 for am in axes_metas:
                     bx, by, bw, bh = [float(v) for v in am["box"]]
-                    ix0 = max(0, int(bx + 0.09 * bw))
-                    ix1 = min(w, int(bx + 0.91 * bw))
-                    iy0 = max(0, int(by + 0.09 * bh))
-                    iy1 = min(h, int(by + 0.91 * bh))
+                    ix0, ix1 = max(0, int(bx + 0.09 * bw)), min(w, int(bx + 0.91 * bw))
+                    iy0, iy1 = max(0, int(by + 0.09 * bh)), min(h, int(by + 0.91 * bh))
                     if ix1 > ix0 + 8 and iy1 > iy0 + 8:
                         sub_p = primary_mask[iy0:iy1, ix0:ix1]
                         interior_ratios.append(float(np.mean(sub_p)))
-                        pys, pxs = np.where(sub_p)
-                        if pxs.size > 6:
-                            interior_spans.append(float((pxs.max() - pxs.min()) / max(1.0, bw)))
-                        else:
-                            interior_spans.append(0.0)
+                        _pys, pxs = np.where(sub_p)
+                        interior_spans.append(float((pxs.max() - pxs.min()) / max(1.0, bw)) if pxs.size > 6 else 0.0)
                 prim_ratio = max(interior_ratios) if interior_ratios else float(np.mean(stage_prim))
                 prim_span = max(interior_spans) if interior_spans else span_w
             else:
@@ -315,7 +353,6 @@ def inspect_video_scene_aware(
                 prim_span = span_w
             primary_ratios.append(prim_ratio)
 
-            # Caption band foreground check (detects burned-in caption visibility inside caption_box)
             cap_slice = fg_mask[cap_y0 : int(h * 0.98), x0:x1]
             cap_fg = float(np.mean(cap_slice)) if cap_slice.size else 0.0
             if cap_fg > 0.002:
@@ -333,7 +370,6 @@ def inspect_video_scene_aware(
             elif (not is_light) and bg_luma > 100.0:
                 findings.append(f"t={tgt.t:.1f}s ({tgt.scene_id}): dark theme high background luma={bg_luma:.0f}")
 
-            # Scene-level primary content void detection (distinguishes bare empty axes from actual plotted math!)
             if tgt.kind in ("scene_mid", "scene_end"):
                 if (stage_fg_ratio < 0.0028 and span_w < 0.12) or (axes_metas and prim_ratio < 0.0010 and prim_span < 0.06):
                     empty_midpoints.append(f"{tgt.scene_id}@t={tgt.t:.1f}s")
@@ -347,35 +383,23 @@ def inspect_video_scene_aware(
             if prev_arr is not None:
                 diffs.append(delta)
             prev_arr = arr
-
             if tgt.scene_id not in ("opening", "final", "switch"):
                 arr_by_scene.setdefault(tgt.scene_id, []).append((tgt.kind, stage_fg.astype(np.float32), tgt.has_motion_op))
 
-            sample_stats.append(
-                {
-                    "t": tgt.t,
-                    "kind": tgt.kind,
-                    "scene_id": tgt.scene_id,
-                    "fg_ratio": round(fg_ratio, 4),
-                    "stage_fg": round(stage_fg_ratio, 4),
-                    "primary_fg": round(prim_ratio, 4),
-                    "span_w": round(span_w, 3),
-                    "span_h": round(span_h, 3),
-                    "cap_fg": round(cap_fg, 4),
-                    "bg_luma": round(bg_luma, 1),
-                    "delta_from_prev": round(delta, 2),
-                    "meta_objects": len(meta_boxes.get(tgt.scene_id, [])),
-                }
-            )
+            sample_stats.append({
+                "t": tgt.t, "kind": tgt.kind, "scene_id": tgt.scene_id,
+                "fg_ratio": round(fg_ratio, 4), "stage_fg": round(stage_fg_ratio, 4),
+                "primary_fg": round(prim_ratio, 4), "span_w": round(span_w, 3), "span_h": round(span_h, 3),
+                "cap_fg": round(cap_fg, 4), "bg_luma": round(bg_luma, 1),
+                "delta_from_prev": round(delta, 2), "meta_objects": len(sc_meta_list),
+            })
 
         static_motion_scenes: list[str] = []
         for sid, frames_s in arr_by_scene.items():
-            has_mot = any(m_flag for _k, _a, m_flag in frames_s)
-            if has_mot and len(frames_s) >= 2:
+            if any(m_flag for _k, _a, m_flag in frames_s) and len(frames_s) >= 2:
                 max_sc_delta = max(
                     float(np.mean(np.abs(frames_s[i][1] - frames_s[j][1])))
-                    for i in range(len(frames_s))
-                    for j in range(i + 1, len(frames_s))
+                    for i in range(len(frames_s)) for j in range(i + 1, len(frames_s))
                 )
                 if max_sc_delta < 0.0004:
                     static_motion_scenes.append(sid)
@@ -399,28 +423,7 @@ def inspect_video_scene_aware(
         if static_motion_scenes:
             warnings.append(f"Scenes with motion events showed negligible stage pixel delta: {static_motion_scenes}")
 
-        sheet_path_str = ""
-        if contact_sheet_out is not None and decoded:
-            # Cap contact sheet display strip cleanly at <= 48 evenly distributed panels while auditing ALL decoded frames
-            sheet_items = decoded
-            if len(decoded) > 48:
-                stride = len(decoded) / 48.0
-                sheet_items = [decoded[int(k * stride)] for k in range(48)]
-            cols = 6 if len(sheet_items) > 24 else (4 if len(sheet_items) > 12 else 3)
-            rows = (len(sheet_items) + cols - 1) // cols
-            cw, ch = 360 if cols >= 6 else 420, int(round((360 if cols >= 6 else 420) * decoded[0][1].height / max(1, decoded[0][1].width)))
-            sheet = Image.new("RGB", (cols * cw, rows * ch), color=(240, 240, 236) if is_light else (14, 18, 28))
-            draw = ImageDraw.Draw(sheet)
-            for idx_f, (tgt, pil_img, _) in enumerate(sheet_items):
-                r_i, c_i = divmod(idx_f, cols)
-                thumb = pil_img.resize((cw, ch), Image.Resampling.LANCZOS)
-                sheet.paste(thumb, (c_i * cw, r_i * ch))
-                draw.rectangle([c_i * cw + 6, r_i * ch + 6, c_i * cw + 210, r_i * ch + 28], fill=(15, 20, 32))
-                draw.text((c_i * cw + 12, r_i * ch + 10), f"{tgt.t:.1f}s [{tgt.kind[:7]}]", fill=(240, 245, 255))
-            contact_sheet_out.parent.mkdir(parents=True, exist_ok=True)
-            sheet.save(contact_sheet_out)
-            sheet_path_str = str(contact_sheet_out)
-
+        sheet_path_str = _render_contact_sheet(decoded, contact_sheet_out, is_light) if (contact_sheet_out is not None and decoded) else ""
         scenes_covered_cnt = len({s for s in arr_by_scene.keys() if s in set(plan_scene_ids)}) if plan_scene_ids else len(arr_by_scene)
         total_sc_cnt = len(plan_scene_ids)
         if plan_scene_ids and scenes_covered_cnt < total_sc_cnt:
@@ -433,15 +436,10 @@ def inspect_video_scene_aware(
             report_out.write_text(
                 json.dumps(
                     {
-                        "video_path": str(video_path),
-                        "duration_s": round(dur, 3),
-                        "scenes_covered": scenes_covered_cnt,
-                        "total_plan_scenes": total_sc_cnt,
-                        "samples": sample_stats,
-                        "empty_midpoint_scenes": empty_midpoints,
-                        "static_motion_scenes": static_motion_scenes,
-                        "findings": findings,
-                        "warnings": warnings,
+                        "video_path": str(video_path), "duration_s": round(dur, 3),
+                        "scenes_covered": scenes_covered_cnt, "total_plan_scenes": total_sc_cnt,
+                        "samples": sample_stats, "empty_midpoint_scenes": empty_midpoints,
+                        "static_motion_scenes": static_motion_scenes, "findings": findings, "warnings": warnings,
                     },
                     indent=2,
                 ),
@@ -458,27 +456,15 @@ def inspect_video_scene_aware(
             f"overlaps={len(panel_overlap_findings)}, data_clips={len(clipped_data_scenes)}"
         )
         return FrameAuditResult(
-            summary=summary,
-            passed=len(findings) == 0,
-            findings=findings,
-            warnings=warnings,
+            summary=summary, passed=len(findings) == 0, findings=findings, warnings=warnings,
             scene_motion_ok=(len(static_motion_scenes) == 0),
             caption_zone_ok=(cap_band_hits > 0 or len(decoded) < 2),
-            median_stage_w=med_span,
-            mean_fg_ratio=mean_fg,
-            primary_content_ratio=mean_prim,
-            max_frame_delta=max_diff,
-            empty_midpoint_scenes=empty_midpoints,
-            trivial_stage_scenes=trivial_stage_scenes,
-            clipped_data_scenes=clipped_data_scenes,
-            panel_overlap_findings=panel_overlap_findings,
-            static_motion_scenes=static_motion_scenes,
-            edge_clip_frames=edge_clips,
-            scenes_covered=scenes_covered_cnt,
-            total_plan_scenes=total_sc_cnt,
-            contact_sheet_path=sheet_path_str,
-            report_path=rep_path_str,
-            samples=sample_stats,
+            median_stage_w=med_span, mean_fg_ratio=mean_fg, primary_content_ratio=mean_prim,
+            max_frame_delta=max_diff, empty_midpoint_scenes=empty_midpoints,
+            trivial_stage_scenes=trivial_stage_scenes, clipped_data_scenes=clipped_data_scenes,
+            panel_overlap_findings=panel_overlap_findings, static_motion_scenes=static_motion_scenes,
+            edge_clip_frames=edge_clips, scenes_covered=scenes_covered_cnt, total_plan_scenes=total_sc_cnt,
+            contact_sheet_path=sheet_path_str, report_path=rep_path_str, samples=sample_stats,
         )
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)

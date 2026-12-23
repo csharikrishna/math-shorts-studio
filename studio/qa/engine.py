@@ -400,55 +400,16 @@ def verify_decoded_frames(
     )
 
 
-def audit_educational_quality(
-    *,
-    topic: str,
-    title: str,
-    plan: object,
-    format_name: str,
-    backend: str = "manimgx",
-    video_path: Path | None = None,
-    storyboard_image: Path | None = None,
-    contact_sheet_out: Path | None = None,
-    script: object | None = None,
-    look_name: str = "midnight_studio",
-    chapter_plans: list[object] | None = None,
-    target_duration_s: float | None = None,
-    timeline: object | None = None,
-    caption_ir: object | None = None,
-    caption_ir_path: Path | None = None,
-    srt_path: Path | None = None,
-    renderer_meta_path: Path | None = None,
-    strict_pacing: bool = False,
-    strict_motion: bool = False,
-    renderer_layout_issues: list[str] | None = None,
-    semantic_schedule: list[dict] | None = None,
-    semantic_evidence: dict | None = None,
-) -> object:
-    """Comprehensive pre/post-render 10-category QA returning honest VideoReviewReport with strict publication gates."""
-    import math as _math
+def _evaluate_plan_verification(
+    plans_to_check: list[object],
+    notes: list[object],
+    cats: dict[str, str],
+) -> tuple[object, list[str], bool, bool, int, int, list[str], list[str]]:
+    """Aggregate plan claim verification coverage, math grounding, and dynamic motion stats."""
     from studio.ai.validate_scene import verify_scene_plan_detailed
     from studio.ai.visual_intelligence import verify_beat_narration_semantics
-    from studio.creative.script_ir import validate_script_ir
-    from studio.design.spec import resolve_look, validate_look_contrast
-    from studio.storyboard.model import VerificationCoverageSummary, VideoReviewReport, VisualReviewNote
+    from studio.storyboard.model import VerificationCoverageSummary, VisualReviewNote
 
-    notes: list[VisualReviewNote] = []
-    metrics: list[str] = []
-    cats: dict[str, str] = {
-        "math_accuracy": "not_evaluated",
-        "scientific_factual_accuracy": "not_evaluated",
-        "visual_layout_legibility": "not_evaluated",
-        "theme_contrast_readability": "not_evaluated",
-        "caption_synchronization": "not_evaluated",
-        "audio_quality_loudness": "not_evaluated",
-        "animation_meaningfulness": "not_evaluated",
-        "scene_composition_variety": "not_evaluated",
-        "duration_pacing_accuracy": "not_evaluated",
-        "rendering_media_integrity": "not_evaluated",
-    }
-
-    plans_to_check = list(chapter_plans) if chapter_plans else [plan]
     cov_acc = {
         "deterministically_verified": 0,
         "numerically_tested": 0,
@@ -502,23 +463,24 @@ def audit_educational_quality(
                 finding=f"{cov.human_review_required} claim(s) require human review before publication approval.",
             )
         )
+    return cov, plan_issues, math_ok, sci_ok, agg_animated, agg_dyn_total, agg_dyn_gaps, agg_param_sync
 
-    # Theme WCAG contrast check
-    lk_tok = resolve_look(look_name)
-    contrast_errs = validate_look_contrast(lk_tok)
-    cats["theme_contrast_readability"] = "passed" if not contrast_errs else "failed"
-    for ce in contrast_errs:
-        notes.append(VisualReviewNote(shot_id="theme", severity="blocker", category="contrast", finding=ce))
 
-    script_ok = True
-    if script is not None:
-        s_issues = validate_script_ir(script)  # type: ignore[arg-type]
-        if s_issues:
-            script_ok = False
-            for si in s_issues[:15]:
-                notes.append(VisualReviewNote(shot_id="script", severity="blocker", category="caption", finding=si))
+def _evaluate_motion_and_variety(
+    scenes: list[object],
+    agg_animated: int,
+    agg_dyn_total: int,
+    agg_dyn_gaps: list[str],
+    agg_param_sync: list[str],
+    strict_motion: bool,
+    notes: list[object],
+    cats: dict[str, str],
+    metrics: list[str],
+) -> tuple[bool, bool]:
+    """Evaluate composition variety, state-changing motion coverage, and parameter sync."""
+    import math as _math
+    from studio.storyboard.model import VisualReviewNote
 
-    scenes = getattr(plan, "scenes", [])
     compositions = {str(getattr(sc, "composition", "auto")) for sc in scenes}
     obj_kinds = {str(o.kind) for sc in scenes for o in getattr(sc, "objects", [])}
     event_ops = {str(e.op) for sc in scenes for e in getattr(sc, "events", [])}
@@ -535,51 +497,223 @@ def audit_educational_quality(
             )
         )
     cats["scene_composition_variety"] = "passed" if variety_ok else "failed"
-    motion_ops = event_ops & {"transform", "morph", "move", "rotate", "scale", "trace", "animate_param", "set_param", "iterate_states", "interpolate_values", "duplicate"}
-    animated_scenes = agg_animated
-    total_dyn = agg_dyn_total
-    dyn_gaps = agg_dyn_gaps
+    motion_ops = event_ops & {
+        "transform", "morph", "move", "rotate", "scale", "trace",
+        "animate_param", "set_param", "iterate_states", "interpolate_values", "duplicate",
+    }
     min_anim_req = 1 if len(scenes) <= 2 else (max(2, (len(scenes) + 2) // 3) if len(scenes) >= 6 else 1)
-    req_dyn_covered = max(1, _math.ceil(0.65 * total_dyn)) if total_dyn > 0 else 0
-    dyn_coverage_ok = (len(scenes) <= 2) or (total_dyn == 0) or ((total_dyn - len(dyn_gaps)) >= req_dyn_covered)
-    motion_ok = (len(scenes) <= 2) or (bool(motion_ops) and animated_scenes >= min_anim_req and dyn_coverage_ok)
-    if strict_motion and dyn_gaps:
+    req_dyn_covered = max(1, _math.ceil(0.65 * agg_dyn_total)) if agg_dyn_total > 0 else 0
+    dyn_coverage_ok = (len(scenes) <= 2) or (agg_dyn_total == 0) or ((agg_dyn_total - len(agg_dyn_gaps)) >= req_dyn_covered)
+    motion_ok = (len(scenes) <= 2) or (bool(motion_ops) and agg_animated >= min_anim_req and dyn_coverage_ok)
+    if strict_motion and agg_dyn_gaps:
         motion_ok = False
     cats["animation_meaningfulness"] = "passed" if motion_ok else "failed"
-    if dyn_gaps and motion_ok:
+    if agg_dyn_gaps and motion_ok:
         notes.append(
             VisualReviewNote(
                 shot_id="global",
                 severity="warning",
                 category="motion",
-                finding=f"{len(dyn_gaps)} dynamic scene(s) missed state-changing demonstrations ({dyn_gaps[0]}).",
+                finding=f"{len(agg_dyn_gaps)} dynamic scene(s) missed state-changing demonstrations ({agg_dyn_gaps[0]}).",
             )
         )
     if not motion_ok:
         detail_msg = (
             "No state-changing or mathematical motion events used (only fade/create)."
             if not motion_ops
-            else f"Insufficient state-changing scene coverage ({animated_scenes}/{len(scenes)} animated scenes; dynamic gaps={len(dyn_gaps)}/{total_dyn})."
+            else f"Insufficient state-changing scene coverage ({agg_animated}/{len(scenes)} animated scenes; dynamic gaps={len(agg_dyn_gaps)}/{agg_dyn_total})."
         )
-        notes.append(
-            VisualReviewNote(
-                shot_id="global",
-                severity="warning",
-                category="motion",
-                finding=detail_msg,
-            )
-        )
-    param_sync_issues = agg_param_sync
-    for ps_msg in param_sync_issues:
+        notes.append(VisualReviewNote(shot_id="global", severity="warning", category="motion", finding=detail_msg))
+    for ps_msg in agg_param_sync:
         cats["math_accuracy"] = "failed"
         notes.append(VisualReviewNote(shot_id="sync", severity="blocker", category="math", finding=str(ps_msg)))
-    metrics.append(f"scenes={len(scenes)}, animated_scenes={animated_scenes}/{len(scenes)}, dynamic_gaps={len(dyn_gaps)}/{total_dyn}, unique_object_kinds={len(obj_kinds)}, motion_ops={sorted(motion_ops)}, compositions={sorted(compositions)}")
+    metrics.append(
+        f"scenes={len(scenes)}, animated_scenes={agg_animated}/{len(scenes)}, "
+        f"dynamic_gaps={len(agg_dyn_gaps)}/{agg_dyn_total}, unique_object_kinds={len(obj_kinds)}, "
+        f"motion_ops={sorted(motion_ops)}, compositions={sorted(compositions)}"
+    )
+    return variety_ok, motion_ok
+
+
+def _evaluate_media_and_frames(
+    *,
+    video_path: Path,
+    plan: object,
+    scenes: list[object],
+    format_name: str,
+    backend: str,
+    look_name: str,
+    contact_sheet_out: Path | None,
+    timeline: object | None,
+    renderer_meta_path: Path | None,
+    target_duration_s: float | None,
+    strict_pacing: bool,
+    layout_ok: bool,
+    notes: list[object],
+    cats: dict[str, str],
+    metrics: list[str],
+) -> tuple[bool, bool, str, bool | None]:
+    """Run loudness, stream, decoded-frame visual pixel QA, and duration pacing checks."""
+    from studio.storyboard.model import VisualReviewNote
+
+    loud = verify_audio_loudness(video_path)
+    streams = verify_media_streams(video_path, max_av_drift_s=0.05 if backend == "hyperframes" and strict_pacing else 0.35)
+    metrics.append(f"loudness: {loud.detail}")
+    metrics.append(f"streams: {streams.detail}")
+    cats["audio_quality_loudness"] = "passed" if loud.passed else "failed"
+    cats["rendering_media_integrity"] = "passed" if streams.passed else "failed"
+    audio_ok = bool(loud.passed and streams.passed)
+    if not audio_ok:
+        notes.append(
+            VisualReviewNote(shot_id="media", severity="blocker", category="audio", finding=f"Media QA issue: {loud.detail}; {streams.detail}")
+        )
+
+    sheet_target = contact_sheet_out or (video_path.parent / f"{video_path.stem}_qa_sheet.png")
+    df_chk, df_findings, df_meta = verify_decoded_frames(
+        video_path,
+        look_name=look_name,
+        format_name=format_name,
+        contact_sheet_out=sheet_target,
+        plan=plan,
+        timeline=timeline,
+        renderer_meta_path=renderer_meta_path,
+        report_out=sheet_target.with_suffix(".frames.json"),
+    )
+    metrics.append(f"decoded_frames: {df_chk.detail}")
+    resolved_sheet = str(sheet_target) if sheet_target.exists() else ""
+    caption_zone_ok: bool | None = df_meta.get("caption_zone_ok")  # type: ignore[assignment]
+    for df_w in df_meta.get("warnings", []):  # type: ignore[union-attr]
+        notes.append(VisualReviewNote(shot_id="frames", severity="warning", category="layout", finding=str(df_w)))
+    if df_meta.get("scene_motion_ok") is False:
+        cats["animation_meaningfulness"] = "failed"
+        notes.append(
+            VisualReviewNote(
+                shot_id="motion",
+                severity="warning",
+                category="motion",
+                finding=f"Static or under-animated scenes detected: {df_meta.get('static_motion_scenes')}",
+            )
+        )
+    if not df_chk.passed:
+        layout_ok = False
+        cats["visual_layout_legibility"] = "failed"
+        for df_msg in df_findings:
+            notes.append(VisualReviewNote(shot_id="frames", severity="blocker", category="layout", finding=df_msg))
+    elif layout_ok:
+        cats["visual_layout_legibility"] = "passed"
+
+    if target_duration_s and target_duration_s > 0:
+        dur_m = re.search(r"v_dur=(\d+(?:\.\d+)?)s", streams.detail)
+        if dur_m:
+            v_d = float(dur_m.group(1))
+            rel_err = abs(v_d - target_duration_s) / target_duration_s
+            metrics.append(f"duration_pacing: actual={v_d:.1f}s vs target={target_duration_s:.1f}s ({rel_err*100:.1f}% delta)")
+            if rel_err <= 0.12:
+                cats["duration_pacing_accuracy"] = "passed"
+            else:
+                cats["duration_pacing_accuracy"] = "failed"
+                notes.append(
+                    VisualReviewNote(
+                        shot_id="pacing",
+                        severity="warning" if rel_err <= 0.20 else "blocker",
+                        category="pacing",
+                        finding=f"Actual duration {v_d:.1f}s deviates {rel_err*100:.1f}% from target {target_duration_s:.1f}s.",
+                    )
+                )
+        else:
+            cats["duration_pacing_accuracy"] = "not_evaluated"
+    else:
+        cats["duration_pacing_accuracy"] = "passed"
+
+    if scenes:
+        sc_cov = int(df_meta.get("scenes_covered", len(scenes)))
+        sc_tot = int(df_meta.get("total_plan_scenes", len(scenes)))
+        if sc_cov < sc_tot:
+            cats["visual_layout_legibility"] = "failed"
+            notes.append(
+                VisualReviewNote(
+                    shot_id="frames",
+                    severity="blocker",
+                    category="layout",
+                    finding=f"Incomplete scene frame QA coverage: {sc_cov}/{sc_tot} scenes inspected.",
+                )
+            )
+    return audio_ok, layout_ok, resolved_sheet, caption_zone_ok
+
+
+def audit_educational_quality(
+    *,
+    topic: str,
+    title: str,
+    plan: object,
+    format_name: str,
+    backend: str = "manimgx",
+    video_path: Path | None = None,
+    storyboard_image: Path | None = None,
+    contact_sheet_out: Path | None = None,
+    script: object | None = None,
+    look_name: str = "midnight_studio",
+    chapter_plans: list[object] | None = None,
+    target_duration_s: float | None = None,
+    timeline: object | None = None,
+    caption_ir: object | None = None,
+    caption_ir_path: Path | None = None,
+    srt_path: Path | None = None,
+    renderer_meta_path: Path | None = None,
+    strict_pacing: bool = False,
+    strict_motion: bool = False,
+    renderer_layout_issues: list[str] | None = None,
+    semantic_schedule: list[dict] | None = None,
+    semantic_evidence: dict | None = None,
+) -> object:
+    """Comprehensive pre/post-render 10-category QA returning honest VideoReviewReport with strict publication gates."""
+    from studio.creative.script_ir import validate_script_ir
+    from studio.design.spec import resolve_look, validate_look_contrast
+    from studio.renderers.hyperframes.semantic_timeline import summarize_semantic_scope, verify_evidence, verify_plan_schedule
+    from studio.storyboard.model import VideoReviewReport, VisualReviewNote
+
+    notes: list[VisualReviewNote] = []
+    metrics: list[str] = []
+    cats: dict[str, str] = {
+        "math_accuracy": "not_evaluated",
+        "scientific_factual_accuracy": "not_evaluated",
+        "visual_layout_legibility": "not_evaluated",
+        "theme_contrast_readability": "not_evaluated",
+        "caption_synchronization": "not_evaluated",
+        "audio_quality_loudness": "not_evaluated",
+        "animation_meaningfulness": "not_evaluated",
+        "scene_composition_variety": "not_evaluated",
+        "duration_pacing_accuracy": "not_evaluated",
+        "rendering_media_integrity": "not_evaluated",
+    }
+
+    plans_to_check = list(chapter_plans) if chapter_plans else [plan]
+    cov, plan_issues, math_ok, sci_ok, agg_animated, agg_dyn_total, agg_dyn_gaps, agg_param_sync = (
+        _evaluate_plan_verification(plans_to_check, notes, cats)
+    )
+
+    contrast_errs = validate_look_contrast(resolve_look(look_name))
+    cats["theme_contrast_readability"] = "passed" if not contrast_errs else "failed"
+    for ce in contrast_errs:
+        notes.append(VisualReviewNote(shot_id="theme", severity="blocker", category="contrast", finding=ce))
+
+    script_ok = True
+    if script is not None:
+        s_issues = validate_script_ir(script)  # type: ignore[arg-type]
+        if s_issues:
+            script_ok = False
+            for si in s_issues[:15]:
+                notes.append(VisualReviewNote(shot_id="script", severity="blocker", category="caption", finding=si))
+
+    scenes = getattr(plan, "scenes", [])
+    variety_ok, _motion_ok = _evaluate_motion_and_variety(
+        scenes, agg_animated, agg_dyn_total, agg_dyn_gaps, agg_param_sync, strict_motion, notes, cats, metrics
+    )
 
     layout_ok = True
     is_portrait = "shorts" in format_name
     for sc in scenes:
-        comp = str(getattr(sc, "composition", "auto"))
-        if is_portrait and comp == "side_by_side_comparison":
+        if is_portrait and str(getattr(sc, "composition", "auto")) == "side_by_side_comparison":
             layout_ok = False
             notes.append(
                 VisualReviewNote(
@@ -594,98 +728,25 @@ def audit_educational_quality(
     audio_ok = False
     resolved_sheet = ""
     caption_zone_ok: bool | None = None
-    if video_path is not None and video_path.exists():
-        loud = verify_audio_loudness(video_path)
-        streams = verify_media_streams(video_path, max_av_drift_s=0.05 if backend == "hyperframes" and strict_pacing else 0.35)
-        metrics.append(f"loudness: {loud.detail}")
-        metrics.append(f"streams: {streams.detail}")
-        cats["audio_quality_loudness"] = "passed" if loud.passed else "failed"
-        cats["rendering_media_integrity"] = "passed" if streams.passed else "failed"
-        audio_ok = bool(loud.passed and streams.passed)
-        if not audio_ok:
-            notes.append(
-                VisualReviewNote(
-                    shot_id="media",
-                    severity="blocker",
-                    category="audio",
-                    finding=f"Media QA issue: {loud.detail}; {streams.detail}",
-                )
-            )
-
-        # Scene-aware decoded-frame visual pixel QA + contact sheet + JSON sidecar
-        sheet_target = contact_sheet_out or (video_path.parent / f"{video_path.stem}_qa_sheet.png")
-        df_chk, df_findings, _df_meta = verify_decoded_frames(
-            video_path,
-            look_name=look_name,
-            format_name=format_name,
-            contact_sheet_out=sheet_target,
+    has_video = video_path is not None and video_path.exists()
+    if has_video and video_path is not None:
+        audio_ok, layout_ok, resolved_sheet, caption_zone_ok = _evaluate_media_and_frames(
+            video_path=video_path,
             plan=plan,
+            scenes=scenes,
+            format_name=format_name,
+            backend=backend,
+            look_name=look_name,
+            contact_sheet_out=contact_sheet_out,
             timeline=timeline,
             renderer_meta_path=renderer_meta_path,
-            report_out=sheet_target.with_suffix(".frames.json"),
+            target_duration_s=target_duration_s,
+            strict_pacing=strict_pacing,
+            layout_ok=layout_ok,
+            notes=notes,
+            cats=cats,
+            metrics=metrics,
         )
-        metrics.append(f"decoded_frames: {df_chk.detail}")
-        if sheet_target.exists():
-            resolved_sheet = str(sheet_target)
-        caption_zone_ok = _df_meta.get("caption_zone_ok")  # type: ignore[assignment]
-        for df_w in _df_meta.get("warnings", []):  # type: ignore[union-attr]
-            notes.append(VisualReviewNote(shot_id="frames", severity="warning", category="layout", finding=str(df_w)))
-        if _df_meta.get("scene_motion_ok") is False:
-            cats["animation_meaningfulness"] = "failed"
-            notes.append(
-                VisualReviewNote(
-                    shot_id="motion",
-                    severity="warning",
-                    category="motion",
-                    finding=f"Static or under-animated scenes detected: {_df_meta.get('static_motion_scenes')}",
-                )
-            )
-        if not df_chk.passed:
-            layout_ok = False
-            cats["visual_layout_legibility"] = "failed"
-            for df_msg in df_findings:
-                notes.append(VisualReviewNote(shot_id="frames", severity="blocker", category="layout", finding=df_msg))
-        elif layout_ok:
-            cats["visual_layout_legibility"] = "passed"
-
-        # Duration pacing verification against target_duration_s if supplied
-        if target_duration_s and target_duration_s > 0:
-            dur_m = re.search(r"v_dur=(\d+(?:\.\d+)?)s", streams.detail)
-            if dur_m:
-                v_d = float(dur_m.group(1))
-                rel_err = abs(v_d - target_duration_s) / target_duration_s
-                metrics.append(f"duration_pacing: actual={v_d:.1f}s vs target={target_duration_s:.1f}s ({rel_err*100:.1f}% delta)")
-                if rel_err <= 0.12:
-                    cats["duration_pacing_accuracy"] = "passed"
-                else:
-                    cats["duration_pacing_accuracy"] = "failed"
-                    notes.append(
-                        VisualReviewNote(
-                            shot_id="pacing",
-                            severity="warning" if rel_err <= 0.20 else "blocker",
-                            category="pacing",
-                            finding=f"Actual duration {v_d:.1f}s deviates {rel_err*100:.1f}% from target {target_duration_s:.1f}s.",
-                        )
-                    )
-            else:
-                cats["duration_pacing_accuracy"] = "not_evaluated"
-        else:
-            cats["duration_pacing_accuracy"] = "passed"
-
-    # Also inspect frame-QA scene coverage against plan scene count when video was evaluated
-    if video_path is not None and video_path.exists() and scenes:
-        sc_cov = int(_df_meta.get("scenes_covered", len(scenes)))
-        sc_tot = int(_df_meta.get("total_plan_scenes", len(scenes)))
-        if sc_cov < sc_tot:
-            cats["visual_layout_legibility"] = "failed"
-            notes.append(
-                VisualReviewNote(
-                    shot_id="frames",
-                    severity="blocker",
-                    category="layout",
-                    finding=f"Incomplete scene frame QA coverage: {sc_cov}/{sc_tot} scenes inspected.",
-                )
-            )
 
     actual_vid_dur: float | None = target_duration_s
     for m_str in metrics:
@@ -707,9 +768,7 @@ def audit_educational_quality(
         cats["caption_synchronization"] = "failed"
         if cap_chk.status == "failed":
             notes.append(VisualReviewNote(shot_id="caption", severity="blocker", category="caption", finding=cap_chk.detail))
-    elif cap_chk.status == "passed":
-        cats["caption_synchronization"] = "passed"
-    elif script is not None and script_ok and video_path is None:
+    elif cap_chk.status == "passed" or (script is not None and script_ok and not has_video):
         cats["caption_synchronization"] = "passed"
 
     if storyboard_image is not None and storyboard_image.exists():
@@ -723,89 +782,59 @@ def audit_educational_quality(
     if renderer_layout_issues:
         unique_layout = list(dict.fromkeys(renderer_layout_issues))
         metrics.append(f"browser_layout_issues: {len(unique_layout)}")
-        # The browser detects actual DOM overflow and panel intersections. Preserve this
-        # evidence instead of silently dropping it from the publication decision.
         for issue in unique_layout[:30]:
             notes.append(VisualReviewNote(shot_id="browser", severity="warning", category="layout", finding=issue))
         if strict_motion:
             cats["visual_layout_legibility"] = "failed"
             layout_ok = False
 
-    contract_count = sum(1 for scene in getattr(plan, "scenes", [])
-                         for event in scene.events if getattr(event, "end_anchor_mark", None))
+    contract_count = sum(1 for scene in scenes for event in scene.events if getattr(event, "end_anchor_mark", None))
     cats["semantic_state_alignment"] = "not_evaluated"
-    metrics.append(f"semantic_contract_coverage: planned_endpoints={contract_count}; "
-                   "scope=declared endpoints only, not all visual or mathematical claims")
-    if contract_count or semantic_schedule:
-        from studio.renderers.hyperframes.semantic_timeline import verify_evidence, verify_plan_schedule
-        cats["semantic_state_alignment"] = "not_evaluated"
-        if video_path is not None and video_path.exists():
-            semantic_issues = verify_plan_schedule(plan, semantic_schedule or [], timeline)
-            semantic_issues.extend(verify_evidence(semantic_schedule or [], semantic_evidence))
-            cats["semantic_state_alignment"] = "failed" if semantic_issues else "passed"
-            metrics.append(f"semantic_state_alignment: contracts={contract_count}, failures={len(semantic_issues)} (DOM capture-frame evidence)")
-            for finding in semantic_issues[:30]:
-                notes.append(VisualReviewNote(shot_id="semantic", severity="blocker", category="motion", finding=finding))
-    from studio.renderers.hyperframes.semantic_timeline import summarize_semantic_scope
-    semantic_coverage = summarize_semantic_scope(plan, semantic_schedule, semantic_evidence,
-                                                alignment_status=cats["semantic_state_alignment"])
+    metrics.append(
+        f"semantic_contract_coverage: planned_endpoints={contract_count}; "
+        "scope=declared endpoints only, not all visual or mathematical claims"
+    )
+    if (contract_count or semantic_schedule) and has_video:
+        semantic_issues = verify_plan_schedule(plan, semantic_schedule or [], timeline)
+        semantic_issues.extend(verify_evidence(semantic_schedule or [], semantic_evidence))
+        cats["semantic_state_alignment"] = "failed" if semantic_issues else "passed"
+        metrics.append(f"semantic_state_alignment: contracts={contract_count}, failures={len(semantic_issues)} (DOM capture-frame evidence)")
+        for finding in semantic_issues[:30]:
+            notes.append(VisualReviewNote(shot_id="semantic", severity="blocker", category="motion", finding=finding))
+    semantic_coverage = summarize_semantic_scope(
+        plan, semantic_schedule, semantic_evidence, alignment_status=cats["semantic_state_alignment"]
+    )
+
     blockers = sum(1 for n in notes if n.severity == "blocker")
     warnings = sum(1 for n in notes if n.severity == "warning")
     req_cats = (
-        "math_accuracy",
-        "scientific_factual_accuracy",
-        "visual_layout_legibility",
-        "theme_contrast_readability",
-        "caption_synchronization",
-        "audio_quality_loudness",
-        "animation_meaningfulness",
-        "rendering_media_integrity",
+        "math_accuracy", "scientific_factual_accuracy", "visual_layout_legibility",
+        "theme_contrast_readability", "caption_synchronization", "audio_quality_loudness",
+        "animation_meaningfulness", "rendering_media_integrity",
     ) + (("duration_pacing_accuracy",) if strict_pacing else ()) + (("semantic_state_alignment",) if contract_count or semantic_schedule else ())
     failed_advisory = [k for k, v in cats.items() if v == "failed" and k not in req_cats]
-    pacing_policy_lbl = "mandatory_12pct" if strict_pacing else "advisory_12pct"
-    metrics.append(f"publication_policy: pacing={pacing_policy_lbl}, required_categories={len(req_cats)}, failed_advisory={failed_advisory}")
+    metrics.append(f"publication_policy: pacing={'mandatory_12pct' if strict_pacing else 'advisory_12pct'}, required_categories={len(req_cats)}, failed_advisory={failed_advisory}")
     uneval_req = sum(1 for k in req_cats if cats.get(k) != "passed")
     unsupported_pen = min(25.0, float(cov.unsupported) * 4.0 + float(cov.human_review_required) * 2.5)
     score = max(0.0, 100.0 - blockers * 20.0 - warnings * 6.0 - uneval_req * 10.0 - unsupported_pen)
 
     if getattr(plan, "strategy", "") == "k12_capability_lesson" and not contract_count:
-        # Zero coverage is not equivalent to a verified semantic alignment.
-        # Static lessons remain publishable under the existing policy.
         score = min(score, 90.0)
         metrics.append("semantic_coverage_limit: no declared endpoints; score capped at 90")
     elif getattr(plan, "strategy", "") == "k12_capability_lesson" and (semantic_coverage["uncontracted_state_events"] or semantic_coverage["unsupported_state_events"]):
         score = min(score, 95.0)
         metrics.append("semantic_coverage_limit: some parameterized visual states lack contracts; score capped at 95")
 
-    if video_path is None or not video_path.exists():
-        if blockers > 0 or cov.failed > 0 or len(plan_issues) > 0:
-            prod_state = "rejected"
-        elif cov.unsupported > 0 or cov.human_review_required > 0:
-            prod_state = "review_required"
-        else:
-            prod_state = "draft"
+    if not has_video:
+        prod_state = "rejected" if (blockers > 0 or cov.failed > 0 or len(plan_issues) > 0) else ("review_required" if (cov.unsupported > 0 or cov.human_review_required > 0) else "draft")
+    elif blockers > 0 or cov.failed > 0 or len(plan_issues) > 0 or cats["rendering_media_integrity"] == "failed" or cats["audio_quality_loudness"] == "failed":
+        prod_state = "rejected"
+    elif cov.unsupported > 0 or cov.human_review_required > 0 or uneval_req > 0 or not sci_ok or score < 82.0:
+        prod_state = "review_required"
     else:
-        if (
-            blockers > 0
-            or cov.failed > 0
-            or len(plan_issues) > 0
-            or cats["rendering_media_integrity"] == "failed"
-            or cats["audio_quality_loudness"] == "failed"
-        ):
-            prod_state = "rejected"
-        elif (
-            cov.unsupported > 0
-            or cov.human_review_required > 0
-            or uneval_req > 0
-            or not sci_ok
-            or score < 82.0
-        ):
-            prod_state = "review_required"
-        else:
-            prod_state = "publication_approved"
+        prod_state = "publication_approved"
 
     approved = prod_state == "publication_approved"
-
     return VideoReviewReport(
         topic=topic,
         title=title,
