@@ -8,8 +8,8 @@ Authoritative instructions for AI coding agents and automated tooling working in
 
 Math Shorts Studio generates mathematically verified, beat-synchronized educational videos across two primary workflows:
 
-1. **Reviewed K–12 Educational Studio (`studio/education/`, `--studio`):** A loopback-only (`127.0.0.1`) workspace covering 20 bounded mathematical capabilities (Classes 1–12), teacher-authored exact worked inputs, multi-objective compound composition, immutable draft snapshots, bounded AI instructional direction (with deterministic fallback), semantic spoken-bookmark deadlines, and strict pre/post-render QA.
-2. **Autonomous & Handwritten Scene Pipeline (`studio/pipeline.py`, `studio/longform.py`, `scenes/`):** Generates or loads `VideoPlanV3` (`studio/ai/scene_schema.py`), `VideoPlan` (`studio/ai/multi_schema.py`), or `ShortPlan` (`studio/ai/schema.py`) specifications and renders them via **HyperFrames** (HTML5/SVG/KaTeX + headless Chromium CDP), **ManimGX** (Vulkan GPU), or **Hybrid** per-scene routing.
+1. **Reviewed K–12 & V6 Studio Workspace (`studio/education/`, `--studio`):** A loopback-only (`127.0.0.1`) workspace covering 20 K–12 capabilities (Classes 1–12) plus V6 Engineering Math & AI/ML domain selection, teacher-authored exact worked inputs, immutable draft snapshots, bounded AI instructional direction (with deterministic fallback), semantic spoken-bookmark deadlines, and strict pre/post-render QA.
+2. **Shot Mode & Autonomous/Handwritten Scene Pipeline (`studio/advanced/`, `studio/pipeline.py`, `studio/longform.py`, `scenes/`):** Generates or loads `VideoPlanV3` (`studio/ai/scene_schema.py`, including `python -m studio.advanced shot|shots|plan`), `VideoPlan` (`studio/ai/multi_schema.py`), or `ShortPlan` (`studio/ai/schema.py`) specifications and renders them via **HyperFrames** (HTML5/SVG/KaTeX + headless Chromium CDP), **ManimGX** (Vulkan GPU), or **Hybrid** per-scene routing.
 
 ---
 
@@ -19,7 +19,7 @@ Only modify active source under these tracked roots (`archives/`, `build/`, `out
 
 | Path | Authoritative Role |
 |---|---|
-| `studio/config.py` & `studio/paths.py` | Format profiles (`FORMATS`), themes (`THEMES`), typography defaults, centralized project/artifact/Chromium path discovery (`STUDIO_*` env overrides) |
+| `studio/config.py`, `studio/paths.py` & `studio/io_utils.py` | Format profiles (`FORMATS`), themes (`THEMES`), typography defaults, centralized project/artifact/Chromium path discovery (`STUDIO_*` env overrides), and shared `atomic_json` / `canonical_bytes` / `digest` utilities |
 | `studio/pipeline.py` | Main CLI entry point (`python -m studio.pipeline`, `--studio`, `--plan`, `--topic`, `--longform`, `--benchmark-backends`) |
 | `studio/longform.py` & `studio/longform_engine/` | Autonomous multi-chapter documentary orchestration (`common.py`, `planning.py`, `rendering.py`, `shorts.py`) + derived 9:16 short composition |
 | `studio/advanced/` | Angle-aware shot compiler (`shots.py`, `shot_scenes.py`, `shot_planner.py`), lesson planner (`planner.py`), independent verification (`verification.py`), typed views (`visuals.py`), capability contract (`capability.py`, `registry.py`, `curriculum.py`, `director.py`, `report.py`, `workspace.py`, `__main__.py`) |
@@ -69,7 +69,7 @@ Only modify active source under these tracked roots (`archives/`, `build/`, `out
 4. **Static-Skipping Safety in Capture:** `capture_frames_to_ffmpeg()` must never allow static-frame batching (`__HF_STEP_BATCH`) to step over any layout-audit midpoint or semantic checkpoint frame.
 5. **Loopback & Security Boundaries:** `studio_app.py` binds exclusively to `127.0.0.1`, enforces CSP headers (`form-action 'none'`), rejects cross-origin POSTs (`403`) cleanly without truncating socket drains, limits POST size (`64 KiB`), and preserves corrupt `studio_jobs.json` rather than silently overwriting it.
 6. **Clean Naming:** Do not introduce versioned filenames (`v4`, `v5`, `_new`, `_final`) for active modules or tests. Name files, classes, and tests by functional role.
-7. **Archive Instead of Deleting:** Place obsolete or superseded artifacts in `archives/` (gitignored via `.gitignore`), updating `archives/ARCHIVE_MANIFEST.md` locally rather than deleting user/historical artifacts.
+7. **Archive Instead of Deleting:** Place obsolete or superseded artifacts in `archives/` (gitignored via `.gitignore`), updating `archives/ARCHIVE_MANIFEST.md` locally (local/gitignored, absent in clean checkouts) rather than deleting user/historical artifacts.
 
 ---
 

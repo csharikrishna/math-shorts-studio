@@ -6,8 +6,12 @@ Authoritative Python package powering both the reviewed K–12 Educational Works
 
 | Path | Responsibility |
 |---|---|
-| `pipeline.py` | Main CLI entry point (`--studio`, `--plan`, `--topic`, `--longform`, `--benchmark-backends`, handwritten scene runner) |
-| `config.py` & `paths.py` | Video formats (`FORMATS`), design themes (`THEMES`), typography env defaults, and centralized `STUDIO_*` path discovery |
+| `pipeline.py` | Main CLI entry point (`--studio`, `--plan`, `--topic`, `--longform`, `--benchmark-backends`, handwritten scene runner) — *Shared* |
+| `config.py`, `paths.py` & `io_utils.py` | Video formats (`FORMATS`), design themes (`THEMES`), typography env defaults, centralized `STUDIO_*` path discovery, and shared `atomic_json` / `canonical_bytes` / `digest` helpers — *Shared* |
+| `advanced/` | V6 contracts, typed views, Shot mode (`shot`, `shots`), planner, director, verification, coverage reports — *Active Product* — see [advanced/README.md](advanced/README.md) |
+| `mathcore/` | Pure NumPy/SymPy math & ML compute engines (`ml/`) + independent differential oracles (`reference/`) — *Active Product* — see [mathcore/README.md](mathcore/README.md) |
+| `engineering_math/` | 88 verified Engineering Mathematics capability modules — *Active Product* — see [engineering_math/README.md](engineering_math/README.md) |
+| `ai_ml/` | 88 verified AI & Machine Learning capability modules — *Active Product* — see [ai_ml/README.md](ai_ml/README.md) |
 | `longform.py` & `longform_engine/` | Multi-chapter autonomous documentary orchestration + derived 9:16 Short composition |
 | `scene.py` | Beat-synchronized ManimGX base classes (`StoryScene`, `Story3DScene`) |
 | `timeline.py` | Unified `MasterTimeline` clock and `.srt` / `.vtt` / transcript exports |

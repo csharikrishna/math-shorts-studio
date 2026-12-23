@@ -1,6 +1,6 @@
 # `plans/` — Verified Sample & Fixture Plans
 
-Active JSON plan fixtures referenced by documentation, CLI examples, and regression tests. Unreferenced intermediate raw/repair dumps are preserved in `archives/plans/`.
+Active JSON plan fixtures referenced by documentation, CLI examples, and regression tests. Unreferenced intermediate raw/repair dumps are preserved in `archives/plans/` (local/gitignored, absent in clean checkouts).
 
 | File | Schema | Purpose |
 |---|---|---|

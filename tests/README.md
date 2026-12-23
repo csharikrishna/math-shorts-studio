@@ -57,6 +57,24 @@ uv run --frozen python -W error::ResourceWarning -m unittest discover -s tests -
 | `test_exact_inputs_and_objective_variants.py` | Strict typed worked inputs across all 20 capabilities, 8 assessment variants, deduplication, and release gate checks |
 | `test_failure_injection_and_responsive_ui.py` | Provider 429 fallback, NVENC fallback, 409 queue saturation, generalization matrix, and Desktop/Tablet/Mobile Chromium UI QA |
 
+### Advanced Education (V6), Shot Mode & Mathcore Oracle Suites
+| File | Coverage |
+|---|---|
+| `test_advanced_education.py` | Registry-wide checks for all 176 engineering math & AI/ML capabilities (oracle agreement, determinism, invalid inputs, compilation, claims, traceability, tamper detection) |
+| `test_shot_mode.py` | Angle-aware shot mode: catalog loading, writer hooks, verification, pacing, Frame-0 motion, multi-capability provenance, and CLI |
+| `test_mathcore_calculus.py` | Calculus engine vs independent oracles (`mpmath`, exact `SymPy`, Monte Carlo) |
+| `test_mathcore_complex.py` | Complex-analysis engine vs independent `SymPy` / closed-form oracles |
+| `test_mathcore_linalg.py` | Linear-algebra engine vs independent exact oracles on seeded inputs |
+| `test_mathcore_ml_attention_generative.py` | Attention/transformer and generative-model engines vs independent oracles |
+| `test_mathcore_ml_models.py` | Supervised and unsupervised ML engines vs exact, brute-force, and `mpmath` oracles |
+| `test_mathcore_ml_neural.py` | Neural-network engine vs finite differences, high-precision values, and hand-derived rules |
+| `test_mathcore_ml_vision_text.py` | Vision, text, and retrieval ML engines vs independent loop, brute-force, and exact oracles |
+| `test_mathcore_ode.py` | ODE/PDE engine vs `SymPy` `dsolve`, matrix exponential, series, and `mpmath` Taylor oracles |
+| `test_mathcore_optimize.py` | Optimization engine vs closed forms, exact minimizers, and finite differences |
+| `test_mathcore_probability.py` | Probability engine vs exact, quadrature, and brute-force oracles (fixed-seed bands) |
+| `test_mathcore_roots_interp.py` | Root-finding and interpolation engine vs `mpmath` solvers and exact `SymPy` interpolation |
+| `test_mathcore_signals.py` | Signals engine vs `numpy.fft`, exact `SymPy`, and closed-form transform pairs |
+
 ### Opt-In Real Chromium Suites (`STUDIO_RUN_BROWSER_TESTS=1`)
 | File | Coverage |
 |---|---|

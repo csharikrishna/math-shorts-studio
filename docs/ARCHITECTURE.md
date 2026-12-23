@@ -67,6 +67,20 @@ python -m studio.advanced plan <capability-or-topic>  (or Studio Domain Selector
   -> python -m studio.pipeline --plan <json> --backend hyperframes -> MP4 + REVIEW.md
 ```
 
+### Workflow B2 — Angle-Aware Shot Mode (`studio.advanced shot` / `shots`)
+
+```text
+Capability (studio/engineering_math/*, studio/ai_ml/*)
+  -> ShotSpec (docs/content/shot_catalog.json, loaded via studio/advanced/shots.py)
+  -> build_shot() in studio/advanced/planner.py + shot_planner.py / shot_scenes.py
+       (per-angle builder: reveal, myth, predict, regime, versus, crossover;
+        multi-capability provenance, Frame-0 visual motion, 30-70 s duration bound,
+        oracle agreement, untraceable_numbers(), verify_plan() tamper check)
+  -> VideoPlanV3 JSON (build/*.json; batch `shots --month <n>` also writes summary.json)
+  -> HyperFramesBackend.render() (compiler -> semantic_timeline -> Chromium CDP -> FFmpeg 192k AAC)
+  -> studio/qa/{engine,frames}.py (REVIEW.json / REVIEW.md) + .manifest.json
+```
+
 ### Workflow C — Autonomous CLI & Handwritten Scenes (`studio.pipeline`)
 
 ```text
@@ -99,7 +113,15 @@ python -m studio.pipeline (--topic | --prompt | --plan | <script.py> | --longfor
 | **V6 Compiler & Harness** | `studio/advanced/` | Typed views, free-tier director, portrait/recap planner, tamper check, `python -m studio.advanced coverage` -> [`docs/curriculum-coverage.md`](curriculum-coverage.md) |
 | **K–12 Studio** | `studio/education/` | 20 curriculum contracts (Classes 1–12), exact worked inputs, frozen drafts, `127.0.0.1:8770` server, `release_gate.py` |
 | **Rendering** | `studio/renderers/`, `scenes/` | `RenderBackend`, HyperFrames (verified renderer for V6 & K–12 lessons), ManimGX (`composable_scene.py`), Hybrid router |
-| **Audio, Captions & QA** | `studio/audio/`, `studio/captions/`, `studio/layout/`, `studio/design/`, `studio/qa/` | Kokoro/Edge-TTS, two-pass mastering, `CaptionIR`/ASS, `PixelBox` adaptive solver, pinned OFL fonts + KaTeX `0.19.1`, QA + manifest |
+| **Audio, Captions & QA** | `studio/audio/`, `studio/captions/`, `studio/layout/`, `studio/design/`, `studio/qa/`, `studio/io_utils.py` | Kokoro/Edge-TTS, two-pass mastering (AAC `192k` HyperFrames in `hyperframes/assembly.py`, `160k` ManimGX in `audio/master.py`), `CaptionIR`/ASS, `PixelBox` adaptive solver, pinned OFL fonts + KaTeX `0.19.1`, shared atomic JSON/hashing (`io_utils.py`), QA + manifest |
+
+### Status Boundaries
+
+- **Active Product:** `studio/advanced/` (incl. Shot mode), `studio/mathcore/`, `studio/engineering_math/`, `studio/ai_ml/`, `studio/renderers/hyperframes/`, `docs/content/shot_catalog.json`.
+- **Active/Maintained K–12 & Shared Studio UI:** `studio/education/` (`studio_app.py` serves both K–12 and V6 capabilities; K–12 is parked in the adults-first shot roadmap).
+- **Shared Infrastructure:** `studio/io_utils.py` (`atomic_json`, `canonical_bytes`, `digest`), `studio/config.py`, `studio/paths.py`, `studio/ai/` (`scene_schema.py`, `validate_scene/`, `expr.py`, etc.), `studio/audio/`, `studio/captions/`, `studio/layout/`, `studio/design/`, `studio/providers/`, `studio/qa/`, `studio/provenance.py`, `studio/longform.py` + `studio/longform_engine/`, `studio/repair.py`, `studio/timeline.py`.
+- **Frozen-Legacy Compatibility:** `studio/ai/{schema,validate,multi_schema,validate_multi}.py` and `scenes/{ai_short,multi_scene}.py` (`ShortPlan`, `VideoPlan` 2.0/2.1).
+- **Development/QA Infrastructure & Archived:** `tests/`, `scripts/`, `acceptance/`, `.github/`; `archives/` is local/gitignored.
 
 ### Primary Extension Points
 - **New math/ML algorithm:** Add bounded function to `studio/mathcore/*` + independent reference method in `studio/mathcore/reference/*` + unit test in `tests/test_mathcore*.py`.

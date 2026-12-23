@@ -87,5 +87,5 @@ Inspect `REVIEW.md` and extracted frames directly across all scenes (including r
 - **Security & Isolation:** Zero `eval()`, `exec()`, `pickle.load`, `yaml.load`, or `shell=True`. Parse math expressions only through `studio/ai/expr.py` or `studio/education/safe_math.py`. Keep HTTP/CDP servers loopback-only (`127.0.0.1`).
 - **Free-Only AI Policy:** Enforce `free_only=True` in `studio/providers/` and `studio/advanced/director.py`; never bill paid APIs or let LLMs invent numbers.
 - **No Unnecessary Dependencies:** Work within `pyproject.toml` and `uv.lock`; run `uv lock --check` and `uv build --wheel` if dependencies change.
-- **Clean Naming & Archiving:** Name active modules and tests by functional role (no `_v2`, `_new`, `_final` suffixes). Move retired files into `archives/` (`.gitignore`d) and record them in `archives/ARCHIVE_MANIFEST.md`.
+- **Clean Naming & Archiving:** Name active modules and tests by functional role (no `_v2`, `_new`, `_final` suffixes). Move retired files into `archives/` (`.gitignore`d) and record them in `archives/ARCHIVE_MANIFEST.md` (local/gitignored, absent in clean checkouts).
 - **Single Build Directory Safety:** Do not run concurrent render jobs against the same explicit build directory; `.env` loads allowlisted keys at startup.

@@ -8,6 +8,34 @@ Math Shorts Studio generates mathematically verified, narration-synchronized edu
 
 ---
 
+## Start Here — Daily Production Runbook
+
+Run all commands from the repository root with `uv run --frozen`.
+
+| Workflow | Command | Inputs | Output | Guide |
+|---|---|---|---|---|
+| **1. Generate a Short** | `uv run --frozen python -m studio.advanced shot gaussian_elimination.regime.1 --output build/regime.json --format shorts_hd --theme dark` then `uv run --frozen python -m studio.pipeline --plan build/regime.json --backend hyperframes --format shorts_hd --theme dark` | `shot_id` from [`docs/content/shot_catalog.json`](docs/content/shot_catalog.json) | `build/regime.json` + `output/HF_regime_shorts_hd.mp4` + `REVIEW.md` | [`docs/content/README.md`](docs/content/README.md) |
+| **2. Batch / Roadmap Month** | `uv run --frozen python -m studio.advanced shots --month 1 --out-dir build/month1 --format shorts_hd --theme dark --workers 4` | `--month <1-36>` from [`docs/content/roadmap.json`](docs/content/roadmap.json) | `build/month1/<shot_id>.json` + `build/month1/summary.json` (exits non-zero if any shot fails) | [`studio/advanced/README.md`](studio/advanced/README.md) |
+| **3. Long-form Video** | `uv run --frozen python -m studio.pipeline --longform --topic "Fourier Series" --duration 300 --backend hyperframes` (add `--derive-short` for a 9:16 Short) | `--topic` or `--prompt`, `--duration` (e.g. `300`, `600`, `1200`), optional free-tier `--provider` | `output/LF_<slug>_widescreen_hd.mp4` (defaults `shorts_hd` to `widescreen_hd` with notice) | [`studio/README.md`](studio/README.md) |
+| **4. Studio UI** | `uv run --frozen python -m studio.pipeline --studio` | Open `http://127.0.0.1:8770/` (serves both K–12 and V6 Engineering Math / AI/ML domains) | Frozen drafts under `build/lesson_drafts/` + rendered MP4s in `output/` | [`studio/education/README.md`](studio/education/README.md) |
+
+Curated sample renders (13 MP4s) are kept locally in `output/samples/` (gitignored; moved from `output/output_samples_keep/`).
+
+---
+
+## Active Product vs. Frozen/Legacy Boundaries
+
+| Layer | Paths | Status |
+|---|---|---|
+| **Active Core Product** | `studio/advanced/`, `studio/mathcore/`, `studio/engineering_math/`, `studio/ai_ml/`, `studio/renderers/hyperframes/`, `docs/content/shot_catalog.json` | Active — 176 capabilities, 622/622 renderable shots |
+| **Active/Maintained K–12 & Shared Studio UI** | `studio/education/` (`studio_app.py` also hosts V6 domain selection) | Maintained — 20 K–12 capabilities (parked in adults-first shot roadmap) |
+| **Shared Core Infrastructure** | `studio/ai/{scene_schema,validate_scene,expr,math_truth,simulation,linked_models,world_model,visual_intelligence,env}.py`, `studio/io_utils.py`, `studio/config.py`, `studio/paths.py`, `studio/audio/`, `studio/captions/`, `studio/layout/`, `studio/design/`, `studio/providers/`, `studio/qa/`, `studio/provenance.py`, `studio/longform.py` + `studio/longform_engine/`, `studio/repair.py`, `studio/timeline.py` | Shared across workflows |
+| **Development / QA Infrastructure** | `tests/`, `scripts/`, `acceptance/`, `.github/` | Verification, catalog build, benchmarking, and CI |
+| **Frozen-Legacy Compatibility** | `studio/ai/{schema,validate,multi_schema,validate_multi}.py`, `scenes/{ai_short,multi_scene}.py` | Frozen — retained for `ShortPlan` / `VideoPlan` (2.0/2.1) compatibility |
+| **Archived** | `archives/` (local, gitignored) | Historical/superseded artifacts kept out of active code |
+
+---
+
 ## Domains
 
 1. **K–12 Educational Studio (`studio/education/`, `--studio`):** 20 curriculum capabilities across Classes 1–12 with exact rational/symbolic math, teacher-authored worked inputs, immutable draft locking, and a loopback (`127.0.0.1:8770`) web workspace.
@@ -18,7 +46,7 @@ Math Shorts Studio generates mathematically verified, narration-synchronized edu
 
 ## Verification Philosophy
 
-1. **Engines compute everything; LLMs compute nothing:** All displayed and spoken values come from `studio/mathcore/` or `studio/education/math_engine.py`. Optional AI providers default to `free_only=True` and fall back deterministically offline.
+1. **Engines compute everything; LLMs compute nothing:** All displayed and spoken values come from `studio/mathcore/` or `studio/education/math_engine/`. Optional AI providers default to `free_only=True` and fall back deterministically offline.
 2. **Independent differential oracles:** Every capability cross-checks engine outputs against an independent method (`SymPy`, `mpmath`, exact `Fraction`, brute-force enumeration, or finite differences) in `studio/mathcore/reference/`.
 3. **Traceable numbers & tamper-evident plans:** Spoken narration and cards reject uncomputed numbers (`untraceable_numbers()`), and saved `VideoPlanV3` JSON plans carry deterministic recomputation hashes (`verify_plan()`).
 4. **Spoken-deadline DOM contracts:** Visual transitions (`<bookmark/>` events) are audited at exact decoded capture frames via headless Chromium DOM snapshots (`semantic_timeline.py`, `capture.py`).
