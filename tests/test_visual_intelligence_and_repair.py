@@ -3,14 +3,11 @@
 from __future__ import annotations
 
 import json
-import math
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Any
 
-import numpy as np
 from PIL import Image, ImageDraw
 
 import sys
@@ -38,7 +35,6 @@ from studio.design.spec import default_design_spec
 from studio.layout.solver import compute_adaptive_zones, fit_axes_pixel_box
 from studio.provenance import (
     build_and_write_manifest,
-    finalize_manifest_qa,
     inspect_manifest_verification,
 )
 from studio.qa.engine import audit_educational_quality

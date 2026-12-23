@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import math
-from pathlib import Path
 import unittest
 
 from studio.ai.scene_schema import (

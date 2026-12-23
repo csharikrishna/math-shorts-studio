@@ -32,7 +32,7 @@ from studio.captions.model import CaptionCue, CaptionIR, CaptionWord
 from studio.design.spec import default_design_spec
 from studio.provenance import build_and_write_manifest, verify_manifest_matches_mp4
 from studio.qa.engine import audit_educational_quality, verify_caption_synchronization
-from studio.qa.frames import FrameAuditResult, plan_scene_aware_timestamps
+from studio.qa.frames import plan_scene_aware_timestamps
 from studio.renderers.scene_state import SceneRuntimeState, advance_scene_state
 from studio.registry import get_default_registry, verify_registry_contracts
 from studio.renderers.hyperframes.compiler import compile_plan_to_html

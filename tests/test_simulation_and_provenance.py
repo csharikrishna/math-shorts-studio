@@ -10,13 +10,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import numpy as np
-
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from studio.ai.linked_models import LinkedMathModelSpec, evaluate_linked_math_model, find_spectral_peaks
+from studio.ai.linked_models import LinkedMathModelSpec, evaluate_linked_math_model
 from studio.ai.simulation import compute_driven_frequency_response, integrate_ode_system
 from studio.ai.scene_schema import AnimationEvent, SceneObject, SceneV3, StructuredClaim, VideoPlanV3
 from studio.ai.validate_scene import validate_scene_plan

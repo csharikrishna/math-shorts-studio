@@ -1,6 +1,5 @@
 """Core unit tests for safe expression evaluation, script parsing, audio filters, and plan validation."""
 
-from pathlib import Path
 import unittest
 
 from studio.ai.expr import ExprError, compile_expr

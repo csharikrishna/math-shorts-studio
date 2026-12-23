@@ -7,7 +7,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from studio.ai.knowledge import ChapterSpec, KnowledgeNode, KnowledgeTree, LongFormPlan
 from studio.ai.math_truth import (
     compose_expressions,
     definite_integral,
@@ -47,7 +46,7 @@ from studio.design.spec import NAMED_LOOKS, default_design_spec, export_design_m
 from studio.qa.engine import audit_educational_quality
 from studio.registry import adapt_composition_for_aspect, capabilities_prompt_summary, get_default_registry
 from studio.renderers.hyperframes_backend import compile_plan_to_html, validate_safe_relpath
-from studio.storage.cache import ArtifactCache, JobStore
+from studio.storage.cache import ArtifactCache
 from studio.storyboard import export_review_md, export_storyboard_md, storyboard_from_scene_plan
 
 

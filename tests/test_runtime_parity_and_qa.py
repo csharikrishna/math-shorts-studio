@@ -4,7 +4,6 @@ scene-aware frame QA, Markov stochastic math verification, dependency caching, a
 
 from __future__ import annotations
 
-import json
 import subprocess
 import sys
 import tempfile
@@ -30,13 +29,12 @@ from studio.ai.scene_schema import (
 )
 from studio.ai.validate_scene import validate_scene_plan
 from studio.audio.tts import SyncedBeat, find_ffmpeg
-from studio.captions import build_caption_ir, export_ass
+from studio.captions import build_caption_ir
 from studio.creative.dialogue import detect_narrative_anti_patterns, detect_unpronounced_identifiers
 from studio.creative.script_ir import (
     NarrationBeatIR,
     ScriptIR,
     approve_script_ir,
-    commit_script_revision,
     lock_script_to_plan,
     revise_beat_text,
     split_anchors_and_spoken_text,
@@ -53,7 +51,7 @@ from studio.qa.frames import inspect_video_scene_aware
 from studio.registry import get_default_registry, verify_registry_contracts
 from studio.registry.base import ComponentSpec
 from studio.renderers.hyperframes.compiler import compile_plan_to_html
-from studio.renderers.scene_state import advance_scene_state, evaluate_plan_states, materialize_carry_objects
+from studio.renderers.scene_state import evaluate_plan_states, materialize_carry_objects
 from studio.storage.cache import compute_dependency_fingerprints, validate_sidecar_bundle
 from studio.timeline import AudioTimeline, MasterTimeline
 

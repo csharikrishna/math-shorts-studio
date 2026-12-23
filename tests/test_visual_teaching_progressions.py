@@ -6,7 +6,6 @@ import tempfile
 import unittest
 from fractions import Fraction
 from pathlib import Path
-from types import SimpleNamespace
 
 from studio.education.visual_progressions import sharing_states, row_counts, percent_model
 from studio.layout.teaching_panels import allocate_panels

@@ -4,7 +4,6 @@ dynamical stability truth checks, honest 10-category QA, and cache dependency in
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 import sys
 import tempfile
@@ -13,7 +12,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from studio.ai.math_truth import markov_chain_trajectory, verify_eigenvalue_stability_regime
-from studio.ai.scene_schema import AnimationEvent, ConstructionOp, ConstructionParams, SceneObject, SceneV3, StructuredClaim, VideoPlanV3
+from studio.ai.scene_schema import AnimationEvent, SceneObject, SceneV3, VideoPlanV3
 from studio.ai.validate_scene import validate_scene_plan
 from studio.audio.tts import AudioTimeline, SyncedBeat
 from studio.captions import CAPTION_PRESETS, build_caption_ir, export_ass, normalize_caption_style

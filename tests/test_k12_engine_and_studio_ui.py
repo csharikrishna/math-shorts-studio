@@ -7,7 +7,7 @@ import unittest
 import urllib.request
 
 from studio.ai.linked_models import LinkedMathModelSpec
-from studio.ai.scene_schema import AnimationEvent, SceneObject, SceneV3, VideoPlanV3
+from studio.ai.scene_schema import SceneObject, SceneV3, VideoPlanV3
 from studio.ai.visual_intelligence import humanize_visible_label, infer_beat_visual_decision, verify_beat_narration_semantics
 from studio.education import (
     CBSE_MATH_INDEX,

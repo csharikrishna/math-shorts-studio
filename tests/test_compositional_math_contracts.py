@@ -1,10 +1,8 @@
 """Contracts and integration tests for composable mathematical teaching primitives."""
 from __future__ import annotations
 
-import copy
 import itertools
 import json
-import math
 import tempfile
 import unittest
 from fractions import Fraction

@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from studio.education.teaching_steps import linear_states
-from studio.education.director import TeachingDirective, module_bridge
+from studio.education.director import module_bridge
 from studio.education.planner import generate_k12_lesson_plan
 from studio.education.profiles import LessonRequest
 from studio.education.reviewed_lesson import build_reviewed_draft, read_render_draft

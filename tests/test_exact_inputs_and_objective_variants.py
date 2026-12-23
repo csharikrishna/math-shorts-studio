@@ -12,9 +12,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch, Mock
 
-from studio.education.capabilities import MATH_CAPABILITIES, resolve_topic_capability
+from studio.education.capabilities import MATH_CAPABILITIES
 from studio.education.worked_inputs import FIELDS, EXAMPLES, input_contract, validate_worked_inputs
-from studio.education.objective_variants import VARIANTS, select_variant
+from studio.education.objective_variants import VARIANTS
 from studio.education.math_engine import generate_worked_example, generate_practice_question
 from studio.education.planner import generate_k12_lesson_plan
 from studio.education.profiles import LessonRequest
