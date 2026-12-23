@@ -89,6 +89,31 @@ class EncoderWatchdogTests(unittest.TestCase):
 
 
 class AudioClockTests(unittest.TestCase):
+    def test_master_video_uses_192k_aac_and_300s_timeout(self):
+        from unittest.mock import patch
+        from studio.audio import master
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            raw_v = root / "raw.mp4"
+            voice = root / "voice.wav"
+            bgm = root / "bgm.wav"
+            out = root / "out.mp4"
+            for p in (raw_v, voice, bgm, out):
+                p.write_bytes(b"")
+            with (
+                patch.object(master, "find_ffmpeg", return_value="ffmpeg"),
+                patch.object(master, "_pick_encoder", return_value=("libx264", ["-c:v", "libx264"])),
+                patch.object(master, "_has_audio_stream", return_value=False),
+                patch.object(master, "measure_loudnorm_filter", return_value="loudnorm=I=-15.0:TP=-3.0:LRA=7.0"),
+                patch.object(master.subprocess, "run") as run_mock,
+            ):
+                master.master_video(raw_v, voice, bgm, out)
+            self.assertEqual(run_mock.call_count, 1)
+            cmd = run_mock.call_args.args[0]
+            ba_idx = cmd.index("-b:a")
+            self.assertEqual(cmd[ba_idx + 1], "192k")
+            self.assertEqual(run_mock.call_args.kwargs["timeout"], 300)
+
     def test_kokoro_and_edge_overrides_are_not_confused(self):
         import os
         from unittest.mock import patch

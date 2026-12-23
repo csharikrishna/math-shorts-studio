@@ -227,7 +227,7 @@ def master_video(
             "-shortest",
             "-c:a", "aac",
             "-ar", "48000",
-            "-b:a", "160k",
+            "-b:a", "192k",
             "-movflags", "+faststart",
             str(output_mp4),
         ],
