@@ -12,13 +12,13 @@ Status vocabulary (never upgraded by an LLM):
 from __future__ import annotations
 
 from functools import lru_cache
-import hashlib
 import json
 import math
 import re
 from typing import Any
 
 from studio.advanced.capability import Capability, Check, CapabilityInputError
+from studio.io_utils import canonical_json as _canonical_json, digest as _digest
 from studio.mathcore._util import jsonable
 
 MAX_EVIDENCE_BYTES = 400_000
@@ -29,11 +29,13 @@ class VerificationError(ValueError):
 
 
 def canonical_json(obj: Any) -> str:
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    # Advanced evidence digests historically use ensure_ascii=True; pin it here
+    # so existing evidence_sha256 hashes never drift across non-ASCII math symbols.
+    return _canonical_json(obj, ensure_ascii=True)
 
 
 def digest(obj: Any) -> str:
-    return hashlib.sha256(canonical_json(obj).encode("utf-8")).hexdigest()
+    return _digest(obj, ensure_ascii=True)
 
 
 def compute_evidence(cap: Capability, inputs: dict[str, Any]) -> dict[str, Any]:

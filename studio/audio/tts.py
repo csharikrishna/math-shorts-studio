@@ -598,6 +598,11 @@ def _rate_to_speed(rate: str) -> float:
         return 1.0
 
 
+def is_kokoro_voice(value: str | None) -> bool:
+    """Recognize Kokoro English voice identifiers, not Edge neural voice names."""
+    return isinstance(value, str) and re.fullmatch(r"[ab][fm]_[a-z0-9_]+", value) is not None
+
+
 # ---------------------------------------------------------------------------
 # Timeline assembly
 # ---------------------------------------------------------------------------
@@ -632,7 +637,6 @@ def build_voice_timeline(
         engine = "edge"
 
     from studio.audio.pronounce import normalize_for_speech_with_map
-    from studio.creative.dialogue import is_kokoro_voice
 
     if is_kokoro_voice(voice):
         kokoro_voice, voice = voice, "en-US-AndrewNeural"

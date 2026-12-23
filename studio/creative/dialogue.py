@@ -6,6 +6,7 @@ import re
 import os
 from dataclasses import dataclass
 
+from studio.audio.tts import BOOKMARK_RE, is_kokoro_voice
 from studio.creative.models import NarrationMode, SpeakerRole
 
 
@@ -125,8 +126,6 @@ def detect_banned_cliches(text: str) -> list[str]:
 
 def detect_unpronounced_identifiers(text: str) -> list[str]:
     """Detect raw code/underscore tokens like x_dot or mat_a in spoken prose (excluding bookmarks)."""
-    from studio.audio.tts import BOOKMARK_RE
-
     stripped = BOOKMARK_RE.sub(" ", text)
     return sorted(set(_RAW_IDENT_RE.findall(stripped)))
 
@@ -166,11 +165,6 @@ def format_dialogue_instructions(mode: NarrationMode) -> str:
         f"ANTI-FILLER POLICY: Never use greetings, host banter, empty agreement, or phrases like: "
         + "; ".join(f'"{c}"' for c in BANNED_CLICHES[:8])
     )
-
-
-def is_kokoro_voice(value: str | None) -> bool:
-    """Recognize Kokoro English voice identifiers, not Edge neural voice names."""
-    return isinstance(value, str) and re.fullmatch(r"[ab][fm]_[a-z0-9_]+", value) is not None
 
 
 def resolve_speaker_voices(

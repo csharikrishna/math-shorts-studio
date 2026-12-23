@@ -284,6 +284,50 @@ class RepositoryIntegrityTests(unittest.TestCase):
                     oversized.append(f"{py.relative_to(ROOT).as_posix()}: {n_lines} LOC")
         self.assertEqual(oversized, [], f"Found oversized Python modules: {oversized}")
 
+    def test_canonical_json_and_digest_preserve_non_ascii_contracts(self):
+        import hashlib
+        from studio import io_utils
+        from studio.advanced import verification
+
+        payload = {"b": "π − α → β", "a": [1, 2.5]}
+        expected_utf8 = json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+        )
+        expected_ascii = json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
+        )
+        self.assertEqual(io_utils.canonical_json(payload), expected_utf8)
+        self.assertEqual(io_utils.canonical_bytes(payload), expected_utf8.encode("utf-8"))
+        self.assertEqual(
+            io_utils.digest(payload),
+            hashlib.sha256(expected_utf8.encode("utf-8")).hexdigest(),
+        )
+        self.assertEqual(verification.canonical_json(payload), expected_ascii)
+        self.assertEqual(
+            verification.digest(payload),
+            hashlib.sha256(expected_ascii.encode("utf-8")).hexdigest(),
+        )
+        self.assertNotEqual(io_utils.digest(payload), verification.digest(payload))
+
+    def test_audio_package_does_not_import_creative(self):
+        from studio.audio import tts
+        from studio.creative import dialogue
+
+        self.assertIs(dialogue.is_kokoro_voice, tts.is_kokoro_voice)
+        self.assertTrue(tts.is_kokoro_voice("af_heart"))
+        self.assertFalse(tts.is_kokoro_voice("en-US-AndrewNeural"))
+        offenders: list[str] = []
+        for py in sorted((ROOT / "studio" / "audio").rglob("*.py")):
+            tree = ast.parse(py.read_text(encoding="utf-8-sig"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("studio.creative"):
+                    offenders.append(f"{py.relative_to(ROOT).as_posix()}:{node.lineno}")
+                elif isinstance(node, ast.Import):
+                    for alias in node.names:
+                        if alias.name.startswith("studio.creative"):
+                            offenders.append(f"{py.relative_to(ROOT).as_posix()}:{node.lineno}")
+        self.assertEqual(offenders, [])
+
 
 if __name__ == "__main__":
     unittest.main()

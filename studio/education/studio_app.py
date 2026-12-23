@@ -1,4 +1,8 @@
-"""Loopback-only reviewed K-12 lesson workspace and bounded production jobs."""
+"""Loopback-only shared Studio workspace (K-12 reviewed lessons and V6 Engineering Math / AI-ML).
+
+Intentionally retained under ``studio.education`` to avoid churn across ``studio.pipeline``,
+``workspace_ui/``, and test monkeypatching targets.
+"""
 from __future__ import annotations
 
 import json

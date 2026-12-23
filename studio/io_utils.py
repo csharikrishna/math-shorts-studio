@@ -9,20 +9,25 @@ from pathlib import Path
 from typing import Any
 
 
-def canonical_bytes(value: Any) -> bytes:
-    """Serialize *value* deterministically as UTF-8 JSON bytes (no NaN/Infinity)."""
+def canonical_json(value: Any, *, ensure_ascii: bool = False) -> str:
+    """Serialize *value* deterministically as a canonical JSON string (no NaN/Infinity)."""
     return json.dumps(
         value,
         sort_keys=True,
         separators=(",", ":"),
-        ensure_ascii=False,
+        ensure_ascii=ensure_ascii,
         allow_nan=False,
-    ).encode("utf-8")
+    )
 
 
-def digest(value: Any) -> str:
-    """Return the SHA-256 hex digest of ``canonical_bytes(value)``."""
-    return hashlib.sha256(canonical_bytes(value)).hexdigest()
+def canonical_bytes(value: Any, *, ensure_ascii: bool = False) -> bytes:
+    """Serialize *value* deterministically as UTF-8 JSON bytes (no NaN/Infinity)."""
+    return canonical_json(value, ensure_ascii=ensure_ascii).encode("utf-8")
+
+
+def digest(value: Any, *, ensure_ascii: bool = False) -> str:
+    """Return the SHA-256 hex digest of ``canonical_bytes(value, ensure_ascii=ensure_ascii)``."""
+    return hashlib.sha256(canonical_bytes(value, ensure_ascii=ensure_ascii)).hexdigest()
 
 
 def atomic_json(path: Path, value: Any) -> None:
