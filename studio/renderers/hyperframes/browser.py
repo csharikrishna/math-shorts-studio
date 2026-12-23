@@ -141,6 +141,7 @@ def close_process(proc: subprocess.Popen, *, timeout: float = 5.0) -> None:
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 check=False,
+                timeout=10,
             )
         if proc.poll() is None:
             proc.terminate()
@@ -153,6 +154,7 @@ def close_process(proc: subprocess.Popen, *, timeout: float = 5.0) -> None:
                         stdout=subprocess.DEVNULL,
                         stderr=subprocess.DEVNULL,
                         check=False,
+                        timeout=10,
                     )
                 if proc.poll() is None:
                     proc.kill()
@@ -165,6 +167,7 @@ def close_process(proc: subprocess.Popen, *, timeout: float = 5.0) -> None:
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 check=False,
+                timeout=10,
             )
     finally:
         for stream in (proc.stdin, proc.stdout, proc.stderr):

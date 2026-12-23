@@ -221,6 +221,7 @@ class HybridRenderBackend(RenderBackend):
                 ],
                 check=True,
                 capture_output=True,
+                timeout=300,
             )
             rebased_beats = [
                 SyncedBeat(
@@ -297,6 +298,7 @@ class HybridRenderBackend(RenderBackend):
                     check=True,
                     capture_output=True,
                     text=True,
+                    timeout=300,
                 )
                 seg_mp4 = raw_seg
             seg_raw_mp4s.append(seg_mp4)
@@ -353,6 +355,7 @@ class HybridRenderBackend(RenderBackend):
             ],
             check=True,
             capture_output=True,
+            timeout=300,
         )
         from studio.audio.demo_signals import apply_plan_audio_demos
 

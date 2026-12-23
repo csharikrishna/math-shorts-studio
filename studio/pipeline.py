@@ -178,7 +178,7 @@ def run_pipeline(
             "--preset", "ultrafast", "--crf", "12",
             "-o", str(raw_mp4),
         ]
-        proc = subprocess.run(cmd, env=env, capture_output=True, text=True)
+        proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=600)
         print(proc.stdout.strip())
         if proc.returncode != 0:
             print(proc.stderr)
@@ -327,67 +327,91 @@ def main() -> None:
     # Progress must be visible live even when output goes to a log file or pipe
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(line_buffering=True)
-    parser = argparse.ArgumentParser(description="Math Shorts Studio: local K-12 workspace and autonomous math video engine")
-    parser.add_argument("script", type=Path, nargs="?", help="Hand-written scene file (omit when using --topic/--prompt/--plan)")
-    parser.add_argument("--scene", type=str, default=None, help="Scene class name")
-    parser.add_argument("--topic", type=str, help="Math field (e.g. 'Chaos Theory') or topic; AI director picks the hook")
-    parser.add_argument("--prompt", type=str, help="Explicit concept for AI director to script and stage")
-    parser.add_argument("--ai", action="store_true", help="Use the AI director (implied by --topic/--prompt)")
-    parser.add_argument("--plan", type=Path, help="Render an existing plan JSON (no AI provider call)")
-    parser.add_argument("--provider", type=str, default="gemini", choices=["gemini", "nvidia", "openrouter", "ollama", "llamacpp"], help="AI provider (default: gemini)")
-    parser.add_argument("--engine", type=str, default="composable", choices=["composable", "v3", "v2", "legacy"], help="composable (or v3): object-event VideoPlanV3 (default); v2: multi-scene VideoPlan; legacy: ShortPlan")
-    parser.add_argument("--allow-paid", action="store_true", help="Disable strict free-only model enforcement")
-    parser.add_argument("--model", type=str, default=None, help="AI model override")
-    parser.add_argument("--format", type=str, default="shorts_hd", choices=list(FORMATS))
-    parser.add_argument("--theme", type=str, default="midnight_studio", choices=[*list(THEMES), "editorial_light", "cinematic_dark"])
-    parser.add_argument("--voice", type=str, default="en-US-AndrewNeural")
-    parser.add_argument("--rate", type=str, default="-4%")
-    parser.add_argument("--pitch", type=str, default="-2Hz", help="edge-tts pitch offset, e.g. -2Hz for a warmer read")
-    parser.add_argument("--tts", type=str, default="kokoro", choices=["edge", "kokoro"], help="kokoro (local 82M neural TTS, falls back to edge if not installed)")
-    parser.add_argument("--no-edge-fallback", action="store_true", help="Fail instead of falling back to network edge-tts if kokoro fails")
-    parser.add_argument("--longform", action="store_true", help="Generate autonomous multi-chapter long-form video from --topic")
-    parser.add_argument("--duration", type=float, default=300.0, help="Target duration in seconds for --longform (e.g. 300, 600, 1200)")
-    parser.add_argument("--audience", type=str, default="general", choices=["school", "beginner", "undergraduate", "advanced", "general"])
-    parser.add_argument("--look", type=str, default="none", choices=list(LOOKS), help="Cinematic grade + vignette + grain")
-    parser.add_argument("--backend", type=str, default=os.environ.get("STUDIO_BACKEND", "manimgx"), choices=["manimgx", "hyperframes", "hybrid"], help="Video render backend (default: manimgx GPU; hybrid routes per scene)")
-    parser.add_argument(
+    parser = argparse.ArgumentParser(
+        description="Math Shorts Studio: verified math video engine and local Studio UI (K-12, Engineering Math & AI/ML)",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""Common workflows:
+  # Shot mode (Engineering Math / AI/ML Shorts)
+  python -m studio.advanced shot gaussian_elimination.regime.1 --output build/shot.json --format shorts_hd --theme dark
+  python -m studio.pipeline --plan build/shot.json --backend hyperframes --format shorts_hd --theme dark
+
+  # Batch roadmap month
+  python -m studio.advanced shots --month 1 --out-dir build/month1 --format shorts_hd --theme dark --workers 4
+
+  # Long-form documentary (+ optional derived 9:16 Short)
+  python -m studio.pipeline --longform --topic "Gradient Descent" --duration 300 --backend hyperframes --derive-short
+
+  # Local Educational Studio UI (K-12 + Engineering Math / AI/ML)
+  python -m studio.pipeline --studio
+""",
+    )
+    input_grp = parser.add_argument_group("Input / Workflow")
+    input_grp.add_argument("script", type=Path, nargs="?", help="Hand-written scene file (omit when using --topic/--prompt/--plan)")
+    input_grp.add_argument("--scene", type=str, default=None, help="Scene class name")
+    input_grp.add_argument("--plan", type=Path, help="Render an existing plan JSON (no AI provider call)")
+    input_grp.add_argument("--topic", type=str, help="Math field (e.g. 'Chaos Theory') or topic; AI director picks the hook")
+    input_grp.add_argument("--prompt", type=str, help="Explicit concept for AI director to script and stage")
+    input_grp.add_argument("--ai", action="store_true", help="Use the AI director (implied by --topic/--prompt)")
+    input_grp.add_argument("--longform", action="store_true", help="Generate autonomous multi-chapter long-form video from --topic")
+    input_grp.add_argument("--duration", type=float, default=300.0, help="Target duration in seconds for --longform (e.g. 300, 600, 1200)")
+    input_grp.add_argument("--derive-short", action="store_true", help="Derive a native recomposed 9:16 Short when running --longform")
+    input_grp.add_argument("--studio", action="store_true", help="Launch local Educational Studio web UI on 127.0.0.1 (K-12 + Engineering Math / AI/ML)")
+    input_grp.add_argument("--benchmark-backends", action="store_true", help="Render both ManimGX and HyperFrames for --plan comparison")
+
+    ai_grp = parser.add_argument_group("AI Director & Pedagogy")
+    ai_grp.add_argument("--provider", type=str, default="gemini", choices=["gemini", "nvidia", "openrouter", "ollama", "llamacpp"], help="AI provider (default: gemini)")
+    ai_grp.add_argument("--engine", type=str, default="composable", choices=["composable", "v3", "v2", "legacy"], help="composable (or v3): object-event VideoPlanV3 (default); v2: multi-scene VideoPlan; legacy: ShortPlan")
+    ai_grp.add_argument("--allow-paid", action="store_true", help="Disable strict free-only model enforcement")
+    ai_grp.add_argument("--model", type=str, default=None, help="AI model override")
+    ai_grp.add_argument("--audience", type=str, default="general", choices=["school", "beginner", "undergraduate", "advanced", "general"])
+    ai_grp.add_argument(
         "--narration-mode",
         type=str,
         default="single_educator",
         choices=["single_educator", "conversational_explainer", "socratic", "discussion", "documentary", "technical_instructor"],
         help="Pedagogical narration or multi-speaker dialogue style",
     )
-    parser.add_argument("--derive-short", action="store_true", help="Derive a native recomposed 9:16 Short when running --longform")
-    parser.add_argument("--benchmark-backends", action="store_true", help="Render both ManimGX and HyperFrames for --plan comparison")
-    parser.add_argument("--no-creative-director", action="store_true", help="Skip separate CreativeDirector brief/script stages")
-    parser.add_argument("--ui", type=str, default=os.environ.get("STUDIO_UI", "minimal"), choices=["minimal", "card", "neon"], help="Legacy UI style preset")
-    parser.add_argument(
+    ai_grp.add_argument("--no-creative-director", action="store_true", help="Skip separate CreativeDirector brief/script stages")
+    ai_grp.add_argument("--grade", type=int, default=None, help="Deprecated/unused on CLI; use --studio for K-12 grade scoping")
+    ai_grp.add_argument("--board", type=str, default="CBSE/NCERT", help="Deprecated/unused on CLI; use --studio for K-12 board scoping")
+
+    render_grp = parser.add_argument_group("Rendering & Look")
+    render_grp.add_argument("--backend", type=str, default=os.environ.get("STUDIO_BACKEND", "manimgx"), choices=["manimgx", "hyperframes", "hybrid"], help="Video render backend (default: manimgx for compatibility; use hyperframes for Shot/V6 and K-12 V3 plans; hybrid routes per scene)")
+    render_grp.add_argument("--format", type=str, default="shorts_hd", choices=list(FORMATS))
+    render_grp.add_argument("--theme", type=str, default="midnight_studio", choices=[*list(THEMES), "editorial_light", "cinematic_dark"])
+    render_grp.add_argument("--look", type=str, default="none", choices=list(LOOKS), help="Cinematic grade + vignette + grain")
+    render_grp.add_argument("--lut", type=Path, default=None, help="Optional .cube LUT applied before the look")
+    render_grp.add_argument("--ui", type=str, default=os.environ.get("STUDIO_UI", "minimal"), choices=["minimal", "card", "neon"], help="Legacy UI style preset")
+    render_grp.add_argument("--allow-layout-warnings", action="store_true")
+    render_grp.add_argument("--output-stem", type=str, default=None, help="Optional custom output file stem")
+
+    audio_grp = parser.add_argument_group("Audio & Captions")
+    audio_grp.add_argument("--tts", type=str, default="kokoro", choices=["edge", "kokoro"], help="TTS engine: kokoro (default local 82M neural TTS, falls back to edge if unavailable) or edge (network edge-tts)")
+    audio_grp.add_argument("--voice", type=str, default="en-US-AndrewNeural", help="Voice id (edge-tts voice name when --tts edge or fallback; Kokoro uses its configured speaker mapping)")
+    audio_grp.add_argument("--rate", type=str, default="-4%")
+    audio_grp.add_argument("--pitch", type=str, default="-2Hz", help="edge-tts pitch offset, e.g. -2Hz for a warmer read")
+    audio_grp.add_argument("--no-edge-fallback", action="store_true", help="Fail instead of falling back to network edge-tts if kokoro fails")
+    audio_grp.add_argument(
         "--caption-style",
         type=str,
         default=os.environ.get("STUDIO_CAPTION_STYLE") or None,
         choices=CAPTION_STYLE_CHOICES,
         help="Unified caption style preset (default: editorial for widescreen, minimal/kinetic for Shorts)",
     )
-    parser.add_argument("--lut", type=Path, default=None, help="Optional .cube LUT applied before the look")
-    parser.add_argument("--allow-layout-warnings", action="store_true")
-    parser.add_argument("--output-stem", type=str, default=None, help="Optional custom output file stem")
-    parser.add_argument("--grade", type=int, default=None, help="Optional K-12 class/grade level (1-12)")
-    parser.add_argument("--board", type=str, default="CBSE/NCERT", help="Curriculum board (e.g. CBSE/NCERT, curriculum_neutral)")
-    parser.add_argument("--studio", action="store_true", help="Launch local K-12 Educational Studio web UI on 127.0.0.1")
     args = parser.parse_args()
 
     if args.studio:
         import time as _time
         from studio.education.studio_app import create_studio_server
         srv, url = create_studio_server(port=8770, use_llm=True)
-        print(f"K-12 Educational Studio running at {url} (Ctrl+C to stop)")
+        print(f"Educational Studio (K-12 + Engineering Math / AI/ML) running at {url} (Ctrl+C to stop)")
         try:
             while True:
                 _time.sleep(0.5)
         except KeyboardInterrupt:
             srv.shutdown()
             srv.server_close()
-        return 0
+        return
 
     theme_resolved = resolve_look(args.theme).name
     common = dict(
@@ -412,7 +436,7 @@ def main() -> None:
         from studio.renderers import benchmark_backends
 
         p3 = materialize_constructions(VideoPlanV3.model_validate_json(args.plan.read_text(encoding="utf-8")))
-        res_list = benchmark_backends(p3, slug=args.plan.stem, format_name=args.format, look_name=args.theme, out_dir=_default_output_dir())
+        res_list = benchmark_backends(p3, slug=args.plan.stem, format_name=args.format, look_name=theme_resolved, out_dir=_default_output_dir())
         for r in res_list:
             print(f"[benchmark] backend={r.backend} time={r.render_time_s}s size={r.file_size_bytes}B rss={r.peak_rss_mb}MB dur={r.duration_s}s out={r.video_path}")
         return
@@ -435,11 +459,14 @@ def main() -> None:
             free_only=not args.allow_paid,
             on_progress=lambda m: print(f"[longform] {m}", flush=True),
         )
+        lf_format = "widescreen_hd" if args.format == "shorts_hd" else args.format
+        if args.format == "shorts_hd":
+            print("[longform] Note: overriding default --format shorts_hd to widescreen_hd for long-form output.", flush=True)
         res = build_longform_video(
             slugify(topic_str),
             lf_plan,
             ch_plans,
-            format_name="widescreen_hd" if args.format == "shorts_hd" else args.format,
+            format_name=lf_format,
             tts_engine=args.tts,
             allow_edge_fallback=not args.no_edge_fallback,
             voice=args.voice,

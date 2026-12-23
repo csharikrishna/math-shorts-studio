@@ -353,6 +353,7 @@ def build_longform_video(
         [ffmpeg_bin, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(tmp_mp4)],
         check=True,
         capture_output=True,
+        timeout=600,
     )
     os.replace(tmp_mp4, final_mp4)
 

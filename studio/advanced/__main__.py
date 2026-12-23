@@ -2,13 +2,19 @@
 
     python -m studio.advanced list [--domain ai_ml]
     python -m studio.advanced describe ml.transformers.scaled_attention
-    python -m studio.advanced plan <capability> --output plan.json [--inputs in.json] [--audience ...] [--duration 150]
+    python -m studio.advanced plan <capability> --output plan.json [--inputs in.json] [--audience ...] [--duration 150] [--style ...] [--llm]
     python -m studio.advanced shot <shot_id> --output plan.json [--format shorts_hd] [--theme dark]
-    python -m studio.advanced shots --month 1 --out-dir build/month1 [--format shorts_hd] [--theme dark]
+    python -m studio.advanced shots --month 1 --out-dir build/month1 [--format shorts_hd] [--theme dark] [--workers 4]
     python -m studio.advanced verify plan.json
     python -m studio.advanced coverage [--out-dir acceptance/v6]
 
-Render a plan with:  python -m studio.pipeline --plan plan.json --backend hyperframes --format <same format>
+Note: `plan` refuses to overwrite an existing --output file; `shot` overwrites --output.
+`shots` writes summary.json and exits 1 if any shot build fails.
+
+Related `studio.pipeline` workflows:
+    python -m studio.pipeline --plan plan.json --backend hyperframes --format <same format>
+    python -m studio.pipeline --longform --topic "..." [--duration 300] [--derive-short]
+    python -m studio.pipeline --studio
 """
 
 from __future__ import annotations
@@ -132,6 +138,7 @@ def _cmd_shots(args) -> None:
     if failed:
         for f in failed[:10]:
             print(f"  FAILED {f['shot_id']}: {f['reason']}", file=sys.stderr)
+        raise SystemExit(1)
 
 
 def main(argv: list[str] | None = None) -> None:

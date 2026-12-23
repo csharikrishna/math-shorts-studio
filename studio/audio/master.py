@@ -233,6 +233,7 @@ def master_video(
         ],
         check=True,
         capture_output=True,
+        timeout=300,
     )
     # Report final file size
     size_mb = Path(output_mp4).stat().st_size / 1_048_576
