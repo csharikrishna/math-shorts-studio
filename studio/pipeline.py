@@ -239,17 +239,34 @@ MULTI_SCENE_SCRIPT = scene_script_path("multi_scene.py")
 COMPOSABLE_SCENE_SCRIPT = scene_script_path("composable_scene.py")
 
 
+def _resolve_default_voice(tts_engine: str, voice: str | None) -> str:
+    """Pair default voice with the selected TTS engine when --voice is omitted."""
+    if voice:
+        return voice
+    if tts_engine == "kokoro":
+        return os.environ.get("STUDIO_KOKORO_VOICE") or "am_michael"
+    return "en-US-AndrewNeural"
+
+
+def _resolve_plan_backend(raw: dict, explicit_backend: str | None) -> str:
+    """Choose the default render backend for a plan when none is explicitly set."""
+    backend = (explicit_backend or os.environ.get("STUDIO_BACKEND") or "").strip().lower()
+    if not backend:
+        return "hyperframes" if raw.get("schema_version") == "3.0" else "manimgx"
+    if backend == "auto":
+        return "hybrid"
+    if backend not in ("manimgx", "hyperframes", "hybrid"):
+        raise ValueError(f"Unknown render backend: {backend}")
+    return backend
+
+
 def run_plan(plan_path: Path, **kwargs) -> Path:
     """Validate saved plans and dispatch to the requested compatible backend."""
     plan_path = plan_path.resolve()
     raw = json.loads(plan_path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         raise ValueError("Expected a JSON plan object.")
-    backend = str(kwargs.pop("backend", None) or os.environ.get("STUDIO_BACKEND", "manimgx")).lower()
-    if backend == "auto":
-        backend = "hybrid"
-    if backend not in ("manimgx", "hyperframes", "hybrid"):
-        raise ValueError(f"Unknown render backend: {backend}")
+    backend = _resolve_plan_backend(raw, kwargs.pop("backend", None))
     stem_override = kwargs.pop("output_stem", None)
     if stem_override is not None:
         _validate_output_stem(stem_override)
@@ -281,7 +298,7 @@ def run_plan(plan_path: Path, **kwargs) -> Path:
                 build_dir=_default_build_dir() / f"{'backend_hyperframes' if backend == 'hyperframes' else 'hybrid'}_{stem}_{fmt}",
                 tts_engine=kwargs.get("tts_engine") or "kokoro",
                 allow_edge_fallback=kwargs.get("allow_edge_fallback", True),
-                voice=kwargs.get("voice") or "en-US-AndrewNeural",
+                voice=_resolve_default_voice(kwargs.get("tts_engine") or "kokoro", kwargs.get("voice")),
                 rate=kwargs.get("rate") or "-4%", pitch=kwargs.get("pitch") or "-2Hz",
             )
             # The renderer owns its QA/provenance manifest; never overwrite it here.
@@ -356,6 +373,8 @@ def main() -> None:
     input_grp.add_argument("--duration", type=float, default=300.0, help="Target duration in seconds for --longform (e.g. 300, 600, 1200)")
     input_grp.add_argument("--derive-short", action="store_true", help="Derive a native recomposed 9:16 Short when running --longform")
     input_grp.add_argument("--studio", action="store_true", help="Launch local Educational Studio web UI on 127.0.0.1 (K-12 + Engineering Math / AI/ML)")
+    input_grp.add_argument("--port", type=int, default=8770, help="Local port for --studio server (default: 8770)")
+    input_grp.add_argument("--offline", action="store_true", help="Disable LLM calls in --studio (sets use_llm=False)")
     input_grp.add_argument("--benchmark-backends", action="store_true", help="Render both ManimGX and HyperFrames for --plan comparison")
 
     ai_grp = parser.add_argument_group("AI Director & Pedagogy")
@@ -372,11 +391,9 @@ def main() -> None:
         help="Pedagogical narration or multi-speaker dialogue style",
     )
     ai_grp.add_argument("--no-creative-director", action="store_true", help="Skip separate CreativeDirector brief/script stages")
-    ai_grp.add_argument("--grade", type=int, default=None, help="Deprecated/unused on CLI; use --studio for K-12 grade scoping")
-    ai_grp.add_argument("--board", type=str, default="CBSE/NCERT", help="Deprecated/unused on CLI; use --studio for K-12 board scoping")
 
     render_grp = parser.add_argument_group("Rendering & Look")
-    render_grp.add_argument("--backend", type=str, default=os.environ.get("STUDIO_BACKEND", "manimgx"), choices=["manimgx", "hyperframes", "hybrid"], help="Video render backend (default: manimgx for compatibility; use hyperframes for Shot/V6 and K-12 V3 plans; hybrid routes per scene)")
+    render_grp.add_argument("--backend", type=str, default=os.environ.get("STUDIO_BACKEND") or None, choices=["manimgx", "hyperframes", "hybrid"], help="Video render backend (default: hyperframes for V3/Shot/longform plans, manimgx for legacy V2/ShortPlan and handwritten scenes)")
     render_grp.add_argument("--format", type=str, default="shorts_hd", choices=list(FORMATS))
     render_grp.add_argument("--theme", type=str, default="midnight_studio", choices=[*list(THEMES), "editorial_light", "cinematic_dark"])
     render_grp.add_argument("--look", type=str, default="none", choices=list(LOOKS), help="Cinematic grade + vignette + grain")
@@ -387,7 +404,7 @@ def main() -> None:
 
     audio_grp = parser.add_argument_group("Audio & Captions")
     audio_grp.add_argument("--tts", type=str, default="kokoro", choices=["edge", "kokoro"], help="TTS engine: kokoro (default local 82M neural TTS, falls back to edge if unavailable) or edge (network edge-tts)")
-    audio_grp.add_argument("--voice", type=str, default="en-US-AndrewNeural", help="Voice id (edge-tts voice name when --tts edge or fallback; Kokoro uses its configured speaker mapping)")
+    audio_grp.add_argument("--voice", type=str, default=None, help="Voice id (defaults per --tts engine: am_michael or STUDIO_KOKORO_VOICE for kokoro, en-US-AndrewNeural for edge)")
     audio_grp.add_argument("--rate", type=str, default="-4%")
     audio_grp.add_argument("--pitch", type=str, default="-2Hz", help="edge-tts pitch offset, e.g. -2Hz for a warmer read")
     audio_grp.add_argument("--no-edge-fallback", action="store_true", help="Fail instead of falling back to network edge-tts if kokoro fails")
@@ -403,7 +420,7 @@ def main() -> None:
     if args.studio:
         import time as _time
         from studio.education.studio_app import create_studio_server
-        srv, url = create_studio_server(port=8770, use_llm=True)
+        srv, url = create_studio_server(port=args.port, use_llm=not args.offline)
         print(f"Educational Studio (K-12 + Engineering Math / AI/ML) running at {url} (Ctrl+C to stop)")
         try:
             while True:
@@ -414,10 +431,11 @@ def main() -> None:
         return
 
     theme_resolved = resolve_look(args.theme).name
+    resolved_voice = _resolve_default_voice(args.tts, args.voice)
     common = dict(
         format_name=args.format,
         theme_name=theme_resolved,
-        voice=args.voice,
+        voice=resolved_voice,
         rate=args.rate,
         pitch=args.pitch,
         tts_engine=args.tts,
@@ -469,13 +487,13 @@ def main() -> None:
             format_name=lf_format,
             tts_engine=args.tts,
             allow_edge_fallback=not args.no_edge_fallback,
-            voice=args.voice,
+            voice=resolved_voice,
             rate=args.rate,
             pitch=args.pitch,
             ui=args.ui,
             look=args.look,
             look_name=theme_resolved,
-            backend=args.backend,
+            backend=args.backend or "hyperframes",
             caption_style=args.caption_style,
             on_progress=lambda m: print(f"[longform] {m}", flush=True),
         )
@@ -488,13 +506,13 @@ def main() -> None:
                 format_name="shorts_hd",
                 tts_engine=args.tts,
                 allow_edge_fallback=not args.no_edge_fallback,
-                voice=args.voice,
+                voice=resolved_voice,
                 rate=args.rate,
                 pitch=args.pitch,
                 ui=args.ui,
                 look=args.look,
                 look_name=theme_resolved,
-                backend=args.backend,
+                backend=args.backend or "hyperframes",
                 caption_style=args.caption_style,
             )
             print(f"DONE! Derived portrait Short ready: {s_res['output_mp4']} ({s_res['duration_s']}s)")
@@ -503,6 +521,7 @@ def main() -> None:
             parser.error("--ai needs --topic or --prompt")
         from studio.ai.director import create_plan, create_multi_scene_plan, create_composable_plan
 
+        topic_backend = args.backend or ("hyperframes" if args.engine in ("composable", "v3") else "manimgx")
         print(f"[0/5] {args.provider} creative director ({args.engine}): concept -> plan -> validation...")
         if args.engine in ("composable", "v3"):
             plan_path = create_composable_plan(
@@ -515,7 +534,7 @@ def main() -> None:
                 narration_mode=args.narration_mode,
                 look_name=args.theme,
                 format_name=args.format,
-                backend=args.backend,
+                backend=topic_backend,
                 use_creative_director=not args.no_creative_director,
             )
         elif args.engine == "v2":
@@ -535,7 +554,7 @@ def main() -> None:
                 free_only=not args.allow_paid,
             )
         print(f"      -> Plan saved: {plan_path}")
-        run_plan(plan_path, backend=args.backend, **common)
+        run_plan(plan_path, backend=topic_backend, **common)
     elif args.plan:
         run_plan(args.plan, backend=args.backend, **common)
     elif args.script:

@@ -2,13 +2,13 @@
 
     python -m studio.advanced list [--domain ai_ml]
     python -m studio.advanced describe ml.transformers.scaled_attention
-    python -m studio.advanced plan <capability> --output plan.json [--inputs in.json] [--audience ...] [--duration 150] [--style ...] [--llm]
-    python -m studio.advanced shot <shot_id> --output plan.json [--format shorts_hd] [--theme dark]
+    python -m studio.advanced plan <capability> --output plan.json [--inputs in.json] [--audience ...] [--duration 150] [--style ...] [--llm] [--force]
+    python -m studio.advanced shot <shot_id> --output plan.json [--format shorts_hd] [--theme dark] [--force]
     python -m studio.advanced shots --month 1 --out-dir build/month1 [--format shorts_hd] [--theme dark] [--workers 4]
     python -m studio.advanced verify plan.json
     python -m studio.advanced coverage [--out-dir acceptance/v6]
 
-Note: `plan` refuses to overwrite an existing --output file; `shot` overwrites --output.
+Note: `plan` and `shot` refuse to overwrite an existing --output file unless --force is passed.
 `shots` writes summary.json and exits 1 if any shot build fails.
 
 Related `studio.pipeline` workflows:
@@ -27,9 +27,20 @@ import sys
 
 from studio.advanced.capability import DOMAINS
 from studio.advanced.director import AUDIENCES, STRATEGIES
+from studio.config import FORMATS
 from studio.paths import acceptance_dir
 
 MAX_INPUT_BYTES = 65536
+
+
+def _write_output_json(path: Path, text: str, *, force: bool = False) -> None:
+    """Write JSON output, refusing to overwrite an existing file unless --force is set."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if force:
+        path.write_text(text, encoding="utf-8")
+    else:
+        with path.open("x", encoding="utf-8") as fh:
+            fh.write(text)
 
 
 def _cmd_list(args) -> None:
@@ -60,9 +71,7 @@ def _cmd_plan(args) -> None:
         provider = GeminiProvider(free_only=True)
     plan = build_lesson(args.capability, inputs, format_name=args.format, theme=args.theme, audience=args.audience,
                         duration_s=args.duration, style=args.style, provider=provider)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("x", encoding="utf-8") as fh:
-        fh.write(plan.model_dump_json(indent=2) + "\n")
+    _write_output_json(args.output, plan.model_dump_json(indent=2) + "\n", force=args.force)
     tp = plan.instructional_provenance[0]["teaching_plan"]
     print(f"{args.output}  ({len(plan.scenes)} scenes, {tp['strategy']}, {tp['tier']}, director={tp['source']})")
 
@@ -86,8 +95,7 @@ def _cmd_shot(args) -> None:
     from studio.advanced.planner import build_shot
 
     plan = build_shot(args.shot_id, format_name=args.format, theme=args.theme)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(plan.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    _write_output_json(args.output, plan.model_dump_json(indent=2) + "\n", force=args.force)
     shot_meta = plan.instructional_provenance[0]["shot"]
     print(f"{args.output}  ({shot_meta['angle']}, {len(plan.scenes)} scenes, {plan.target_duration_s:.1f}s)")
 
@@ -152,8 +160,9 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("plan", help="Build a verified VideoPlanV3 lesson")
     p.add_argument("capability", help="Capability id or exact topic name")
     p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--force", action="store_true", help="Overwrite --output if it already exists")
     p.add_argument("--inputs", type=Path, help="JSON parameters (defaults used when omitted)")
-    p.add_argument("--format", default="widescreen_hd")
+    p.add_argument("--format", default="widescreen_hd", choices=list(FORMATS))
     p.add_argument("--theme", default="dark")
     p.add_argument("--audience", default="undergraduate_beginner", choices=AUDIENCES)
     p.add_argument("--duration", type=float, default=150.0, help="30-1200 s: short, explainer, tutorial or deep dive")
@@ -162,12 +171,13 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("shot", help="Build a single verified Short plan from docs/content/shot_catalog.json")
     p.add_argument("shot_id", help="Shot identifier (e.g. gaussian_elimination.regime.1)")
     p.add_argument("--output", type=Path, required=True)
-    p.add_argument("--format", default="shorts_hd")
+    p.add_argument("--force", action="store_true", help="Overwrite --output if it already exists")
+    p.add_argument("--format", default="shorts_hd", choices=list(FORMATS))
     p.add_argument("--theme", default="dark")
     p = sub.add_parser("shots", help="Build every shot scheduled for a roadmap month")
     p.add_argument("--month", type=int, required=True)
     p.add_argument("--out-dir", type=Path, required=True)
-    p.add_argument("--format", default="shorts_hd")
+    p.add_argument("--format", default="shorts_hd", choices=list(FORMATS))
     p.add_argument("--theme", default="dark")
     p.add_argument("--workers", type=int, default=1, help="Parallel worker processes (default: 1)")
     p = sub.add_parser("verify", help="Recompute a saved plan and detect edits")
