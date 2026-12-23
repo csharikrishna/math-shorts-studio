@@ -1,0 +1,318 @@
+{
+  "analytic_cauchy_riemann.regime.1": {
+    "hook": "Why can a smooth-looking complex function suddenly stop being complex-differentiable?",
+    "payoff_line": "Directional slopes disagree because the Cauchy-Riemann equations fail."
+  },
+  "analytic_cauchy_riemann.regime.2": {
+    "hook": "What if the Cauchy-Riemann equations hold at one point, yet fail everywhere else?",
+    "payoff_line": "Matching partials at a single point does not make a function analytic."
+  },
+  "forced_resonance.regime.1": {
+    "hook": "Drive an oscillator at its natural frequency, and watch the resonance peak disappear.",
+    "payoff_line": "Heavy damping flattens the response curve, eliminating the resonance peak."
+  },
+  "harmonic_damped_oscillators.regime.1": {
+    "hook": "Increase damping just enough, and oscillations vanish without sluggish return.",
+    "payoff_line": "Critical damping returns the system to equilibrium fastest without oscillating."
+  },
+  "harmonic_damped_oscillators.regime.2": {
+    "hook": "Add too much damping, and a system stops bouncing—but takes longer to settle.",
+    "payoff_line": "Overdamping removes oscillation yet slows decay back to equilibrium."
+  },
+  "second_order_linear.regime.1": {
+    "hook": "When characteristic roots collapse into one repeated root, the oscillation disappears.",
+    "payoff_line": "Repeated roots switch the solution to critical damping with no ringing."
+  },
+  "second_order_linear.regime.2": {
+    "hook": "Split the repeated root into two real roots, and the ODE settles without bouncing.",
+    "payoff_line": "Distinct real roots produce pure exponential decay in an overdamped regime."
+  },
+  "diagonalization.regime.1": {
+    "hook": "Make a matrix symmetric, and its eigenvectors snap cleanly to right angles.",
+    "payoff_line": "Symmetric matrices yield orthogonal eigenvectors, making diagonalization geometrically rigid."
+  },
+  "gaussian_elimination.regime.1": {
+    "hook": "Lose one pivot during elimination, and a unique solution turns into infinitely many.",
+    "payoff_line": "A free variable creates an entire line of consistent solutions."
+  },
+  "gaussian_elimination.regime.2": {
+    "hook": "When a row reduces to zero equaling a nonzero number, no solution exists.",
+    "payoff_line": "A contradictory pivot row proves the linear system is inconsistent."
+  },
+  "quadratic_forms_definiteness.regime.1": {
+    "hook": "Flip a single eigenvalue sign, and a bowl surface twists into a saddle.",
+    "payoff_line": "Mixed eigenvalue signs turn a definite bowl into an indefinite saddle."
+  },
+  "span_basis_dimension.regime.1": {
+    "hook": "Remove redundancy from your vectors, and the span suddenly fills full rank.",
+    "payoff_line": "Full rank means every vector adds a genuinely independent direction."
+  },
+  "fixed_point_iteration.regime.1": {
+    "hook": "Same fixed-point loop, different slope—now the guesses spiral straight into the root.",
+    "payoff_line": "A flat slope shrinks errors each step, guaranteeing local convergence."
+  },
+  "numerical_stability.regime.1": {
+    "hook": "Shrink the time step slightly, and a blowing-up ODE solver suddenly stays bounded.",
+    "payoff_line": "Stability holds only when the step lands inside the solver's region."
+  },
+  "confidence_intervals_tests.regime.1": {
+    "hook": "Shift the sample data slightly, and the hypothesized mean falls outside the interval.",
+    "payoff_line": "Excluding the null value from the confidence interval rejects the hypothesis."
+  },
+  "covariance_correlation.regime.1": {
+    "hook": "Flatten the tilt of a data cloud, and linear correlation drops straight to zero.",
+    "payoff_line": "Zero covariance means no linear co-movement between the two variables."
+  },
+  "sampling_aliasing.regime.1": {
+    "hook": "Sample fast enough above the Nyquist rate, and the fake low frequency vanishes.",
+    "payoff_line": "Sampling faster than twice the signal frequency eliminates aliasing completely."
+  },
+  "transfer_functions_poles_zeros.regime.1": {
+    "hook": "Nudge a pole across the imaginary axis, and a stable system blows up.",
+    "payoff_line": "A right-half-plane pole forces exponential growth, turning the system unstable."
+  },
+  "z_transform.regime.1": {
+    "hook": "Push a discrete pole outside the unit circle, and the filter stops settling.",
+    "payoff_line": "Discrete stability fails the moment any pole leaves the unit circle."
+  },
+  "conservative_fields.regime.1": {
+    "hook": "Add a hint of curl to a force field, and path independence breaks immediately.",
+    "payoff_line": "Nonzero curl destroys the potential function, making work path-dependent."
+  },
+  "grounding_check.regime.1": {
+    "hook": "Swap an unsupported claim for an evidence-backed sentence, and the grounding check passes.",
+    "payoff_line": "Every generated sentence now traces directly back to retrieved evidence."
+  },
+  "sliced_evaluation_gate.regime.1": {
+    "hook": "Raise the weakest group's recall, and the exact same deployment gate turns green.",
+    "payoff_line": "Closing the worst-group gap satisfies the sliced release gate."
+  },
+  "tool_calling_agent.regime.1": {
+    "hook": "When a required fact is missing, a good agent stops instead of guessing.",
+    "payoff_line": "Refusing an unsupported step prevents hallucinated answers from leaking out."
+  },
+  "boosting_adaboost.regime.1": {
+    "hook": "Give AdaBoost cleanly separable data, and one single weak stump finishes the job.",
+    "payoff_line": "A perfect first stump stops boosting immediately with zero remaining errors."
+  },
+  "text_tokenization_bpe.regime.1": {
+    "hook": "Feed BPE a different corpus, and the exact same merge budget learns new subwords.",
+    "payoff_line": "Subword merges reflect corpus frequency, reshaping the learned vocabulary."
+  },
+  "anomaly_detection.regime.1": {
+    "hook": "Move a point along the correlation axis, and Mahalanobis distance stops flagging it.",
+    "payoff_line": "Points consistent with feature correlation pass the Mahalanobis anomaly test."
+  },
+  "runge_kutta.versus.1": {
+    "hook": "Forward Euler or Runge-Kutta? One averages a single slope, the other averages four.",
+    "payoff_line": "RK4 buys far higher accuracy than Euler per step taken."
+  },
+  "newton_raphson.versus.1": {
+    "hook": "Bisection is slow but guaranteed. Newton is fast—if you give it a derivative.",
+    "payoff_line": "Newton converges quadratically near roots, while bisection guarantees steady halving."
+  },
+  "secant.versus.1": {
+    "hook": "Can you keep Newton-like speed without ever computing a derivative?",
+    "payoff_line": "Secant drops the derivative requirement while keeping superlinear convergence speed."
+  },
+  "simpsons_rule.versus.1": {
+    "hook": "Same sample grid: straight trapezoids versus curved parabolas under a curve.",
+    "payoff_line": "Simpson's parabolas deliver fourth-order accuracy from the same sample points."
+  },
+  "newton_interpolation.versus.1": {
+    "hook": "Lagrange and Newton build the exact same polynomial—why do engineers prefer one?",
+    "payoff_line": "Newton form builds incrementally so adding new data costs far less."
+  },
+  "gram_schmidt_qr.versus.1": {
+    "hook": "Factor a matrix with elimination or with orthogonalization: LU versus QR.",
+    "payoff_line": "LU solves repeated systems fast; QR delivers stable orthonormal bases."
+  },
+  "svd_geometry.versus.1": {
+    "hook": "Eigenvectors only work on square matrices. SVD reveals stretches for every matrix.",
+    "payoff_line": "SVD generalizes eigendecomposition to any matrix shape with principal stretches."
+  },
+  "forced_resonance.versus.1": {
+    "hook": "Free damping settles to rest. Forced resonance can amplify a tiny push.",
+    "payoff_line": "Free oscillators conserve or drain energy; forced ones amplify near resonance."
+  },
+  "normal_and_exponential.versus.1": {
+    "hook": "Binomial counts discrete hits; Normal and Exponential model continuous averages and waits.",
+    "payoff_line": "Discrete counts stay Binomial or Poisson; continuous waits become Exponential."
+  },
+  "random_forest_ensemble.versus.1": {
+    "hook": "One greedy decision tree versus a whole forest voting together.",
+    "payoff_line": "Random forests bag decorrelated trees to slash single-tree variance."
+  },
+  "support_vector_machines.versus.1": {
+    "hook": "Memorize every neighbor with k-NN, or maximize the separating margin with an SVM?",
+    "payoff_line": "k-NN adapts locally to neighbors; SVMs lock in the widest global margin."
+  },
+  "stochastic_minibatch_gd.versus.1": {
+    "hook": "Exact full-batch steps or noisy mini-batch steps: which learns faster per pass?",
+    "payoff_line": "Mini-batches trade exact gradients for far more parameter updates per epoch."
+  },
+  "roc_auc.versus.1": {
+    "hook": "Precision and recall judge one threshold. ROC AUC evaluates every threshold at once.",
+    "payoff_line": "Pick F1 for one cutoff; use ROC AUC for ranking quality."
+  },
+  "adamw_decoupled_decay.versus.1": {
+    "hook": "Put weight decay inside Adam, or pull it outside with AdamW?",
+    "payoff_line": "AdamW decouples weight decay so adaptive scaling stops distorting shrinkage."
+  },
+  "gmm_and_em.versus.1": {
+    "hook": "Hard circular clusters with k-means, or soft elliptical beliefs with GMMs?",
+    "payoff_line": "GMMs generalize k-means into soft elliptical assignments via likelihood maximization."
+  },
+  "dbscan_clustering.versus.1": {
+    "hook": "k-means forces every point into a round cluster. DBSCAN follows density and ignores noise.",
+    "payoff_line": "DBSCAN finds arbitrary cluster shapes and isolates outliers without choosing k."
+  },
+  "dbscan_clustering.versus.2": {
+    "hook": "Build a full merge tree with hierarchical clustering, or carve clusters by density?",
+    "payoff_line": "Hierarchical clustering builds nested trees; DBSCAN detects density clusters plus noise."
+  },
+  "tsne_visualization.versus.1": {
+    "hook": "PCA preserves global variance. t-SNE bends space to keep local neighbors together.",
+    "payoff_line": "PCA keeps global linear variance; t-SNE preserves local neighborhood probabilities."
+  },
+  "embedding_similarity.versus.1": {
+    "hook": "Exact keyword matching with BM25, or semantic vector search with embeddings?",
+    "payoff_line": "BM25 nails exact words; dense embeddings match meaning across different wording."
+  },
+  "qlora_memory.versus.1": {
+    "hook": "LoRA trims trainable parameters. QLoRA also compresses the frozen base weights.",
+    "payoff_line": "QLoRA quantizes the frozen base, cutting fine-tuning memory dramatically below LoRA."
+  },
+  "knowledge_distillation.versus.1": {
+    "hook": "Shrink a model by rounding its weights, or by teaching a smaller student?",
+    "payoff_line": "Quantization compresses existing weights; distillation transfers softened teacher probabilities."
+  },
+  "rotary_positional_embeddings.versus.1": {
+    "hook": "Add fixed waves to tokens, or rotate queries and keys directly with RoPE?",
+    "payoff_line": "RoPE encodes relative position as rotation inside every attention dot product."
+  },
+  "vae_elbo.versus.1": {
+    "hook": "Pit two networks against each other in a GAN, or maximize a lower bound in a VAE?",
+    "payoff_line": "GANs play an adversarial game; VAEs maximize a tractable likelihood lower bound."
+  },
+  "word_embeddings_word2vec_contextual.versus.1": {
+    "hook": "Count rare words with TF-IDF, or learn meaning vectors with Word2Vec?",
+    "payoff_line": "TF-IDF weights word rarity; embeddings capture semantic similarity from co-occurrence."
+  },
+  "scaled_dot_product_attention.versus.1": {
+    "hook": "Pass memory step by step through an RNN, or connect every token directly with attention?",
+    "payoff_line": "Attention replaces sequential state passing with direct weighted lookup across tokens."
+  },
+  "vision_transformer_patches.versus.1": {
+    "hook": "Slide a shared convolution kernel, or chop the image into transformer patches?",
+    "payoff_line": "Convolutions build local equivariant maps; ViTs process patches as token sequences."
+  },
+  "pca_and_svd_reduction.crossover.1": {
+    "hook": "Behind every PCA scatter plot is SVD finding the strongest stretch directions.",
+    "payoff_line": "PCA computes principal axes directly via SVD of centered data."
+  },
+  "lora_finetuning.crossover.1": {
+    "hook": "Why can LoRA fine-tune huge language models with so few extra parameters?",
+    "payoff_line": "LoRA exploits low-rank matrix updates—the same geometry as truncated SVD."
+  },
+  "forward_propagation.crossover.1": {
+    "hook": "Every layer of a neural network is ordinary matrix multiplication plus a nonlinearity.",
+    "payoff_line": "Forward propagation chains matrix multiplications with activation functions layer by layer."
+  },
+  "embedding_similarity.crossover.1": {
+    "hook": "Semantic search reduces meaning comparison to the dot product from linear algebra.",
+    "payoff_line": "Vector search ranks documents using normalized dot products between embeddings."
+  },
+  "scaled_dot_product_attention.crossover.1": {
+    "hook": "Transformer attention starts with a simple dot product measuring query-key alignment.",
+    "payoff_line": "Attention weights come directly from scaled dot products between queries and keys."
+  },
+  "pca_and_svd_reduction.crossover.2": {
+    "hook": "Principal components are literally the eigenvectors of your dataset's covariance matrix.",
+    "payoff_line": "PCA ranks eigenvectors by eigenvalue to keep the highest-variance directions."
+  },
+  "linear_regression.crossover.1": {
+    "hook": "Fitting a regression line solves the exact same least-squares problem as the pseudoinverse.",
+    "payoff_line": "Ordinary least squares returns the minimum-norm pseudoinverse fit to your data."
+  },
+  "initialization_gradient_flow.crossover.1": {
+    "hook": "A matrix's condition number explains why poorly initialized deep networks vanish or explode.",
+    "payoff_line": "Balanced initialization keeps layer sensitivity bounded so gradients flow cleanly."
+  },
+  "kernel_methods.crossover.1": {
+    "hook": "The kernel trick works because valid kernels behave like positive semidefinite quadratic forms.",
+    "payoff_line": "PSD kernel matrices guarantee valid inner products inside curved SVM boundaries."
+  },
+  "gradient_descent.crossover.1": {
+    "hook": "Every training step in machine learning points opposite the multivariable gradient.",
+    "payoff_line": "Gradient descent follows the negative gradient to shrink loss downhill."
+  },
+  "computational_graph_chain_rule.crossover.1": {
+    "hook": "Backpropagation is not magic—it is the multivariable chain rule on a graph.",
+    "payoff_line": "Computational graphs multiply local derivatives backward via the chain rule."
+  },
+  "momentum_rmsprop_adam.crossover.1": {
+    "hook": "Hessian eigenvalues reveal why naive gradient descent zig-zags in deep valleys.",
+    "payoff_line": "Curvature from the Hessian motivates momentum and adaptive step scaling."
+  },
+  "support_vector_machines.crossover.1": {
+    "hook": "SVMs find the widest margin by solving a constrained problem with Lagrange multipliers.",
+    "payoff_line": "Lagrange multipliers identify the support vectors that hold up the margin."
+  },
+  "backpropagation_weight_updates.crossover.1": {
+    "hook": "Each layer's backward pass multiplies incoming gradients by its local Jacobian matrix.",
+    "payoff_line": "Backpropagation sweeps local Jacobians backward to update every weight simultaneously."
+  },
+  "naive_bayes.crossover.1": {
+    "hook": "Naive Bayes turns Bayes' theorem directly into a fast, single-pass classifier.",
+    "payoff_line": "Bayes' rule multiplies class priors by likelihoods to pick the class."
+  },
+  "gmm_and_em.crossover.1": {
+    "hook": "A Gaussian mixture model layers bell curves directly on top of your data.",
+    "payoff_line": "GMMs model every cluster as a Normal distribution fitted via EM."
+  },
+  "vae_elbo.crossover.1": {
+    "hook": "To train a variational autoencoder, you estimate intractable integrals with Monte Carlo samples.",
+    "payoff_line": "Monte Carlo sampling makes the VAE lower-bound gradient computable."
+  },
+  "forward_noise_schedules.crossover.1": {
+    "hook": "Diffusion models destroy an image step by step using a Markov noise chain.",
+    "payoff_line": "Forward diffusion applies a scheduled Markov chain of Gaussian noise steps."
+  },
+  "bias_variance.crossover.1": {
+    "hook": "The bias-variance tradeoff splits test error using basic expectation and variance rules.",
+    "payoff_line": "Expectation and variance decompose prediction error into bias squared plus variance."
+  },
+  "pca_and_svd_reduction.crossover.3": {
+    "hook": "PCA diagonalizes the covariance matrix so features stop moving together linearly.",
+    "payoff_line": "PCA rotates coordinates using covariance to eliminate linear correlation between axes."
+  },
+  "conv2d_kernels.crossover.1": {
+    "hook": "Every convolutional vision layer is just discrete signal convolution generalized to images.",
+    "payoff_line": "Conv2D slides a shared impulse-response kernel across every spatial patch."
+  },
+  "sinusoidal_positional_encoding.crossover.1": {
+    "hook": "Transformers encode word order using the same sine and cosine harmonics as Fourier series.",
+    "payoff_line": "Multi-frequency sinusoids give each token position a unique Fourier-like signature."
+  },
+  "rotary_positional_embeddings.crossover.1": {
+    "hook": "Rotary positional embeddings turn Euler's unit-circle rotation into transformer attention.",
+    "payoff_line": "RoPE applies Euler's rotation formula so attention depends on relative offset."
+  },
+  "reverse_denoising.crossover.1": {
+    "hook": "Sampling a diffusion model backward looks just like stepping an ODE with Forward Euler.",
+    "payoff_line": "Reverse denoising integrates the learned score field backward step by step."
+  },
+  "backpropagation_weight_updates.crossover.2": {
+    "hook": "Engineers trust backpropagation only after checking its gradients against numerical differentiation.",
+    "payoff_line": "Finite-difference numerical derivatives verify every analytical backpropagation gradient."
+  },
+  "softmax.crossover.1": {
+    "hook": "Shift-invariant softmax borrows numerical stability tricks straight from scientific computing.",
+    "payoff_line": "Numerical stability keeps exponential scores bounded inside every softmax calculation."
+  },
+  "activation_functions.crossover.1": {
+    "hook": "Smooth sigmoid curves inside neural networks trace directly back to logistic growth equations.",
+    "payoff_line": "Logistic growth equations shape smooth bounded activations that control gradient flow."
+  }
+}

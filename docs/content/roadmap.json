@@ -26,7 +26,8 @@
    "crossover": 27
   },
   "non_renderable_by_angle": {},
-  "needs_writer": 79,
+  "needs_writer": 0,
+  "writer_authored": 79,
   "full_arcs": 44,
   "shots_in_partial_arcs": 71,
   "months_scheduled_from_current_supply": 8,

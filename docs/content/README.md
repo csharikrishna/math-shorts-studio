@@ -32,13 +32,36 @@ Shots flagged `needs_writer` carry draft hooks or payload briefs and need a writ
 
 ## Current measured supply
 
-Run on 2026-12-03 (adults-first):
+Adults-first catalog (with `docs/content/hooks.json` applied by `scripts/build_shot_catalog.py`):
 - 622 distinct shots from 176 engineering-math and AI/ML capabilities (`622 / 622` renderable).
-- 497 of them are scheduled in months 1–8 (`497 / 497` renderable across 5 videos and 59–65 shots a month; `reveal: 141, myth: 141, predict: 156, regime: 20, versus: 15, crossover: 24`).
+- Writer pass complete: `needs_writer: 0`, `writer_authored: 79` (`regime: 26`, `versus: 26`, `crossover: 27`), `derived: 543` (`reveal: 176`, `myth: 176`, `predict: 191`). Every override in `docs/content/hooks.json` passes markup, length, and computed-evidence number-traceability checks inside `build_shot()`.
+- 497 shots are scheduled in months 1–8 (`40` full arcs, 5 videos and 59–65 shots a month; `reveal: 141, myth: 141, predict: 156, regime: 20, versus: 15, crossover: 24`).
+- The remaining 125 shots sit in `4` unscheduled full arcs (`54` shots: `linear_algebra.4`, `classical_ml.4`, `classical_ml.5`, `applied_ai.4`) and `14` partial arcs (`71` shots).
 - Total catalog renderable counts by angle: `reveal: 176/176`, `myth: 176/176`, `predict: 191/191`, `regime: 26/26`, `versus: 26/26`, `crossover: 27/27`.
-- Reaching 2,160 shots over 36 months needs two levers:
-  - deepen every capability with 2 more computed practice questions and 1 more misconception (about 528 shots). Each new question must test a different skill and each new myth must be a different belief; new numbers on an existing question do not count;
-  - add about 6 new capabilities a month in 12 applied engineering lanes: circuits, control, vibrations, robotics, structures, heat transfer, communications/DSP, reliability, fluids, design optimization, information theory, numerical simulation.
+
+## Expansion roadmap (multi-month authoring vs. repo cleanup)
+
+Reaching the 36-month target of `2,160` shots (`1,538` gap shots; `308` new capabilities if built purely at 5 shots each) is a multi-month content-authoring program rather than a one-shot repository cleanup. Two levers close the gap:
+
+1. **Deepen existing capabilities (`~528` shots):** add 2 more computed practice questions and 1 more misconception per capability across the 176 existing capabilities. Each new question must test a different skill and each new myth must target a different belief; new numbers on an existing question do not count.
+2. **Add new applied engineering capabilities (`~202` capabilities after deepening, ~6/month):** prioritize the 12 applied engineering lanes: circuits, control, vibrations, robotics, structures, heat transfer, communications/DSP, reliability, fluids, design optimization, information theory, numerical simulation.
+
+### Partial-arc closure priorities (`14` partial arcs, `71` shots)
+
+Full arcs require `10–16` shots per lane chunk (so `10` is the minimum to unlock a scheduled video):
+
+| Priority | Partial arcs | Shots | Needed to hit 10 |
+|---|---|---|---|
+| Near-full (9 shots) | `multivariable_calculus.3`, `numerical_methods.4`, `complex_analysis.2` | 9 each (27) | +1 shot each |
+| Mid-full (6–8 shots) | `differential_equations.3` (8), `deep_learning.4` (7), `nlp.2` (7), `vector_calculus.3` (6) | 28 | +2 to +4 shots each |
+| Small tails (1–4 shots) | `transforms_signals.4` (4), `linear_algebra.5` (3), `generative_ai.3` (3), `math_inside_ai.3` (3), `classical_ml.6` (1), `unsupervised.3` (1), `applied_ai.5` (1) | 16 | Wait for new lane capabilities or deepen |
+
+Note: `regime` (26), `versus` (26), and `crossover` (27) are intentionally sparse compared to `reveal`/`myth`/`predict` (176–191) because regime shots require distinct categorical outcome flips across verified examples, and versus/crossover shots are curated pairs. Adding new capabilities and distinct categorical regimes naturally expands these angles alongside the 4 unscheduled full arcs (`54` shots) once an additional lane unlocks Month 9+.
+
+## Product decisions
+
+- **K–12 (`studio/education/`):** **Parked / maintenance-only** for the default adults-first (18+) roadmap. Code, loopback studio UI, and QA/release-gate tests stay intact and green; K–12 shots are planned only when explicitly invoked with `--include-k12`. Do not expand K–12 capability count or schedule K–12 shots by default.
+- **Frozen-legacy formats (`ShortPlan`, `VideoPlan` 2.0–2.1):** **Read/render-only frozen legacy.** Existing renderers (`scenes/ai_short.py`, `scenes/multi_scene.py`), fixtures in `plans/`, and validation regression tests remain supported for backwards compatibility, but all active development and shot-mode / autonomous workflows target `VideoPlanV3` (`3.0`).
 
 ## Building and rendering a shot
 

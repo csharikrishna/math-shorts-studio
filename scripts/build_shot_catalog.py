@@ -38,6 +38,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from studio.advanced.registry import all_capabilities, resolve  # noqa: E402
+from studio.advanced.shots import load_hooks  # noqa: E402
 from studio.advanced.verification import verify_run  # noqa: E402
 from studio.education.capabilities import MATH_CAPABILITIES  # noqa: E402
 from studio.education.objective_variants import VARIANTS  # noqa: E402
@@ -392,6 +393,19 @@ def main() -> None:
     adv, _ = advanced_shots()
     shots = adv + (k12_shots() if include_k12 else [])
     assign_ids(shots)
+    hooks = load_hooks()
+    for s in shots:
+        ov = hooks.get(s["shot_id"])
+        if not ov:
+            continue
+        if "hook" in ov:
+            s["hook"] = ov["hook"]
+            s["hook_overridden"] = True
+        if "payoff_line" in ov:
+            s["payoff"] = ov["payoff_line"]
+            s["payoff_overridden"] = True
+        if s["authoring"] == "needs_writer" and "hook" in ov and "payoff_line" in ov:
+            s["authoring"] = "writer"
     ids = [s["shot_id"] for s in shots]
     assert len(ids) == len(set(ids)), "duplicate shot ids"
     bodies = Counter((s["capability_id"], s["middle"], s["payoff"]) for s in shots)
@@ -410,6 +424,7 @@ def main() -> None:
         "renderable_by_angle": renderable_by_angle,
         "non_renderable_by_angle": non_renderable_by_angle,
         "needs_writer": sum(s["authoring"] == "needs_writer" for s in shots),
+        "writer_authored": sum(s["authoring"] == "writer" for s in shots),
         "full_arcs": sum(a["full"] for a in arcs), "shots_in_partial_arcs": leftover,
         "months_scheduled_from_current_supply": covered_months,
         "new_capabilities_needed_at_5_shots_each": -(-max(0, TARGET_SHOTS - supply) // 5),
